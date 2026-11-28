@@ -768,3 +768,25 @@ Checks:
   checks pass.
 
 Verdict: GO.
+
+## Addendum 2026-11-28 (55PQS8501/12 and 55PUS8108/12 follow-ups)
+
+New material: `docs/research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md`,
+the 55PQS8501/12 model rows and indexes, the 55PUS8108/12 follow-up in note
+41, the evidence set and research index updates, and the FAQ and findings
+entries.
+
+Checks:
+- The new material is documentation and redacted observations. No serial,
+  MAC, SSID, IP, pairing credential, certificate, raw capture, vendor
+  firmware, or device identifier is added.
+- The 55PQS8501/12 report is labeled REPORTED and names the external owner's
+  unit and firmware. The maintainer did not reproduce it.
+- The SELinux exec-transition and display-layer findings are recorded with
+  their limits. The note makes no new root, persistence, boot-chain, or
+  recovery claim for the platform.
+- The changelog is cut to 0.4.26; `pyproject.toml` is 0.4.26.
+- Test coverage is 118 tests; the test suite, compile step, shell syntax
+  checks, and docs build pass.
+
+Verdict: GO.

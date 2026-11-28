@@ -1,27 +1,43 @@
 # Changelog
 
-## 0.4.26 - 2026-11-24
+## 0.4.26 - 2026-11-28
 
 ### Added
 
 - [doc 49](docs/research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md):
-  first field report for `55PQS8501/12` (`TPN266E`, `NT72690E` 2026
-  platform generation). USB autoroot and the `/swdl/telnet/telnetd`
-  persistence variant both worked unmodified on this unit. Documents that
-  this generation's `idtv` loads the cloud launcher (`app.titanos.tv`), not
-  a local `mframework/webui/PHI/page`, so the `/swdl/UI/page` override has
-  no effect; that the embedded Chromium's DNS-over-HTTPS defeats a
-  `/tmp/resolv.conf` redirect of that origin; and an SELinux finding:
+  first field report for `55PQS8501/12` (`TPN266E`, `NT72690E` 2026 platform
+  generation). USB autoroot and the `/swdl/telnet/telnetd` persistence variant
+  worked unmodified. This generation's `idtv` loads the cloud launcher
+  (`app.titanos.tv`), not a local `mframework/webui/PHI/page`; the embedded
+  Chromium's DNS-over-HTTPS defeats a `/tmp/resolv.conf` redirect; and
   `chcon`-ing an ELF to a target domain's exec type and `execve()`-ing it
-  directly (never sourcing a shell script, which does not transition)
-  crosses a boundary `runcon`/`dyntransition` refuses from the root shell's
-  `initrc_t` domain, chained two hops to reach `tpvopera_t` and a working
-  Chrome DevTools Protocol target. Display takeover from there is
-  TESTED-NEGATIVE: a fixed three-layer DirectFB/SaWMan stack pins a second
-  instance to a small top-left surface regardless of window flags or
-  environment.
-- Model support table: `55PQS8501/12` added as **REPORTED** in the README, the
+  crosses a `runcon`-denied SELinux transition, two hops
+  `initrc_t` -> `appmgr_t` -> `tpvopera_t`, reaching a working CDP target.
+  Display takeover is TESTED-NEGATIVE.
+- [doc 41](docs/research/41-tpn236e-55pus8108-2026-11-21.md): `55PUS8108/12`
+  follow-up with measured eMMC user and boot areas, a fixed UID 0 command in
+  two boots, a native ARM probe, a stored board-family template, and ARM VM
+  loader results.
+- Model row for `55PQS8501/12` as **REPORTED** in the README, the
   supported-models page, and the site home.
+
+### Changed
+
+- `55PUS8108/12` stays **REPORTED**: the fixed UID 0 command ran in two boots
+  and the ARM probe ran, while unattended persistence and restore remain
+  **OPEN**. The evidence set covers 16-25 November and the research index
+  records the board template and loader results.
+- The FAQ and the verified-findings page link the 2026 generation; the display
+  takeover is recorded as a dead end.
+- The changelog is cut to 0.4.26; `pyproject.toml` is 0.4.26.
+- Test coverage is 118 tests.
+
+### Notes
+
+- The 55PQS8501/12 work is external and not maintainer-reproduced. The IPC and
+  DirectFB layer-selection questions remain open.
+
+## 0.4.25 - 2026-11-22
 
 ### Fixed
 

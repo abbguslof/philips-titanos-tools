@@ -43,12 +43,17 @@ different limits. The full table is in [Supported models](models.md).
 | `43PUS7608/12` | `236.006.169.001` | **REPORTED (root)** |
 | [`55PUS8108/12`](research/41-tpn236e-55pus8108-2026-11-21.md) | `236.006.169.001` | **REPORTED** |
 | `50PUS8909/12` | `TPN248E_V248.010.000.121` | **REPORTED / OPEN** |
+| `55PQS8501/12` | `TV_NT72690E_2026_4K/066.002.126.131` | **REPORTED** |
 
 If your model is missing, open a
 [field report](https://github.com/abbguslof/philips-titanos-tools/issues/new/choose).
 
 ## Latest research
 
+- [55PQS8501/12 SELinux exec-transition note](research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md):
+  first field report for the 2026 `NT72690E` generation. USB autoroot and
+  `/swdl/telnet/telnetd` persistence worked, cloud-first `idtv`, a `chcon`+exec
+  transition into `tpvopera_t`, and a TESTED-NEGATIVE display takeover.
 - [A/B switch failure](research/48-ab-switch-failure-2026-11-22.md):
   slot 0 fails `lnikauth`; the old slot 1/boot1 is the licensed pair; the
   recovery is p9 DBFG 2 and `EXT_CSD 0x50`.

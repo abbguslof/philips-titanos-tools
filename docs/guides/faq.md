@@ -11,9 +11,9 @@ No. The tested `55PUS8000/12` path needs a USB stick and a cold boot. The 2023
 
 Check the [model table](../models.md). The `55PUS8000/12` is
 the verified lab. `55PUS8450/12`, `77OLED760/12`, `70PUS8108/60`,
-`43PUS7608/12`, `55PUS8108/12`, and `50PUS8909/12` are external reports with
-different limits. Do not copy the 8000 bootchain or kernel carrier to a field
-unit.
+`43PUS7608/12`, `55PUS8108/12`, `55PQS8501/12`, and `50PUS8909/12` are
+external reports with different limits. Do not copy the 8000 bootchain or
+kernel carrier to a field unit.
 
 ## Will it brick my TV?
 
@@ -40,6 +40,7 @@ firmware mirror. "Hacking" is a search term, not a target.
 - `70PUS8108/60`: `TPN236E_V236.004.269.01`
 - `43PUS7608/12`: `236.006.169.001`
 - `55PUS8108/12`: `TPN236E_V236.006.169.001`
+- `55PQS8501/12`: `TV_NT72690E_2026_4K/066.002.126.131`
 - `50PUS8909/12`: `TPN248E_V248.010.000.121`
 
 Firmware-specific details stay firmware-specific. A hook or offset on one build

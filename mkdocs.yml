@@ -84,6 +84,7 @@ nav:
       - Level 4 boot-chain map: research/46-level4-boot-chain-map-2026-11-22.md
       - Titan OS control reports: research/47-titanos-control-field-reports-2026-11-22.md
       - A/B switch failure: research/48-ab-switch-failure-2026-11-22.md
+      - 55PQS8501/12 SELinux transition: research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md
       - Firmware container: research/03-firmware-container-timg-pimg-nfsb.md
       - Verified findings: research/12-verified-findings-and-dead-ends.md
   - Reference:

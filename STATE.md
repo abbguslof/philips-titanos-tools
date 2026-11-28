@@ -68,6 +68,7 @@ bootchain or kernel carrier to them.
 | :--- | :--- | :--- |
 | `43PUS7608/12` (`TPN236E`, `236.006.169.001`) | **REPORTED (root).** The USB flag `nbrowser_log_to_file` opens CDP on `:7788`; the launcher RPC bridge injects a shell command as `idtv`; `customer_env.sh` grants root on reboot. Two stick boots and one stick-free boot. Physical only. | [RPC-injection root](docs/research/42-tpn236e-43pus7608-rpc-injection-root-2026-11-21.md) |
 | `55PUS8108/12` (`TPN236E`, `236.006.169.001`) | **REPORTED.** Boot record (`rcS`, UID 0, `initrc_t`), a fixed UID 0 command across two separately prepared sessions, and an owner-built ARM probe on hardware. Interactive root, unattended persistence and restore open. | [Field report](docs/research/41-tpn236e-55pus8108-2026-11-21.md) |
+| `55PQS8501/12` (`TPN266E`, `TV_NT72690E_2026_4K/066.002.126.131`) | **REPORTED.** USB autoroot and `/swdl/telnet/telnetd` persistence worked unmodified on the new 2026 `NT72690E` generation; cloud-first `idtv`; `chcon`+exec crosses into `tpvopera_t` and a CDP target; display takeover TESTED-NEGATIVE. | [SELinux exec-transition note](docs/research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md) |
 | `50PUS8909/12` (`TPN248E`, `TPN248E_V248.010.000.121`) | **REPORTED / OPEN.** JointSpace 6.1; USB autoroot failed; offline `ttyS0` getty and empty root password in the 2025 image; installed 2026 build untested. | [Field report](https://github.com/abbguslof/philips-titanos-tools/issues/10) |
 | `55PML9019/12` (`TPN248E`, `248.010.000.121`) | **REPORTED (control only).** JointSpace 6.1; Titan OS MQTT, DIAL, Wake-on-LAN; Nagra DRM; root untested. | [Titan OS control report](docs/research/47-titanos-control-field-reports-2026-11-22.md) |
 | `77OLED759/12` | **REPORTED (control only).** JointSpace 6.1.0; HTTPS/Digest pairing; direct keys; root untested. | [Titan OS control report](docs/research/47-titanos-control-field-reports-2026-11-22.md) |
@@ -203,5 +204,6 @@ bootchain or kernel carrier to them.
 - [43PUS7608/12 169.001 corrections](docs/research/36-tpn236e-169001-corrections-2026-11-16.md)
 - [43PUS7608/12 RPC-injection root](docs/research/42-tpn236e-43pus7608-rpc-injection-root-2026-11-21.md)
 - [55PUS8108/12 field report](docs/research/41-tpn236e-55pus8108-2026-11-21.md)
+- [55PQS8501/12 SELinux exec-transition note](docs/research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md)
 - [2026-11-14 backup evidence](evidence/deep/2026-11-14-emmc-backup.md)
 - [2026-11-14 NDAL evidence](evidence/deep/2026-11-14-ndal-v4l2-reset.md)

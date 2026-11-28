@@ -1,10 +1,11 @@
 # 55PQS8501/12 (TPN266E, NT72690E 2026): SELinux exec-transition bypass, and the display-layer wall that stops it short
 
-Status: **VERIFIED (lab)** on owner hardware, single session. Root was
-obtained through the published USB autoroot path on a **2026 model this repo
-had not previously tested**, confirmed persistent, then used to probe an
-SELinux policy question raised by this family's hardened, cloud-first
-`idtv` launcher (see "Why this matters" below).
+Status: **REPORTED** on hardware by an external owner, single session. The
+maintainer has not reproduced it. Root was obtained through the published USB
+autoroot path on a **2026 model this repo had not previously tested**,
+confirmed persistent, then used to probe an SELinux policy question raised by
+this family's hardened, cloud-first `idtv` launcher (see "Why this is a
+different platform generation" below).
 
 Target:
 
@@ -13,7 +14,7 @@ Target:
 | Model | Philips `55PQS8501/12` |
 | Chassis | `TPN266E` |
 | Firmware | `TV_NT72690E_2026_4K/066.002.126.131` |
-| Platform generation | Novatek **NT72690E** ("2026_4K" variant) — distinct from the `NT72690` family this repo otherwise documents |
+| Platform generation | Novatek **NT72690E** ("2026_4K" variant), distinct from the `NT72690` family this repo otherwise documents |
 | Scope | Owner-authorized; root obtained via the published USB autoroot path; no new persistence mechanism; no firmware write |
 
 ## Why this is a different platform generation, not the tested model
@@ -52,7 +53,7 @@ read with `ls -Z`:
 
 | Domain | Exec type (file label) | Example file |
 | :--- | :--- | :--- |
-| `initrc_t` | — | the root shell itself |
+| `initrc_t` | n/a | the root shell itself |
 | `idtv_t` | `idtv_exec_t` | `run.sh`, `run_custom_impl.sh`, `wpa_supplicant`, `dbus-daemon`, most of `/mtd_apexe/board` |
 | `appmgr_t` | `appmgr_exec_t` | `com.nvt.appmgr/com.nvt.appmgr` |
 | `tpvopera_t` | `tpvopera_exec_t` | `com.tpv.opera/bin/browser.out`, `com.tpv.opera/browser_env.sh` |
@@ -64,7 +65,7 @@ to `appmgr_t`. This is the restriction the manual-transition tools
 (`runcon`, and by extension anything that calls `setcon()` without a fresh
 `execve()`) are built to respect.
 
-## The bypass: `chcon` an ELF, then `execve()` it — never source it
+## The bypass: `chcon` an ELF, then `execve()` it, never source it
 
 `type_transition` rules fire on `execve()` of a file carrying the matching
 exec type, independent of whether the calling domain could `dyntransition`
@@ -76,7 +77,7 @@ that label there.
 Two things have to be true for this to work, both found empirically:
 
 1. **The exec target must be a real ELF, not a shebang script.** A `chcon`'d
-   `#!/bin/sh` script run from `initrc_t` stayed in `initrc_t` — confirmed by
+   `#!/bin/sh` script run from `initrc_t` stayed in `initrc_t`, confirmed by
    writing a one-line script that does nothing but
    `cat /proc/self/attr/current > result`, relabeling it, running it, and
    reading the result. The kernel's LSM hook for a shebang script fires on
@@ -90,7 +91,7 @@ Two things have to be true for this to work, both found empirically:
 2. **The invoked binary must literally be named/dispatched as `busybox`** for
    busybox's own applet lookup to work when exec'd this way; a copy named
    anything else, called as `that_name <applet>`, returned `applet not
-   found` from busybox's own argv[0] dispatch — nothing to do with SELinux,
+   found` from busybox's own argv[0] dispatch, nothing to do with SELinux,
    easy to misread as a policy denial.
 
 Chained two hops deep, from the `initrc_t` shell:
@@ -112,25 +113,24 @@ chcon system_u:object_r:appmgr_exec_t /tmp/sel_test/busybox_appmgr
 The first `execve()` (of the relabeled `busybox_appmgr`) transitions
 `initrc_t -> appmgr_t`. The `exec ./bin/browser.out` inside the `sh -c`
 string is a **second**, separate `execve()` of a file natively labeled
-`tpvopera_exec_t` (unmodified — this is the real binary the box ships); from
-`appmgr_t`, that transition is permitted, landing in `tpvopera_t` — the same
+`tpvopera_exec_t` (unmodified; this is the real binary the box ships); from
+`appmgr_t`, that transition is permitted, landing in `tpvopera_t`, the same
 domain the production browser runs in, confirmed by reading
 `/proc/<pid>/attr/current` on the box's own supervisor-launched instance for
 comparison. Trying the single-hop version (`initrc_t` exec'ing
 `tpvopera_exec_t` directly, or via a `chcon`'d **script** of either exec
 type) failed at an earlier step every time: either the exec itself was
 refused, or the process never left `initrc_t` and so failed exactly where
-the unpatched shell always failed (see the companion note on `libdirect`
-below).
+the unpatched shell always failed (see the `libdirect` paragraph below).
 
 One earlier, narrower symptom this explains: `./bin/browser.out` run
 directly from the unmodified `initrc_t` shell fails to load
 `libdirect-1.7.so.5` with `cannot enable executable stack as shared object
-requires: Permission denied` — an SELinux `execstack`/`execmem` denial on
+requires: Permission denied`, an SELinux `execstack`/`execmem` denial on
 the `initrc_t` domain itself, not a property of the library. The same binary,
 same library, launched through the two-hop chain above (ending in
 `tpvopera_t`), loads cleanly. `setenforce 0` from `initrc_t` fails with
-`Invalid argument` (`security_setenforce() failed`) — this kernel's SELinux
+`Invalid argument` (`security_setenforce() failed`); this kernel's SELinux
 is not permissive-capable at runtime; the exec-transition path is the one
 that worked, not a toggle.
 
@@ -138,19 +138,19 @@ that worked, not a toggle.
 
 With the chain above and `--remote-debugging-port=7001` plus
 `--remote-allow-origins=*` (Chromium rejects CDP WebSocket upgrades from an
-unlisted origin otherwise — `--ignore-certificate-errors` alone does not
+unlisted origin otherwise; `--ignore-certificate-errors` alone does not
 cover this), `:7001/json/version` and `:7001/json/list` answer normally
 (after opening the port in `iptables`, which is `policy DROP` by default
-with an explicit per-port allowlist — see the existing `:2323` rule
+with an explicit per-port allowlist; see the existing `:2323` rule
 `persist_root.sh` installs as the pattern). A fresh instance opens its own
 default local page, `file:///usr/opera/browser_dir/pages/ui/page/index.html`
-(title `TPV TV`) — not the cloud launcher, because this fresh process never
+(title `TPV TV`), not the cloud launcher, because this fresh process never
 received whatever the real `appmgr_t` supervisor sends over
 `--static-config-socket-fd=3`/`--mojo-platform-channel-handle=4` to point it
 at `app.titanos.tv`. `Page.navigate` over the `ws://.../devtools/page/<id>`
 socket to an arbitrary `http://` URL on the LAN succeeds immediately and
 `Page.captureScreenshot` on that target confirms the page renders pixel
--correct — tested with a hand-built HTML/CSS/JS page, screenshotted at
+-correct, tested with a hand-built HTML/CSS/JS page, screenshotted at
 1280x720, matching exactly.
 
 None of this touches `app.titanos.tv`'s TLS pinning or the engine's DNS-over
@@ -174,7 +174,7 @@ a hijack of the first one's navigation. That is also its limit:
 
   and `wm=sawman` (DirectFB's window manager). A second `browser.out`
   instance, launched independently of whatever claims layer 0 at boot,
-  renders to a small surface pinned to the top-left corner — visible through
+  renders to a small surface pinned to the top-left corner, visible through
   whichever part of the real foreground UI happens to be semi-transparent
   (observed through one specific ad creative's alpha-blended region; opaque
   UI elsewhere fully occludes it), confirmed by a full-content screenshot
@@ -186,7 +186,7 @@ a hijack of the first one's navigation. That is also its limit:
   and the rest of the real supervisor's own environment (captured whole from
   `/proc/<supervisor-pid>/environ` and re-exported) also made no difference
   to placement, and separately made the fresh instance stop opening any
-  default page at all — it sat with a live `omi_worker` and no top-level
+  default page at all; it sat with a live `omi_worker` and no top-level
   target, suggesting this build's `idtv` role expects its starting URL over
   the `static-config-socket-fd`/`mojo-platform-channel-handle` IPC rather
   than falling back to a default when that channel carries nothing usable.
@@ -234,15 +234,15 @@ replaying the real supervisor's IPC on fd 3/4, neither attempted here.
 
 - Whether the `static-config-socket-fd=3`/`mojo-platform-channel-handle=4`
   IPC can be captured from the real supervisor and replayed to a
-  two-hop-launched instance, giving it a real startup URL and — if layer
-  assignment turns out to ride along with that same handshake — the primary
+  two-hop-launched instance, giving it a real startup URL and, if layer
+  assignment turns out to ride along with that same handshake, the primary
   display layer.
 - Whether `com.tpv.opera`'s DirectFB layer request is a compile-time
   constant, a value read from `nvt.app.ini` or another config file on the
   read-only partition, or itself supplied over that same IPC channel.
 - Whether killing (rather than out-racing) the `appmgr_t` supervisor itself,
   not just its browser child, changes respawn behavior enough to let a
-  replacement claim layer 0 cleanly — not attempted, since the supervisor
+  replacement claim layer 0 cleanly; not attempted, since the supervisor
   also owns remote-input handling and other services this session did not
   want to risk losing mid-test.
 - Whether this model's JointSpace 403-on-everything is a firmware default or

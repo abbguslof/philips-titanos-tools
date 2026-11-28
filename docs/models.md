@@ -15,6 +15,7 @@ unit.
 | 43PUS7608/12 | `TPN236E` | `236.006.169.001` | **REPORTED (root)** | [field scan](research/34-tpn236e-43pus7608-2026-11-14.md), [169.001 artifact](research/35-tpn236e-169001-static-2026-11-15.md), [RPC-injection root](research/42-tpn236e-43pus7608-rpc-injection-root-2026-11-21.md); physical USB flag -> CDP -> `idtv` injection -> root; stick-free persistence validated; no remote entry |
 | 55PUS8108/12 | `TPN236E` | `236.006.169.001` | **REPORTED** | [FZ1A field report](research/41-tpn236e-55pus8108-2026-11-21.md); fixed UID 0 command in two boots; native ARM probe ran; interactive access and restore open |
 | 50PUS8909/12 | `TPN248E` | `TPN248E_V248.010.000.121` | **REPORTED / OPEN** | [field report](https://github.com/abbguslof/philips-titanos-tools/issues/10); JointSpace 6.1; USB autoroot failed; offline `ttyS0` getty and empty root password; 2026 build untested |
+| 55PQS8501/12 | `TPN266E` | `TV_NT72690E_2026_4K/066.002.126.131` | **REPORTED** | [SELinux exec-transition note](research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md); USB autoroot and `/swdl/telnet/telnetd` persistence worked unmodified on the new 2026 `NT72690E` generation; cloud-first `idtv`; display takeover TESTED-NEGATIVE |
 
 ## What the status labels mean
 

@@ -1,6 +1,6 @@
 # 55PUS8108/12 hardware and offline observations
 
-External hardware observations on `TPN236E_V236.006.169.001`, 16–22 November
+External hardware observations on `TPN236E_V236.006.169.001`, 16–25 November
 2026. The hardware tables summarize selected fields from the owner's recorded tests.
 
 | Test | Recorded result | Status |

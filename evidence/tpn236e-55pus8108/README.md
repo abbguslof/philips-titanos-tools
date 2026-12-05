@@ -1,6 +1,6 @@
 # 55PUS8108/12 hardware and offline observations
 
-External hardware observations on `TPN236E_V236.006.169.001`, 16–25 November
+External hardware observations on `TPN236E_V236.006.169.001`, 16 November to 4 December
 2026. The hardware tables summarize selected fields from the owner's recorded tests.
 
 | Test | Recorded result | Status |
@@ -25,6 +25,13 @@ identified a browser service. The later boot observation below has a separate de
 | 21 Nov, 13:00 and 15:18 UTC | Each authenticated fixed command exited 0. Both process records returned four zero UID fields and four zero GID fields. Each links to its own post-boot model/firmware observation. | REPORTED on two separately prepared sessions. Interactive terminal access remains OPEN. |
 | 21 Nov, 15:19 UTC | A 2,456-byte owner-built ARM diagnostic in the second session reported UID 0 and kernel 4.19.261. Process exit 0. Follow-up check found the temporary file absent. | REPORTED native execution on the TV. |
 | 21–22 Nov | Four user-area segments totalled 3,959,422,976 bytes. Both hardware boot areas were 2,097,152 bytes each. Hashes matched across two saved copies. The kernel returned an RPMB size multiplier of 4 (512 KiB). | REPORTED capture and geometry. RPMB contents, point-in-time consistency and device restoration remain unverified. |
+
+## Passive boot observation on 4 December
+
+| Source | Observation | Scope |
+| :--- | :--- | :--- |
+| Receive-only SERV.U recording from one restart | One contiguous span of 2,576 nonzero bytes in a 30,418-byte snapshot contained Novatek XBoot output followed by timestamped early Linux messages. | REPORTED on the 55PUS8108/12. The recording establishes that this boot reached early kernel initialisation. |
+| Owner observation after the same restart | The normal TV menu responded to the remote. | REPORTED by the owner separately from the serial recording. |
 
 ## Offline comparisons on 24–25 November
 

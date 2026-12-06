@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.4.27 - 2026-12-06
+
+### Added
+
+- [doc 41](docs/research/41-tpn236e-55pus8108-2026-11-21.md): passive SERV.U
+  boot output on the `55PUS8108/12`. One receive-only recording of a restart
+  contained XBoot and early Linux output. The evidence table records the byte
+  span and the owner's menu check. Connector levels, the full pinout and
+  interactive console operation remain OPEN.
+- `55PUS9050/12` (`TPN258E`, `TPN258E_V058.010.032.001`) as a REPORTED field
+  unit: USB autoroot, `uid=0`, key-only Dropbear SSH, JointSpace v6 pairing and
+  remote, 4K VP9/Opus playback reported, and a RAM-only SSH session after USB
+  removal. Direct app launch is TESTED-NEGATIVE. Cold-boot persistence, deep
+  standby, downgrade and recovery remain OPEN. The SoC is reported as
+  `NT72676`.
+
+### Changed
+
+- The 55PUS8108/12 target scope, site home, research index, evidence index and
+  SERV.U note link the passive capture.
+- The 55PUS9050/12 row is in the README, the supported-models page, the site
+  home, the FAQ and STATE.
+- The changelog is cut to 0.4.27; `pyproject.toml` is 0.4.27.
+- Test coverage is 118 tests.
+
+### Notes
+
+- The 55PUS8108/12 capture and the 55PUS9050/12 report are external and not
+  maintainer-reproduced.
+- The 55PUS9050/12 SoC and its 4K decode path remain reported, not verified.
+
 ## 0.4.26 - 2026-11-28
 
 ### Added

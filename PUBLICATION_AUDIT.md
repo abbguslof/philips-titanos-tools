@@ -790,3 +790,23 @@ Checks:
   checks, and docs build pass.
 
 Verdict: GO.
+
+## Addendum 2026-12-06 (55PUS8108/12 SERV.U capture and 55PUS9050/12 report)
+
+New material: the 55PUS8108/12 passive SERV.U observation in note 41, the
+evidence table and indexes, the SERV.U hardware note backlink, and the
+55PUS9050/12 model rows from issue #18.
+
+Checks:
+- The new material is documentation and redacted observations. No serial, MAC,
+  SSID, IP, pairing credential, raw capture, vendor firmware, or device
+  identifier is added.
+- The 55PUS8108/12 capture is labeled REPORTED and records the byte span and
+  the limits. The 55PUS9050/12 report is labeled REPORTED and keeps cold-boot
+  persistence, deep standby, downgrade and recovery OPEN. The SoC and 4K
+  decode path are reported, not verified.
+- The changelog is cut to 0.4.27; `pyproject.toml` is 0.4.27.
+- Test coverage is 118 tests; the test suite, compile step, shell syntax
+  checks, and docs build pass.
+
+Verdict: GO.

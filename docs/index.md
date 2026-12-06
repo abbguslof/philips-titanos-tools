@@ -39,6 +39,7 @@ different limits. The full table is in [Supported models](models.md).
 | `55PUS8000/12` | `TPA256E_V056.002.236.191` | **VERIFIED (lab)** |
 | `55PUS8450/12` | `TPN256E_V056.010.032.001` | **REPORTED** |
 | `77OLED760/12` | `058.010.032.001` | **REPORTED** |
+| `55PUS9050/12` | `TPN258E_V058.010.032.001` | **REPORTED** |
 | `70PUS8108/60` | `TPN236E_V236.004.269.01` | **REPORTED** |
 | `43PUS7608/12` | `236.006.169.001` | **REPORTED (root)** |
 | [`55PUS8108/12`](research/41-tpn236e-55pus8108-2026-11-21.md) | `236.006.169.001` | **REPORTED** |

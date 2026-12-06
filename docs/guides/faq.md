@@ -10,10 +10,10 @@ No. The tested `55PUS8000/12` path needs a USB stick and a cold boot. The 2023
 ## Does it work on my Philips TV?
 
 Check the [model table](../models.md). The `55PUS8000/12` is
-the verified lab. `55PUS8450/12`, `77OLED760/12`, `70PUS8108/60`,
-`43PUS7608/12`, `55PUS8108/12`, `55PQS8501/12`, and `50PUS8909/12` are
-external reports with different limits. Do not copy the 8000 bootchain or
-kernel carrier to a field unit.
+the verified lab. `55PUS8450/12`, `77OLED760/12`, `55PUS9050/12`,
+`70PUS8108/60`, `43PUS7608/12`, `55PUS8108/12`, `55PQS8501/12`, and
+`50PUS8909/12` are external reports with different limits. Do not copy the
+8000 bootchain or kernel carrier to a field unit.
 
 ## Will it brick my TV?
 
@@ -37,6 +37,7 @@ firmware mirror. "Hacking" is a search term, not a target.
 - `55PUS8000/12`: `TPA256E_V056.002.236.191`
 - `55PUS8450/12`: `TPN256E_V056.010.032.001`
 - `77OLED760/12`: `058.010.032.001`
+- `55PUS9050/12`: `TPN258E_V058.010.032.001`
 - `70PUS8108/60`: `TPN236E_V236.004.269.01`
 - `43PUS7608/12`: `236.006.169.001`
 - `55PUS8108/12`: `TPN236E_V236.006.169.001`

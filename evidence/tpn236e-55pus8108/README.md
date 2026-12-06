@@ -1,7 +1,8 @@
 # 55PUS8108/12 hardware and offline observations
 
-External hardware observations on `TPN236E_V236.006.169.001`, 16 November to 4 December
-2026. The hardware tables summarize selected fields from the owner's recorded tests.
+External hardware observations on `TPN236E_V236.006.169.001`, 16 November to
+4 December 2026. The hardware tables summarize selected fields from the
+owner's recorded tests.
 
 | Test | Recorded result | Status |
 | :--- | :--- | :--- |
@@ -26,16 +27,16 @@ identified a browser service. The later boot observation below has a separate de
 | 21 Nov, 15:19 UTC | A 2,456-byte owner-built ARM diagnostic in the second session reported UID 0 and kernel 4.19.261. Process exit 0. Follow-up check found the temporary file absent. | REPORTED native execution on the TV. |
 | 21–22 Nov | Four user-area segments totalled 3,959,422,976 bytes. Both hardware boot areas were 2,097,152 bytes each. Hashes matched across two saved copies. The kernel returned an RPMB size multiplier of 4 (512 KiB). | REPORTED capture and geometry. RPMB contents, point-in-time consistency and device restoration remain unverified. |
 
-## Passive boot observation on 4 December
-
-| Source | Observation | Scope |
-| :--- | :--- | :--- |
-| Receive-only SERV.U recording from one restart | One contiguous span of 2,576 nonzero bytes in a 30,418-byte snapshot contained Novatek XBoot output followed by timestamped early Linux messages. | REPORTED on the 55PUS8108/12. The recording establishes that this boot reached early kernel initialisation. |
-| Owner observation after the same restart | The normal TV menu responded to the remote. | REPORTED by the owner separately from the serial recording. |
-
 ## Offline comparisons on 24–25 November
 
 | Source | Selected result | Scope |
 | :--- | :--- | :--- |
 | Saved eMMC image | An 8,157-byte span containing the model, board ID and board name matched a model template exactly. | VERIFIED offline. The fitted board revision remains OPEN. |
 | ARM VM consoles, same display probe | Missing interpreter: exit 127. With musl alone: missing zlib, exit 127. With musl and zlib: completed enumeration, zero display devices, exit 2. | VERIFIED in a generic Linux 6.6 VM. Display on the TV remains OPEN. |
+
+## Passive boot observation on 4 December
+
+| Source | Observation | Scope |
+| :--- | :--- | :--- |
+| Receive-only SERV.U recording from one restart | One contiguous span of 2,576 nonzero bytes in a 30,418-byte snapshot contained Novatek XBoot output followed by timestamped early Linux messages. | REPORTED on the 55PUS8108/12. The recording establishes that this boot reached early kernel initialisation. |
+| Owner observation after the same restart | The normal TV menu responded to the remote. | REPORTED by the owner separately from the serial recording. |

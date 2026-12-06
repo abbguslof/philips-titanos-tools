@@ -63,7 +63,9 @@ The Pi held TX low before AC power-on, released at 1.5 s, and spammed `\r`,
 
 See [`evidence/hardware/xboot-serial.log`](../evidence/hardware/xboot-serial.log)
 for the sanitized capture. The chain and the `uart mode:0` line are explained in
-[boot chain](01-boot-chain-xboot-atf.md).
+[boot chain](01-boot-chain-xboot-atf.md). The
+[55PUS8108/12 field report](41-tpn236e-55pus8108-2026-11-21.md) records a
+separate passive capture on that unit; its connector details remain open.
 
 ## Safety
 

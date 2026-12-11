@@ -1,0 +1,51 @@
+Captured 2026-12-11 right after the respawn kill of browser.out via the WRAPPER shim.
+
+### GET http://192.0.2.10:9222/json/version
+
+{
+   "Browser": "Chrome/122.0.6261.128",
+   "Protocol-Version": "1.3",
+   "User-Agent": "Mozilla/5.0 (Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.6261.128 Safari/537.36 OMI/4.24.3.102.Thunder7.52",
+   "V8-Version": "12.2.281.22",
+   "WebKit-Version": "537.36 (@f18a44fedeb29764b2b5336c120fdd90ef1a3f5c)",
+   "webSocketDebuggerUrl": "ws://192.0.2.10:9222/devtools/browser"
+}
+
+### GET http://192.0.2.10:9222/json
+
+[ {
+   "description": "",
+   "devtoolsFrontendUrl": "http://resources.core.cloud.vewd.com/devtools/4.24/inspector.html?ws=192.0.2.10:9222/devtools/page/<TARGET_ID_A>",
+   "id": "<TARGET_ID_A>",
+   "title": "",
+   "type": "page",
+   "url": "",
+   "webSocketDebuggerUrl": "ws://192.0.2.10:9222/devtools/page/<TARGET_ID_A>"
+}, {
+   "description": "",
+   "devtoolsFrontendUrl": "http://resources.core.cloud.vewd.com/devtools/4.24/inspector.html?ws=192.0.2.10:9222/devtools/page/<TARGET_ID_B>",
+   "id": "<TARGET_ID_B>",
+   "title": "TPV TV",
+   "type": "page",
+   "url": "file:///usr/opera/browser_dir/pages/ui/page/index.html",
+   "webSocketDebuggerUrl": "ws://192.0.2.10:9222/devtools/page/<TARGET_ID_B>"
+} ]
+
+### DevTools frontend connected (via PC-side `socat TCP-LISTEN:9222 ... TCP:192.0.2.10:9222`)
+
+Edge opened `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:9222/devtools/page/<TARGET_ID_B>`
+successfully. Console log stream from the launcher:
+
+  UI is running normal,                    shim.js:369
+  Fri Dec 11 2026 23:30:11 GMT+0200 (Eastern European Standard Time)
+  current page: /sources/third-app
+
+Target IDs roll each time browser.out respawns. The two-target shape
+(one empty, one "TPV TV" loading the local launcher index) is stable.
+
+### Target-ID placeholders
+
+`<TARGET_ID_A>` and `<TARGET_ID_B>` are the GUID strings this CDP build
+emits (32 upper-hex chars). On this unit they changed between the first
+WRAPPER install and the respawn kill, consistent with Chromium rolling
+target IDs on process restart.

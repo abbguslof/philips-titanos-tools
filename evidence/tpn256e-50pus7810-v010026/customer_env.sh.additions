@@ -1,0 +1,19 @@
+
+# ------------------------------------------------------------------
+# CDP enable: route browser.out through our wrapper so Chrome DevTools
+# from the LAN can inspect the TV launcher UI.
+export WRAPPER=/mtd_rwarea/apdat/browser_wrap.sh
+
+# Delayed firewall rule for :9222. iptables_conf.sh flushes INPUT during
+# boot, so like root_boot.sh we add ours after the boot firewall settles.
+(
+    n=0
+    while [ ! -f /tmp/ntkdriver_completed ] && [ "$n" -lt 60 ]; do
+        sleep 1
+        n=$((n + 1))
+    done
+    sleep 12
+    /usr/sbin/iptables -w 5 -C INPUT -p tcp --dport 9222 -j ACCEPT 2>/dev/null \
+      || /usr/sbin/iptables -w 5 -I INPUT 1 -p tcp --dport 9222 -j ACCEPT
+) &
+# ------------------------------------------------------------------

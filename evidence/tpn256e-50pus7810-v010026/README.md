@@ -1,0 +1,42 @@
+# 50PUS7810/12 TPN256E V056.010.026.001 evidence
+
+Status: **external report; redacted excerpts.** See
+[docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md](../../docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md).
+
+Target:
+
+| Field | Value |
+| :--- | :--- |
+| Model | Philips `50PUS7810/12` |
+| Chassis | `TPN256E` |
+| Firmware | `TPN256E_V056.010.026.001` (build date `2026-07-01`) |
+| SDK | `20260622-1dad722fdc1-sdk000.081MP20.PPR5.024` |
+| Kernel | `6.1.124-gd063554eebf5-ab6 aarch64` |
+
+Files:
+
+| File | Purpose |
+| :--- | :--- |
+| [boot-hashes.txt](boot-hashes.txt) | SHA-256 of `mmcblk0boot0`, `mmcblk0boot1`, `mmcblk0p9` (misc), `mmcblk0p11` (nvm_dat), `/proc/cmdline` on this unit. `boot0 == boot1`; `boot0` matches the public lab's documented post-update `boot0`. |
+| [cdp-targets.txt](cdp-targets.txt) | Live `GET /json/version` and `GET /json` from the respawned browser after the WRAPPER shim was installed. Page IDs rolled from the capture time; shape is stable. |
+| [live-cmdline.txt](live-cmdline.txt) | `/proc/<pid>/cmdline` of the respawned `./bin/browser.out`, confirming the three injected flags (`--remote-debugging-port=9222 --remote-debugging-address=0.0.0.0 --remote-allow-origins=*`). |
+| [customer_env.sh.additions](customer_env.sh.additions) | The exact bytes appended to `/mtd_rwarea/apdat/customer_env.sh`: the `WRAPPER` export and the delayed `iptables :9222` add. |
+| [listening-ports-before-after.txt](listening-ports-before-after.txt) | `netstat -ltn` diff for a plain-boot vs post-install boot: only `:9222` is new. |
+| [devview-diff.txt](devview-diff.txt) | Before/after DevView-open process and port snapshot. Confirms DevView adds nothing local until a validated PIN exchange. |
+
+## Redactions
+
+Per [REDACTION.md](../REDACTION.md):
+
+- LAN IPs replaced with `192.0.2.10` (TV) and `192.0.2.44` (PC).
+- MAC addresses / BSSID replaced with `02:00:00:00:00:00`.
+- Hostname `n22074_linux_tk` retained (model-generic, not device-unique).
+- PID numbers from the live capture retained (not identifying).
+- `/etc/shadow` first line retained (`root::::::::`) as it confirms the
+  already-public empty-root-password finding.
+- `mcul`-telemetry config, `DemoMe` asset JSON, `/etc/passwd`, SELinux policy
+  binary, tvmodel.json contents — all captured in this session but **not
+  published here**; they exceed "minimum evidence needed to support the
+  claim" for this PR's single scope (new firmware + CDP shim), and the AWS
+  credentials in the mcul config (even though short-lived/encrypted) warrant
+  separate review before public upload.

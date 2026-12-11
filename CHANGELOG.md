@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.4.28 - 2026-12-11
+
+### Added
+
+- [doc 50](docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md):
+  `50PUS7810/12` (`TPN256E`, `V056.010.026.001`) as a REPORTED field unit.
+  The USB autoroot path and `customer_env.sh` persistence work unmodified on
+  this newer `TPN256E` firmware (newer than the `V056.002.236.191` verified
+  lab, older than the `V056.010.032.001` 8450 build that introduced the
+  `/swdl/telnet/telnetd` later-variant hook).
+- `payloads/browser_wrap.sh`: a two-case shell shim that lets `customer_env.sh`
+  export `WRAPPER=/mtd_rwarea/apdat/browser_wrap.sh`, routing `./bin/browser.out`
+  (the TPV Vewd/Opera launcher UI engine) through a one-line injection of
+  `--remote-debugging-port=9222 --remote-debugging-address=0.0.0.0
+  --remote-allow-origins=*` while leaving `nbrowser` and the `simple/` demos
+  untouched.
+- [guides/chrome-devtools-without-devview.md](docs/guides/chrome-devtools-without-devview.md):
+  step-by-step to install the shim, cold-boot test, and connect
+  `edge://inspect` / `chrome://inspect` via a PC-side `socat` loopback proxy
+  (to bypass the modern Chromium `--remote-allow-origins` origin check that
+  fires even against `--remote-allow-origins=*` target sides).
+- Evidence folder [evidence/tpn256e-50pus7810-v010026/](evidence/tpn256e-50pus7810-v010026/)
+  with redacted CDP target listing, live cmdline proof, boot-area hashes,
+  listening-ports before/after and DevView-open before/after snapshots.
+
+### Notes
+
+- `mmcblk0boot0` on `V056.010.026.001` is byte-identical
+  (`1c74949e2cef6ee67b4f3b477d795f7c111697d4e3951f8eb24982b85a8d993d`) to the
+  documented post-update `boot0` of `V056.002.236.191`. XBoot was not touched
+  between those two firmwares.
+- `mmcblk0boot1` on this unit carries the same bytes as `boot0`, unlike the
+  lab's split `boot0` / `boot1`. Either the vendor update wrote both boot
+  areas, or this unit never had a split pre-update recovery.
+- DevView is a cloud web page running inside the already-existing
+  `browser.out`; a before/after snapshot of opening it showed no local
+  process/port/env delta. The `--remote-debugging-port` flag is flipped by
+  the Partner Portal backend after it validates a PIN. The shim here reaches
+  the same endpoint without that server-side exchange.
+- The report is external and single-session; the maintainer has not
+  reproduced it.
+
 ## 0.4.27 - 2026-12-06
 
 ### Added

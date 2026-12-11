@@ -88,6 +88,7 @@ nav:
       - 55PQS8501/12 SELinux transition: research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md
       - 50PUS7810/12 CDP (no DevView PIN): research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md
       - 50PUS7810/12 DevView protocol + qa-loader: research/51-devview-protocol-and-qa-loader-2026-12-12.md
+      - 50PUS7810/12 permissive v33 + NetTV debug gate: research/52-permissive-v33-and-nettv-debug-gate-2026-12-12.md
       - Firmware container: research/03-firmware-container-timg-pimg-nfsb.md
       - Verified findings: research/12-verified-findings-and-dead-ends.md
   - Reference:

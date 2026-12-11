@@ -47,6 +47,19 @@
   with redacted CDP target listing, live cmdline proof, boot-area hashes,
   listening-ports before/after and DevView-open before/after snapshots.
 
+- [doc 52](docs/research/52-permissive-v33-and-nettv-debug-gate-2026-12-12.md):
+  the public doc 15 v33 all-permissive SELinux policy build recipe
+  reproduces unchanged on `V056.010.026.001` (stock `policy.30` is
+  byte-identical to the lab's: sha `b006903773993f56…`; 252,211-byte v33
+  binary, 1120 types all marked permissive). Runtime-loaded via
+  `dd → /sys/fs/selinux/load`; `/sys/fs/selinux/policy` sha flips from
+  `1459fe3888…` to `44fd129a79…`; previously-denied writes from `initrc_t`
+  to `tpvopera_t` targets now succeed (`touch /mnt/browser/nettv/enable_debug_port`
+  works). Persistence added to `customer_env.sh`; backup at
+  `customer_env.sh.pre-permissive`. Side effect: a new `service_worker`
+  CDP target appears for `https://app.titanos.tv/sw-custom.js` after
+  browser.out respawns with the gate present.
+
 ### Notes
 
 - `mmcblk0boot0` on `V056.010.026.001` is byte-identical

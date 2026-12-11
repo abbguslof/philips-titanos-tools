@@ -21,6 +21,28 @@
   `edge://inspect` / `chrome://inspect` via a PC-side `socat` loopback proxy
   (to bypass the modern Chromium `--remote-allow-origins` origin check that
   fires even against `--remote-allow-origins=*` target sides).
+- [doc 51](docs/research/51-devview-protocol-and-qa-loader-2026-12-12.md):
+  the DevView Partner-Portal protocol (`POST /tv/api/devices/link` returns a
+  60 s one-time 6-char PIN; `GET /tv/api/devices/check` polls until the server
+  flips 404 to 200 when a developer validates the PIN at
+  `https://partner.titanos.tv`; both endpoints are unauthenticated at the TV
+  side). An unauthenticated JS-injection loader found in the launcher shim —
+  `setTimeout(() => appendChild(<script src="file:///mtd_rwarea/titanos/mqttv/qa-test-bundle.js">), 8 s)` in
+  `/mtd_apexe/board/mframework/webui/PHI/page/pages/base/shim.js:377` — gives
+  arbitrary launcher-process JS execution to anyone who can write that path.
+  The NetTV debug flag's native handler decompiled: the toggle is a single
+  file (`/mnt/browser/nettv/enable_debug_port`), presence = enabled. The
+  stock SELinux policy blocks both the direct `touch` from `initrc_t` and the
+  symmetric `RpcSystemFactoryNetTVDebugSet` from `framework-daemon`'s domain
+  (SR:1 chain explained from the decompiled plugin + socmw code). 1,406-entry
+  `window.Rpc*` native-bridge catalog snapshot; reads of `FactoryUartMode:0`,
+  `FactoryModeEnable:0`, `FactoryMode:0`, `virgin mode:0` recorded.
+- The `window.Rpc*` wrapper signature is minified as
+  `function(e){return l(method, p({}, e.params), e.completeCallback)}` — i.e.
+  `RpcX({ params: {...} })`, documented in doc 51 so anyone reaching the
+  native bridge from the Console or an injected qa-bundle gets the param
+  shape right.
+
 - Evidence folder [evidence/tpn256e-50pus7810-v010026/](evidence/tpn256e-50pus7810-v010026/)
   with redacted CDP target listing, live cmdline proof, boot-area hashes,
   listening-ports before/after and DevView-open before/after snapshots.

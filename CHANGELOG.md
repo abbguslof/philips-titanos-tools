@@ -60,6 +60,20 @@
   CDP target appears for `https://app.titanos.tv/sw-custom.js` after
   browser.out respawns with the gate present.
 
+- [doc 53](docs/research/53-uart-rx-software-path-handoff-2026-12-12.md):
+  the complete software path for the `setup.factory.EnableUartRx` RPC is
+  mapped end-to-end (`CSetupPlugin::SetFactoryUartMode` →
+  `CFactoryImpl::SetFactoryUartMode` →
+  `SocMwFactoryMgr::setFactoryUartMode` → `TTUI_FACT_SetUartMode`), the JSON
+  key is confirmed as `FactoryUartMode` (same as the Get returns), and
+  `libsocmw.so` contains a 780-byte `Factory_Cmd_Impl_CheckUartRxCommand`
+  parser on the RX path — not a stub. The setter was NOT exercised in this
+  session by request; the hardware verification is a handoff to anyone
+  willing to probe the `SERV.U` header on this chassis. The symmetric
+  setter existing + a real parser sitting on the RX path + the permissive
+  policy from doc 52 lifting the `framework-daemon`-domain write block means
+  doc 12's "RX never received a byte" merits a retest.
+
 ### Notes
 
 - `mmcblk0boot0` on `V056.010.026.001` is byte-identical

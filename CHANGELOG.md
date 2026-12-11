@@ -74,6 +74,23 @@
   policy from doc 52 lifting the `framework-daemon`-domain write block means
   doc 12's "RX never received a byte" merits a retest.
 
+- Final updates in-session on docs 52 + 53:
+  - Doc 52 now records the **`edge://inspect/#devices` device-listing
+    behaviour change** after the gate file is created — the TV appears
+    as a full remote device with `Open tab with url` + `Open` button, and
+    the URL-push flow is confirmed end-to-end (opening `https://example.com`
+    from Edge navigated the launcher to that page on the TV). This is
+    the Partner-Portal developer flow (push dev app URL to TV), reached
+    without a Partner Portal account.
+  - Doc 53 records that the loaded v33 permissive policy did NOT lift
+    `SR:1` on `RpcFactoryEnableUartRx({FactoryUartMode:1})`. The SELinux
+    denial from doc 51 that the permissive policy lifted for the NetTV
+    gate was a necessary but not sufficient condition for this call — the
+    UART gate is deeper (likely a `FactoryModeEnable` check or inside
+    `TTUI_FACT_SetUartMode`). The follow-up handoff is to try enabling
+    factory mode first; the hardware test still waits on someone with a
+    `SERV.U` probe.
+
 ### Notes
 
 - `mmcblk0boot0` on `V056.010.026.001` is byte-identical

@@ -122,6 +122,26 @@ TPV Vewd/Opera engine re-initialized and re-read the gate):
   `chrome://inspect` loopback-proxy pattern from
   [doc 50's companion guide](../guides/chrome-devtools-without-devview.md).
 
+- **`chrome://inspect/devices` / `edge://inspect/#devices` lists the TV as
+  a full remote device**, not just a CDP endpoint. Before the gate file, the
+  TV only appeared as the pages listed under our socat-loopback target
+  (`#LOCALHOST`); after the gate file, a new `Remote Target #192.0.2.10`
+  header appears with:
+  - a device label of the form
+    `undefined_undefined_<MODEL> (<CHROME_VERSION>)` (same name the DIAL/eureka
+    stack reports, plus the Chromium version from CDP),
+  - an **`Open tab with url` text field + `Open` button** — Chrome/Edge push an
+    arbitrary URL to the TV launcher through CDP's `Target.openWindow` or
+    `Page.navigate`,
+  - a `trace` link for remote tracing.
+
+  Verified on hardware: typing `https://example.com` and clicking Open
+  navigated the launcher's TPV TV browser to the plain example.com page on
+  the TV screen. (Press Home on the remote, or kill-respawn `browser.out`
+  from the root shell, to return to the cloud launcher.) This is the exact
+  Partner-Portal developer flow (push dev app URL to TV), reached without
+  a Partner Portal account.
+
 - No new LAN-reachable port opened. In particular, `:7001` (the port the
   DevView docs describe for post-PIN CDP) and `:7788` (the lab unit's
   referenced CDP port) are both still closed. The file-gate on its own

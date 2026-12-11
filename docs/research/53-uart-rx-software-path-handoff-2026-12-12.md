@@ -109,6 +109,54 @@ Either way: the symmetric setter exists, the parser exists, the RPC path
 works end-to-end under the permissive policy. **Doc 12's "DEAD" merits a
 retest** by someone with the hardware.
 
+## Follow-up: permissive policy did NOT lift SR:1 on the Set
+
+Tested 2026-12-12 under the loaded v33 permissive policy from doc 52 (same
+session):
+
+```text
+> await RpcFactoryEnableUartRx({ params: { FactoryUartMode: 1 } })
+  win-manager SR:{"id":"34b14443-...","method":"setup.factory.EnableUartRx","params":{"FactoryUartMode":1}}
+  SR: 1    SET error: undefined
+> await RpcFactoryUartRxModeGet()
+  SR: 0    {FactoryUartMode: 0}        ← unchanged
+```
+
+So the gate is **not SELinux at this layer**. The `framework-daemon` domain's
+write permission that doc 51's gate file trip-wire pattern exposed, and that
+doc 52's permissive policy lifted, is a necessary condition but not
+sufficient for this call.
+
+What this leaves as the plausible gate:
+
+- `CSetupPlugin::SetFactoryUartMode` may have a `FactoryModeEnable != 0` check
+  (common pattern in the plugin's factory setters; not disassembled in detail).
+  `RpcFactoryModeEnableGet()` reports 0 on this unit; that may be the single
+  bit that gates the whole factory setter surface, not just UART.
+- `SocMwFactoryMgr::setFactoryUartMode` (124 B, disassembled) is a thin
+  wrapper: it always returns 0 and just calls `TTUI_FACT_SetUartMode(flag, 0)`.
+  The deeper validation, if any, is inside `TTUI_FACT_SetUartMode` (undefined
+  in `libsocmw.so`, resolved from a lower lib) or in the plugin layer above.
+- Kernel-side check on the UART driver (unlikely to be reached before the
+  software-side check).
+
+Next step for anyone pursuing this:
+
+1. Enable factory mode first:
+   `await RpcFactoryModeEnableSet({ params: { FactoryModeEnable: 1 } })`
+   (expected to need the same permissive policy at least). Verify with
+   `RpcFactoryModeEnableGet()`.
+2. Re-run the UART Set. If it now flips to SR:0 with
+   `{FactoryUartMode: 1}`, factory mode was the gate.
+3. Then the hardware test from the previous section.
+4. If it still fails after factory mode, trace `TTUI_FACT_SetUartMode` — its
+   import comes from one of the TTUI libraries one directory up from
+   `libsocmw.so`; that's where the deeper check lives.
+
+Rollback for factory mode: `RpcFactoryModeEnableSet({ params: { FactoryModeEnable: 0 }})`. Factory
+mode can change TV behavior subtly (menus, telemetry, reporting); leave it
+off outside the test window.
+
 ## Rollback
 
 Same as doc 52's rollback — remove the permissive-policy load + gate-file

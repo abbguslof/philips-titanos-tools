@@ -62,6 +62,7 @@ nav:
       - FAQ: guides/faq.md
       - USB autoroot: guides/usb-autoroot.md
       - Persistent root: guides/persistent-root.md
+      - Chrome DevTools without DevView: guides/chrome-devtools-without-devview.md
       - Restore to stock: guides/restore-to-stock.md
       - Recovery gate: guides/recovery-gate.md
       - Firmware extraction: guides/firmware-extraction.md
@@ -85,6 +86,10 @@ nav:
       - Titan OS control reports: research/47-titanos-control-field-reports-2026-11-22.md
       - A/B switch failure: research/48-ab-switch-failure-2026-11-22.md
       - 55PQS8501/12 SELinux transition: research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md
+      - 50PUS7810/12 CDP (no DevView PIN): research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md
+      - 50PUS7810/12 DevView protocol + qa-loader: research/51-devview-protocol-and-qa-loader-2026-12-12.md
+      - 50PUS7810/12 permissive v33 + NetTV debug gate: research/52-permissive-v33-and-nettv-debug-gate-2026-12-12.md
+      - 50PUS7810/12 UART RX software handoff: research/53-uart-rx-software-path-handoff-2026-12-12.md
       - Firmware container: research/03-firmware-container-timg-pimg-nfsb.md
       - Verified findings: research/12-verified-findings-and-dead-ends.md
   - Reference:

@@ -1,0 +1,151 @@
+# USB networking modules: not shipped on V056.010.026.001
+
+Target: Philips 50PUS7810/12, chassis TPN256E, firmware TPN256E_V056.010.026.001.
+Captured from the live unit, root shell, SELinux `initrc_t`.
+
+## lsmod
+
+39 modules loaded. Full list follows; **no USB-net driver, no `usbnet`, no
+`mii`**.
+
+    Module                  Size  Used by    Tainted: P
+    rtk8822eu_btusb        94208  0
+    rfcomm                 49152  0
+    hidp                   36864  0
+    bluetooth             757760 26 rtk8822eu_btusb,rfcomm,hidp
+    ecdh_generic           16384  2 bluetooth
+    ecc                    49152  1 ecdh_generic
+    joydev                 24576  0
+    snd_usb_audio         405504  0
+    snd_usbmidi_lib        40960  1 snd_usb_audio
+    xmos_fw_update         24576  0
+    ndp_cust               45056  0
+    mamb                  667648  0
+    mglue_api_mamb         77824  2 ndp_cust,mamb
+    ndp_led               290816 ...
+    ndp_misc               49152  0
+    88x2eu               4071424  0
+    ndp_tsmux             184320  0
+    ndp_hdmi_switch        20480  0
+    ndp_hdmi               65536  1 ndp_hdmi_switch
+    ndp_drm               495616  ...
+    ndp_extin              77824  1
+    ndp_pq               3387392  ...
+    ndp_tsd               651264  ...
+    ndp_alsa             3985408  ...
+    kteeclient             32768  ...
+    mali_kbase            831488  ...
+    ndp_gfx               643072  ...
+    ndp_video            2756608  ...
+    ndp_codec            1687552  ...
+    ndp_demod             880640  2 ndp_tsd
+    ndp_sbm               106496 12 ndp_tsd,ndp_alsa,ndp_codec
+    ndp_khdmi             606208  4 ndp_hdmi,ndp_video
+    ndp_preinit          1445888 21 xmos_fw_update,ndp_cust,ndp_led,ndp_misc,...
+    ntkethmac             151552  1
+    ftdi_sio               57344  0
+    ch343                  32768  0
+    cp210x                 28672  0
+    usbserial              49152  2 ftdi_sio,cp210x
+    fusion                131072  4
+
+## /mtd_apexe/board/modules — shipped .ko files
+
+    8192fu.ko           ndp_codec.ko        ndp_tcon.ko
+    88x2eu.ko           ndp_crypto.ko       ndp_tsd.ko
+    bluetooth.ko        ndp_cust.ko         ndp_tsmux.ko
+    ch343.ko            ndp_demod.ko        ndp_video.ko
+    cp210x.ko           ndp_drm.ko          ntkethmac.ko
+    ecc.ko              ndp_extin.ko        rfcomm.ko
+    ecdh_generic.ko     ndp_gfx.ko          snd-usb-audio.ko
+    ftdi_sio.ko         ndp_hdmi.ko         snd-usbmidi-lib.ko
+    fusion.ko           ndp_hdmi_switch.ko  usbserial.ko
+    hidp.ko             ndp_khdmi.ko        xmos_fw_update.ko
+    joydev.ko           ndp_led.ko
+    kteeclient.ko       ndp_logo.ko
+    mali.ko             ndp_misc.ko
+    mamb.ko             ndp_npu.ko
+    mglue_api_mamb.ko   ndp_nvtmem.ko
+    ndp_alsa.ko         ndp_pq.ko
+                        ndp_preinit.ko
+                        ndp_sbm.ko
+                        ndp_smc.ko
+
+Plus install shell scripts: `install_ethernet.sh`, `install_usb.sh`,
+`install_bluetooth.sh`, `install_fpga.sh`, `install_ump_mali.sh`,
+`change_permission.sh`, `run_ram_test.sh`, `init_bluetooth.sh`, and the
+`wifi_bt_8822eu` helper directory.
+
+## /lib/modules
+
+    $ ls /lib/modules
+    ls: cannot access '/lib/modules': No such file or directory
+
+(There is no `/lib/modules/<uname -r>/` tree, no `modules.dep`, no
+`modules.alias`. The Novatek SDK ships a flat module directory under
+`/mtd_apexe/board/modules/` and loads with `insmod <file>` from the install
+scripts.)
+
+## vermagic string (crucial for module binary-compat)
+
+    $ strings /mtd_apexe/board/modules/ntkethmac.ko | grep -E "^(vermagic|name|intree)="
+    vermagic=6.1.124-gd063554eebf5-ab6 SMP preempt mod_unload modversions aarch64
+    name=ntkethmac
+    intree=Y
+
+Same vermagic observed on `fusion.ko` and other modules — the whole shipped
+set was built against the same kernel.
+
+Breakdown:
+
+| Component | Meaning |
+| :--- | :--- |
+| `6.1.124` | Upstream stable version. |
+| `g-d063554eebf5` | Git describe (`g` prefix = git). |
+| `-ab6` | Android Build 6 (the suffix consistent with a Novatek SDK derived from an Android-Common-Kernel branch). |
+| `SMP preempt` | `CONFIG_SMP=y` + `CONFIG_PREEMPT=y`. |
+| `mod_unload` | `CONFIG_MODULE_UNLOAD=y`. |
+| `modversions` | `CONFIG_MODVERSIONS=y` — out-of-tree modules need matching symvers, or `--force-modversion` on insmod to skip the check. |
+| `aarch64` | ARM64 target. |
+
+## Shipped module-load tooling
+
+| Tool | Present | Path |
+| :--- | :--- | :--- |
+| `insmod` | yes | `/sbin/insmod` |
+| `rmmod` | yes | `/sbin/rmmod` |
+| `modprobe` | yes | `/sbin/modprobe` (but useless without `modules.dep`) |
+| `lsmod` | yes | `/sbin/lsmod` |
+| `modinfo` | **no** | — |
+| `depmod` | **no** | — |
+
+(Busybox applets include `modinfo`, but it fails without `/lib/modules/...`.)
+
+## /proc/config.gz availability
+
+    $ ls -la /proc/config.gz
+    ls: cannot access '/proc/config.gz': No such file or directory
+
+`CONFIG_IKCONFIG` was not enabled in this kernel build; the config cannot be
+extracted at runtime.
+
+## Full-tree search for missing drivers
+
+    $ find / -name "r8152*" -o -name "usbnet*" -o -name "cdc_ether*" \
+            -o -name "asix*" -o -name "ax88*" -o -name "lan78*" \
+            -o -name "mii*"
+    (no results)
+
+## USB-side evidence: adapter would be detected, no interface created
+
+With a Realtek RTL8153-based Lenovo ThinkPad USB LAN adapter
+(VID:PID `17ef:7205`) inserted into either TV USB-A port, this reporter's
+expectation is:
+
+- `lsusb` lists the device (USB host is live for serial, audio, WiFi
+  dongles, Bluetooth already).
+- `dmesg` would show enumeration.
+- `/sys/class/net/` gains nothing — no module to call `register_netdev`.
+
+This reporter has not carried the hardware test through; the driver gap is
+conclusive from the shipped module inventory above.

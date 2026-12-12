@@ -1,0 +1,70 @@
+===/dev/root symlink===
+dm-1
+lrwxrwxrwx. 1 root root 4 Jan  1  1970 /dev/root -> dm-1
+
+===dm slaves===
+dm-0: slaves=mmcblk0p19 size=61432
+dm-1: slaves=dm-0 size=38080
+dm-2: slaves=mmcblk0p32 size=1126392
+dm-3: slaves=dm-2 size=932704
+dm-4: slaves=mmcblk0p32 size=1126392
+dm-5: slaves=dm-4 size=932704
+dm-6: slaves=mmcblk0p33 size=1126392
+dm-7: slaves=dm-6 size=871664
+dm-8: slaves=mmcblk0p33 size=1126392
+dm-9: slaves=dm-8 size=871664
+
+===nfsb kernel-fs available?===
+
+===nfsb loaded module?===
+
+===Kernel command line (confirm)===
+console=ttynull,115200 rootfstype=squashfs quiet maxcpus=4 rootwait no_console_suspend earlycon=uart8250,mmio32,0xfd099000,baudrate=115200 nvt_pstore_mmc.blkdev=/dev/mmcblk0p36 page_pinner=on page_owner=on root=/dev/mmcblk0p19 ro
+
+===Boot device tree debugger flags===
+
+===Boot mounted partitions audit===
+/dev/root / squashfs ro,seclabel,relatime,errors=continue 0 0
+/dev/mapper/mtd_apexe /mtd_apexe squashfs ro,seclabel,relatime,errors=continue 0 0
+/dev/mapper/apexe_ext /apexe_ext squashfs ro,seclabel,relatime,errors=continue 0 0
+/dev/nvt-part-name/channel_fac /chanfac ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/misc_tmp /misctmp ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/devcfg /tkconfig ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/devcfg_rw /devcfg_rw ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/frc_fw /frcfw ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/demo /demo ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/aq /aqtbl ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/pq /pqtbl ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/nvm_file /nvm_file ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/sw_dl /swdl ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/apdat /mtd_rwarea ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/tmpdat /mtd_tmpdat ext4 rw,seclabel,relatime 0 0
+
+===fwup binaries on disk===
+lrwxrwxrwx. 1 idtv idtv     14 Jul  1 05:55 /mtd_apexe/board/lib/libfwup.so -> libfwup.so.4.0
+-rw-r--r--. 1 idtv idtv 152220 Jul  1 05:55 /mtd_apexe/board/lib/libfwup.so.4.0
+-rw-r--r--. 1 idtv idtv 1681012 Jul  1 05:55 /mtd_apexe/board/lib/libmgr_cust.so
+2f260407609cc5b209b6c3890ea5acd2880721df7355725c391a928d68874989  /mtd_apexe/board/lib/libfwup.so.4.0
+ec01a2083496a92b5d75b62b1bb57240def1b3eaccf54d14595230e341ea5f1a  /mtd_apexe/board/lib/libmgr_cust.so
+
+===rc.d init scripts list===
+init.d
+S01seedrng
+S01syslogd
+S02auditd
+S02klogd
+S02sysctl
+S05avahi-setup.sh
+S10mdev
+S20restorecon.sh
+S21idtv.sh
+S35iptables
+
+===SELinux enforce / policy===
+1 <- enforce (0=permissive)
+33 <- policyvers
+
+===Boot messages: look for nfsb/dm-setup references in dmesg===
+[    3.532430][  T538] Audio_3: 0x0x00000000000c0000,0x40000,0
+[    3.532447][  T538] dt name(Others), start(0x0000000000000000), size(300000) cma_mode(0)
+(dmesg_restrict likely set)

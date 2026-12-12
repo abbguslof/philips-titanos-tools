@@ -1,7 +1,6 @@
 # 50PUS7810/12 TPN256E V056.010.026.001 evidence
 
-Status: **external report; redacted excerpts.** See
-[docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md](../../docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md).
+Status: **external report; redacted excerpts.**
 
 Target:
 
@@ -13,7 +12,9 @@ Target:
 | SDK | `20260622-1dad722fdc1-sdk000.081MP20.PPR5.024` |
 | Kernel | `6.1.124-gd063554eebf5-ab6 aarch64` |
 
-Files:
+Files, grouped by the research doc they support:
+
+### doc 50 — CDP shim without the DevView PIN
 
 | File | Purpose |
 | :--- | :--- |
@@ -23,6 +24,25 @@ Files:
 | [customer_env.sh.additions](customer_env.sh.additions) | The exact bytes appended to `/mtd_rwarea/apdat/customer_env.sh`: the `WRAPPER` export and the delayed `iptables :9222` add. |
 | [listening-ports-before-after.txt](listening-ports-before-after.txt) | `netstat -ltn` diff for a plain-boot vs post-install boot: only `:9222` is new. |
 | [devview-diff.txt](devview-diff.txt) | Before/after DevView-open process and port snapshot. Confirms DevView adds nothing local until a validated PIN exchange. |
+
+### doc 54 — Dropbear SSH reproduction
+
+| File | Purpose |
+| :--- | :--- |
+| [dropbear-build-verify.txt](dropbear-build-verify.txt) | Build command, compiler/host environment, patch applied, result binary properties (static-pie aarch64, 773,848 B, sha256 `7212800a…`), and the delta vs doc 23's `0f1fa428…` reference. |
+| [dropbear-cold-boot.txt](dropbear-cold-boot.txt) | Post-cold-boot verification: `:2222` listening, `/root` tmpfs 700, SSH login returns `uid=0(root)`, dropbear process cmdline, root_boot.sh line numbers for the opt-block and the Cactarium block. |
+
+### doc 55 — Cactarium replacement launcher
+
+| File | Purpose |
+| :--- | :--- |
+| [cactarium-cold-boot.txt](cactarium-cold-boot.txt) | Post-cold-boot verification: services listening, Cactarium supervisor + server pids, `PHI/page` bind-mount from `/dev/nvt-part-name/sw_dl`, abridged `/api/state`, abridged phi-hook boot events (`list-sources n=5`, `list-apps n=18` with country `FI`, `wake reason=boot`, `show reason=wake`), SELinux policy sha, memory state. |
+
+### doc 56 — USB networking modules gap
+
+| File | Purpose |
+| :--- | :--- |
+| [usb-networking-modules-absent.txt](usb-networking-modules-absent.txt) | Complete `lsmod` output (39 modules, none USB-net), `/mtd_apexe/board/modules/` inventory, vermagic from shipped `.ko`s (`6.1.124-gd063554eebf5-ab6 SMP preempt mod_unload modversions aarch64`), and confirmation that `/lib/modules`, `/proc/config.gz`, and any USB-net driver are absent. |
 
 ## Redactions
 
@@ -34,9 +54,13 @@ Per [REDACTION.md](../REDACTION.md):
 - PID numbers from the live capture retained (not identifying).
 - `/etc/shadow` first line retained (`root::::::::`) as it confirms the
   already-public empty-root-password finding.
-- `mcul`-telemetry config, `DemoMe` asset JSON, `/etc/passwd`, SELinux policy
-  binary, tvmodel.json contents — all captured in this session but **not
-  published here**; they exceed "minimum evidence needed to support the
-  claim" for this PR's single scope (new firmware + CDP shim), and the AWS
-  credentials in the mcul config (even though short-lived/encrypted) warrant
-  separate review before public upload.
+- Cactarium per-device pairing credentials (`jointspace.user`,
+  `jointspace.pass`) are **not** included; those are device-local secrets.
+- The vendor JointSpace application secret is **not** included; per the
+  REDACTION rule for vendor secrets, it is supplied by the user at runtime.
+  The well-known community value documented in `haphilipsjs` / Home
+  Assistant's `philips_js` is what works for pairing on this unit, as
+  documented in doc 08.
+- `mcul`-telemetry config, `DemoMe` asset JSON, `/etc/passwd`, SELinux
+  policy binary, tvmodel.json contents — captured in this session but **not
+  published here**; see doc 50's evidence README for the rationale.

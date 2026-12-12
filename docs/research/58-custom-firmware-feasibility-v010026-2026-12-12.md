@@ -94,7 +94,13 @@ that a module can't retrofit, or removing a built-in the vendor compiled in).
 
 Doc 57 §6/§8.2 leaves open whether the Novatek **NFSB** dm-target enforces
 its per-block sha256 at read time (dm-verity-style) or only validates the
-signed root hash at setup and then runs as a linear remap.
+signed root hash at setup and then runs as a linear remap. Read-only dm
+geometry (doc 57 §6.4 "Geometry update" / `fw-integrity-runtime-H.txt`)
+**leans toward the latter**: `dm-0` maps exactly `raw − 4 KiB` (it shaves
+precisely the NFSB header and exposes the body linearly), the tail past the
+squashfs is far too large to be an in-use hash tree, and the dm sysfs
+name/uuid nodes return EIO (a custom `nfsb` target, not stock `dm-verity`).
+Still a lean, not proof.
 
 It does **not** gate custom firmware either way, because the bind-mount
 overlay in §2 never writes the NFSB-backed partition — it shadows the

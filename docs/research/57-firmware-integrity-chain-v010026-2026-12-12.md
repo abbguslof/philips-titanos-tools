@@ -397,6 +397,24 @@ kernel from DRAM (physical access, possibly a JTAG/UART-fallback
 dump) or extracting the key from `secos` (OP-TEE) memory through a
 TA-bug — both out of scope here.
 
+**Geometry update** (`fw-integrity-runtime-H.txt`, read-only, 2026-12-12).
+Re-reading the root-chain sizes narrows the lean without touching flash:
+`dm-0` = 61432 sectors = 30716 KiB, which is **exactly 4096 bytes (8
+sectors) smaller** than the 30720 KiB raw `mmcblk0p19`. dm-0 therefore
+shaves precisely the 4 KiB NFSB header and exposes the body — the shape of
+a header-strip *linear* remap, not a verity data target (verity maps the
+data size and references a *separate* hash device; it does not trim the
+front). `dm-1` = 19040 KiB is the squashfs size; the 11676 KiB of dm-0
+past it is ~75× too large to be a SHA-256 Merkle tree for 19 MB of data, so
+that tail is not an in-use verity hash tree. And `/sys/block/dm-{0,1}/dm/
+{name,uuid}` both return EIO — the fingerprint of a custom (non-mainline)
+dm target, consistent with a bespoke `nfsb` target rather than stock
+`dm-verity`. **Net lean: NFSB validates the signed root hash once at setup,
+then presents a linear remap (no per-block hash on each read).** This is a
+lean, not proof — only the read-only kernel-module probe or the intrusive
+live-eMMC write (doc 58 §6) would settle §6.4 — but the geometry points
+away from per-block verity.
+
 ### 6.5 Init scripts
 
 Grepping the entire extracted `09_fs_root` for `verity`/`sign`/`nfsb`

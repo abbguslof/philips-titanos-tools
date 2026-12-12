@@ -44,6 +44,21 @@ Files, grouped by the research doc they support:
 | :--- | :--- |
 | [usb-networking-modules-absent.txt](usb-networking-modules-absent.txt) | Complete `lsmod` output (39 modules, none USB-net), `/mtd_apexe/board/modules/` inventory, vermagic from shipped `.ko`s (`6.1.124-gd063554eebf5-ab6 SMP preempt mod_unload modversions aarch64`), and confirmation that `/lib/modules`, `/proc/config.gz`, and any USB-net driver are absent. |
 
+### doc 57 — firmware integrity in the boot chain
+
+| File | Purpose |
+| :--- | :--- |
+| [fw-integrity-runtime-A.txt](fw-integrity-runtime-A.txt) | `/proc/cmdline`, `/proc/mounts`, `/proc/filesystems`, `uname -r`, SELinux enforce/policyvers, `/sys/kernel/security/` listing. |
+| [fw-integrity-runtime-B.txt](fw-integrity-runtime-B.txt) | `/proc/kallsyms` greps for `verity_`/`dm_verity`/`fsverity_`/`ima_`/`evm_`/`integrity_`/`module_sig_check`; `dmsetup` absent; dm sysfs probe; `/proc/config.gz` probe. |
+| [fw-integrity-runtime-C.txt](fw-integrity-runtime-C.txt) | `/dev/mapper/` listing, dm node `stat`, broad verify/sign kallsyms sweep, `dmesg \| head`. |
+| [fw-integrity-runtime-D.txt](fw-integrity-runtime-D.txt) | NFSB / `nvt_*` kernel symbols, `/dev/nvt-part-name/` partition layout, init-script locations. |
+| [fw-integrity-runtime-E.txt](fw-integrity-runtime-E.txt) | Partial dm/partition probe (truncated when Dropbear wedged; superseded by F). |
+| [fw-integrity-runtime-F.txt](fw-integrity-runtime-F.txt) | Post-recovery dm slaves, `/dev/root` resolution, mounts audit, `sha256sum` of live `libfwup.so.4.0` / `libmgr_cust.so`. |
+| [fw-integrity-runtime-G.txt](fw-integrity-runtime-G.txt) | SELinux mode confirmation, `framework-daemon` → `libfwup` linkage, OTA staging dirs (`/swdl`, `/mtd_tmpdat/ota/`). |
+| [fw-integrity-runtime-H.txt](fw-integrity-runtime-H.txt) | Read-only NFSB dm-geometry: `dm-0` maps `raw − 4 KiB` (strips the NFSB header exactly), the post-squashfs tail is ~75× too large to be a hash tree, and dm sysfs `name`/`uuid` return EIO (custom `nfsb` target). Leans toward validate-at-setup + linear remap (doc 57 §6.4). |
+| [fw-integrity-nfsb-header-fs.txt](fw-integrity-nfsb-header-fs.txt) | Hexdump of the extracted `fs0` NFSB header: magic `NFSB`, v3.1, sha256 root digest, salt, 256-byte signature blob. |
+| [fw-integrity-updater-decompile.txt](fw-integrity-updater-decompile.txt) | Fresh Ghidra 12.2 pseudocode of `nvtfw_sec_verify_whole_img_sign` (RSA-2048/PSS/SHA-256), its caller `nvtfw_verify_whole_image`, and `nvtfw_enable_secure_boot` (compiles to `return 1`). Appended at the end: the RSA-2048 **public** key (`pub_key`) recovered from `libmgr_cust.so` at offset `0xf17fc`, DER SHA-256 `0bed3a5d…dfad8b`. Carried as text because the repo ignores `*.pem`. Public by design — enables verification, not forgery. |
+
 ## Redactions
 
 Per [REDACTION.md](../REDACTION.md):
@@ -61,6 +76,12 @@ Per [REDACTION.md](../REDACTION.md):
   The well-known community value documented in `haphilipsjs` / Home
   Assistant's `philips_js` is what works for pairing on this unit, as
   documented in doc 08.
+- The firmware-signing **public** key is intentionally **included** (as a PEM
+  block at the end of `fw-integrity-updater-decompile.txt`, since the repo's
+  `.gitignore` excludes standalone `*.pem` files): it is a public key shipped
+  in every unit's `libmgr_cust.so`, and publishing it enables signature
+  *verification*, not forgery. No private-key material is present anywhere in
+  this evidence set.
 - `mcul`-telemetry config, `DemoMe` asset JSON, `/etc/passwd`, SELinux
   policy binary, tvmodel.json contents — captured in this session but **not
   published here**; see doc 50's evidence README for the rationale.

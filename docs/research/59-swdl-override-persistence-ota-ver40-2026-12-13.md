@@ -93,7 +93,9 @@ consistent with consolidation, not an anti-mod measure.
 - **The firmware AES-256 key is the same across 026/032/035.** It is embedded in
   `libfwup.so.4.0` and read at runtime from its `PT_LOAD` mapping — **not
   reproduced in this repo** (ADR 0001/0005). The classic decryptor's key
-  therefore also decrypts VER40 payloads; `libfwup` additionally performs the
+  therefore also decrypts VER40 payloads — **confirmed on the 035 package: all 19
+  components decrypt cleanly** (boot chain as uImages; `fs`/`ap`/`apext` as
+  `gzip`→NFSB→SquashFS; several per-component MD5s verified). `libfwup` additionally performs the
   RSA-2048/PSS/SHA-256 whole-image verification (doc 57). An independent VER40
   unpacker: `github.com/theubusu/unixtract` (`nvt_timg_pkg`).
 - **Acquisition:** the OTA stages the signed package at `/swdl/autorun.upg`
@@ -102,14 +104,37 @@ consistent with consolidation, not an anti-mod measure.
   `1541533efb2c7571194d557239ddf8ec2b20ff476c785da0244b24458ecd8b35`. The binary
   is not committed (ADR 0005).
 
-## 6. libmali unchanged
+## 6. 035 content is 032 plus four files (post-decryption diff)
+
+Decrypting the 035 VER40 package and comparing its filesystems against the
+classic 032 package (both reduced to SquashFS) shows 035 is a **micro-update
+over 032**:
+
+| Partition | 032 → 035 |
+|-----------|-----------|
+| fs (rootfs) | **byte-identical** — 2290 files, 0 changed/added/removed (same SELinux policy, same libs) |
+| apext (Vewd engines) | **byte-identical** — 27933 files, 0 changed (Vewd 4.24.3/4.25.0, Chromium 122/124 unchanged) |
+| ap (board) | **only 4 files changed**, 0 added/removed |
+
+The four `ap` changes are small: `modules/ndp_pq.ko` (+8 B, picture-quality
+kernel module), `lib/nettv/libnettvp.so` (+8 B), and two Ambilight UI animations
+(`mframework/webui/PHI/page/pages/ambilight/{aurora,sunRise}.js`). The **kernel
+is also unchanged** (same `6.1.124-…-ab6` build across 026/032/035).
+
+So the substantive change was 026→032 (§4); **035 ≈ 032 + an Ambilight/PQ/NetTV
+tweak**. Note the package *format* changed (032 classic with unencrypted
+payloads → 035 `TIMGPKGVER40` with AES-encrypted payloads) while the decrypted
+content stayed nearly identical — i.e. the OTA packaging moved to encrypted
+VER40 independently of the firmware content.
+
+## 7. libmali unchanged
 
 `libmali.so` is **Mali Bifrost `r47p0` (build `01eac0`) on 026, 032 and 035** —
 no GPU-driver version change. The 035 build is +262 KB and exports +122 symbols,
 all libstdc++ / LLVM-Bifrost-compiler internals (a symbol-visibility/rebuild
 change), not new GPU capability.
 
-## 7. Method
+## 8. Method
 
 - Parse/extract: `tools/firmware/parse_timg.py` handles both classic and VER40
   containers (walk-validation on VER40). Classic fs partitions extract straight

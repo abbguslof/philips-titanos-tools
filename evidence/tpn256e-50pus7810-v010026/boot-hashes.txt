@@ -1,0 +1,25 @@
+Live SHA-256, 50PUS7810/12, TPN256E_V056.010.026.001, 2026-12-11.
+Captured with on-TV `sha256sum <path>` and verified against a PC-side
+`sha256sum` on the HTTP-pulled copy. Every pair matched.
+
+/dev/mmcblk0boot0   4194304 B   1c74949e2cef6ee67b4f3b477d795f7c111697d4e3951f8eb24982b85a8d993d
+/dev/mmcblk0boot1   4194304 B   1c74949e2cef6ee67b4f3b477d795f7c111697d4e3951f8eb24982b85a8d993d
+/dev/mmcblk0p9      8388608 B   9b73d54937f0e06525d5e18f8b4422024517070acc7dc7c230ad924b3aa1caec
+/dev/mmcblk0p11     1048576 B   94047066e321a770f0262696774cc887385e616edaeb4e95538d7f9ad2775c08
+/proc/cmdline       230 B       588a2b7eaa002f394d3f2e160276e678d570ea0e0b18113adf1ae17762d70698
+
+Notes
+-----
+1. `mmcblk0boot0 == mmcblk0boot1` on this unit — both carry the same 4 MiB
+   of XBoot bytes. STATE.md documents the lab unit's `boot0` and `boot1`
+   as DIFFERENT (`1c74949e…` / `eee41501…`), with `boot1` being the
+   pre-update recovery copy. Either Philips's update mechanism wrote both
+   boot areas on this model/build, or this unit never had a split
+   pre-update recovery.
+2. `boot0` on this `V056.010.026.001` is byte-identical to the public lab's
+   documented post-update `boot0` on `V056.002.236.191`. XBoot was not
+   touched between those two firmwares.
+
+/proc/cmdline (full contents, decoded)
+--------------------------------------
+console=ttynull,115200 rootfstype=squashfs quiet maxcpus=4 rootwait no_console_suspend earlycon=uart8250,mmio32,0xfd099000,baudrate=115200 nvt_pstore_mmc.blkdev=/dev/mmcblk0p36 page_pinner=on page_owner=on root=/dev/mmcblk0p19 ro

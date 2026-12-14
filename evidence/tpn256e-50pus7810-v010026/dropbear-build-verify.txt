@@ -1,0 +1,62 @@
+# Dropbear build verification — V056.010.026.001 external reproduction
+
+Build host: Linux x86_64, zig 0.17.1 (from package repo, not official tarball)
+Source:     https://github.com/mkj/dropbear commit 17549ea6
+            "Fix terminal escaping in scp"
+Target:     aarch64-linux-musl, static-pie
+
+## Patch applied to src/default_options.h
+
+    before (line 403): #define DEFAULT_PATH      "/usr/bin:/bin"
+    before (line 404): #define DEFAULT_ROOT_PATH "/usr/sbin:/usr/bin:/sbin:/bin"
+
+    after:             #define DEFAULT_PATH      "/mtd_rwarea/apdat/opt/bin:/usr/bin:/bin"
+    after:             #define DEFAULT_ROOT_PATH "/mtd_rwarea/apdat/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+## Build
+
+    export CC="zig cc -target aarch64-linux-musl"
+    export AR="zig ar"
+    export RANLIB="zig ranlib"
+    export CFLAGS="-O2 -static"
+    export LDFLAGS="-static"
+
+    autoconf
+    ./configure --host=aarch64-linux-musl --enable-bundled-libtom \
+        --disable-zlib --disable-pam --disable-syslog \
+        --disable-lastlog --disable-utmpx --disable-wtmp
+
+    make -j PROGRAMS="dropbear dbclient dropbearkey dropbearconvert scp" \
+         MULTI=1 SCPPROGRESS=1 dropbearmulti
+
+    llvm-strip dropbearmulti
+
+## Result
+
+    file properties:
+        ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV),
+        static-pie linked, stripped
+    size:    773,848 B
+    sha256:  7212800a46d14a24014030e9af8efd56aa6ae6b03e321ad3314e79edf2595346
+
+    strings -a dropbearmulti | grep '/mtd_rwarea/apdat/opt/bin'
+        /mtd_rwarea/apdat/opt/bin:/usr/bin:/bin
+        /mtd_rwarea/apdat/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+    readelf -l dropbearmulti | grep -c INTERP
+        0  (no program-interpreter entry; static-pie is correct)
+
+    readelf -d dropbearmulti | grep -c NEEDED
+        0  (no shared-library dependencies)
+
+## Public reference (doc 23, 2026-11-10 on 55PUS8000/12)
+
+    size:   729,504 B
+    sha256: 0f1fa428c012ea977335e504c882c9e9205f86f6c6a172c271ca2d5a98c7699c
+
+## Delta vs reference
+
+Size differs by 44,344 B / ~6%; sha256 differs. Contract-level properties
+(static-pie, aarch64, no INTERP, no NEEDED, correct baked PATHs) match.
+Expected drift between Zig 0.17.1 point builds; the tag stays constant while
+compiler-rt and libc internals move. Not a regression.

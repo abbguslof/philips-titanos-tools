@@ -1,0 +1,69 @@
+===dm major/minor===
+===dm mapper names===
+total 0
+drwxr-xr-x.  2 root root      100 Jan  1  1970 .
+drwxr-xr-x. 13 root root    16840 Dec 12 08:31 ..
+brw-------.  1 root root 253,   9 Jan  1  1970 apexe_ext
+crw-rw----.  1 root root  10, 236 Jan  1  1970 control
+brw-------.  1 root root 253,   5 Jan  1  1970 mtd_apexe
+===dm dev links===
+--- mtd_apexe ---
+fd:5
+--- apexe_ext ---
+fd:9
+===all dm block devices===
+dm-0: name=cat: /sys/block/dm-0/dm/name: Input/output error uuid=cat: /sys/block/dm-0/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-0/dm/use_count: No such file or directory
+dm-1: name=cat: /sys/block/dm-1/dm/name: Input/output error uuid=cat: /sys/block/dm-1/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-1/dm/use_count: No such file or directory
+dm-2: name=cat: /sys/block/dm-2/dm/name: Input/output error uuid=cat: /sys/block/dm-2/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-2/dm/use_count: No such file or directory
+dm-3: name=cat: /sys/block/dm-3/dm/name: Input/output error uuid=cat: /sys/block/dm-3/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-3/dm/use_count: No such file or directory
+dm-4: name=cat: /sys/block/dm-4/dm/name: Input/output error uuid=cat: /sys/block/dm-4/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-4/dm/use_count: No such file or directory
+dm-5: name=cat: /sys/block/dm-5/dm/name: Input/output error uuid=cat: /sys/block/dm-5/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-5/dm/use_count: No such file or directory
+dm-6: name=cat: /sys/block/dm-6/dm/name: Input/output error uuid=cat: /sys/block/dm-6/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-6/dm/use_count: No such file or directory
+dm-7: name=cat: /sys/block/dm-7/dm/name: Input/output error uuid=cat: /sys/block/dm-7/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-7/dm/use_count: No such file or directory
+dm-8: name=cat: /sys/block/dm-8/dm/name: Input/output error uuid=cat: /sys/block/dm-8/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-8/dm/use_count: No such file or directory
+dm-9: name=cat: /sys/block/dm-9/dm/name: Input/output error uuid=cat: /sys/block/dm-9/dm/uuid: Input/output error suspended=0 use=cat: /sys/block/dm-9/dm/use_count: No such file or directory
+===kernel integrity module info===
+ffffffc00801b874 T nfsb_verity_salt
+ffffffc00801b880 T nfsb_verity_hash
+ffffffc00802a2a0 t __verify_local_elf_hwcaps
+ffffffc0081d4860 T bpf_prog_offload_verify_insn
+ffffffc0082a6368 T rw_verify_area
+ffffffc0083ce258 t verity_work
+ffffffc008478870 t process_file_verity_signature_md
+ffffffc00847c260 T incfs_write_verity_signature_to_backing_file
+ffffffc0084ef4d0 T integrity_iint_find
+ffffffc0084ef55c T integrity_inode_get
+ffffffc0084ef714 T integrity_inode_free
+ffffffc0084ef880 T integrity_kernel_read
+ffffffc0084ef8bc T integrity_audit_msg
+ffffffc0084ef8e0 T integrity_audit_message
+ffffffc0084fea30 t pkcs1pad_verify_complete_cb
+ffffffc0084fea8c t pkcs1pad_verify_complete
+ffffffc008510a18 t authenc_verify_ahash_done
+ffffffc008511be8 t authenc_esn_verify_ahash_done
+ffffffc00851a2d4 t asymmetric_key_verify_signature
+ffffffc00851bc5c T public_key_verify_signature
+ffffffc00851cc7c t public_key_verify_signature_2
+ffffffc00852a270 T mbedtls_rsa_rsassa_pss_verify_ext
+ffffffc00852c538 t rsa_verify_wrap
+ffffffc00853e0c0 t queue_max_integrity_segments_show
+ffffffc0086ac828 t serial8250_verify_port
+ffffffc008806684 t usb_reset_and_verify_device
+ffffffc008895d64 T i2c_verify_client
+ffffffc008895d84 T i2c_verify_adapter
+ffffffc008903070 T vb2_verify_memory_type
+ffffffc008905ae4 t __verify_planes_array_core
+ffffffc00894b7a4 t verity_ctr
+ffffffc00894bf4c t verity_dtr
+ffffffc00894c4e4 t verity_map
+ffffffc00894c7a8 t verity_status
+ffffffc00894cf44 t verity_prepare_ioctl
+ffffffc00894cf84 t verity_iterate_devices
+ffffffc00894cfd4 t verity_io_hints
+ffffffc00894d030 t verity_end_io
+ffffffc00894d150 t verity_prefetch_io
+ffffffc00894d2b8 t verity_work.32859
+===dmcrypt?===
+===dm_table_create ref count===
+243
+===dmesg boot===

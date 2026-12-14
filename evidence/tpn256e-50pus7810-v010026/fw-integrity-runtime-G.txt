@@ -1,0 +1,56 @@
+===SELinux mode summary===
+1
+33
+===Check permissive domains (any _t declared permissive)===
+ 214 377   | 371  \b  \0  \0  \0   S   E       L   i   n   u   x
+   !  \0  \0  \0  \0  \0  \0  \0  \b  \0  \0  \0  \t  \0  \0  \0
+   @  \0  \0  \0   @  \0  \0  \0 001  \0  \0  \0  \0  \0  \0  \0
+access
+avc
+booleans
+checkreqprot
+class
+commit_pending_bools
+context
+create
+deny_unknown
+disable
+enforce
+initial_contexts
+load
+member
+mls
+null
+policy
+policy_capabilities
+policyvers
+reject_unknown
+relabel
+ss
+status
+user
+validatetrans
+
+===Policy file size===
+size=252211
+
+===nvt_debugger folder content===
+ls: cannot access '/sys/firmware/devicetree/base/nvt_debugger/': No such file or directory
+
+===Memory maps of fwup usage in running process (who uses libfwup)===
+PID=577 COMM=framework-daemo
+
+===Fw-updater process on the live TV===
+  637 PLAT_VC_UPDATE_TASK
+  639 PLAT_VC_UPDATE_TASK
+ 2251 iotapp
+
+===/mtd_tmpdat/ota and /swdl staging dirs===
+ls: cannot access '/mtd_tmpdat/ota/': No such file or directory
+total 21
+drwxr-xr-x.  4 idtv idtv 4096 Dec 12 01:45 .
+drwxr-xr-x. 32 root root  530 Jun 11  2026 ..
+drwxr-xr-x.  3 root root 4096 Dec 12 01:45 UI
+-rw-rw-rw-.  1 idtv idtv    3 Nov  7 02:23 autorun_size.txt
+-rw-rw-rw-.  1 idtv idtv   10 Nov  7 02:23 autorun_version.txt
+drwxr-xr-x.  2 idtv idtv 4096 Nov  7 00:36 rdl

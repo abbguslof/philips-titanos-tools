@@ -1,0 +1,72 @@
+# Dropbear cold-boot verification — V056.010.026.001
+
+Target: Philips 50PUS7810/12, chassis TPN256E, firmware TPN256E_V056.010.026.001.
+Scenario: AC unplugged for 10 s, replugged; no USB inserted; no manual
+intervention; waited ~1 min for boot-storm to settle enough for SSH.
+
+## From the workstation
+
+    $ ssh root@192.0.2.10
+    uid=0(root) gid=0(root) groups=0(root) context=system_u:system_r:initrc_t
+    Linux n22074_linux_tk 6.1.124-gd063554eebf5-ab6 #4 SMP PREEMPT
+          Tue May 27 11:36:10 CST 2025 aarch64 GNU/Linux
+
+    $ ssh root@192.0.2.10 'uptime; netstat -ltn | grep -E ":(2222|2323|8090|9222|1925|1926)"'
+     01:51:21  up 1 min,  0 users,  load average: 10.22, 2.35, 0.77
+    tcp        0      0 0.0.0.0:9222            0.0.0.0:*               LISTEN
+    tcp        0      0 0.0.0.0:2222            0.0.0.0:*               LISTEN
+    tcp        0      0 :::2222                 :::*                    LISTEN
+    tcp        0      0 :::2323                 :::*                    LISTEN
+    tcp        0      0 :::8090                 :::*                    LISTEN
+    tcp        0      0 :::1926                 :::*                    LISTEN
+    tcp        0      0 :::1925                 :::*                    LISTEN
+
+(Load 10 is the expected boot-storm figure for this unit; it drops under 2
+within ~90 s.)
+
+## /root tmpfs + key permissions
+
+    $ ssh root@192.0.2.10 'mount | grep /root; ls -la /root/.ssh/'
+    /dev/root on / type squashfs (ro,seclabel,relatime,errors=continue)
+    tmpfs on /root type tmpfs (rw,seclabel,relatime,size=1024k,mode=700)
+    total 4
+    drwx------. 2 root root 60 Dec 12 01:51 .
+    drwx------. 3 root root 60 Dec 12 01:51 ..
+    -rw-------. 1 root root 96 Dec 12 01:51 authorized_keys
+
+## Dropbear process
+
+    $ ssh root@192.0.2.10 'pgrep -af dropbear'
+    1749 /mtd_rwarea/apdat/opt/bin/dropbearmulti dropbear -F -p 2222 \
+         -r /mtd_rwarea/apdat/opt/etc/dropbear/ed25519_host_key -s
+
+## boot order (opt-block runs between driver wait and busybox copy)
+
+    $ ssh root@192.0.2.10 'grep -nE "OPT=|dropbearmulti|cactarium" /mtd_rwarea/apdat/root_boot.sh'
+    54:OPT="$BASE/opt"
+    83:if [ -x "$OPT/bin/dropbearmulti" ] && [ ! -f "$OPT/disabled" ]; then
+    87:        "$OPT/bin/dropbearmulti" dropbear -F -p 2222 \
+    94:# --- cactarium: start the dashboard server. ...
+    95:if [ -f "$OPT/cactarium/cactariumctl" ]; then
+    97:    /bin/sh "$OPT/cactarium/cactariumctl" start
+
+Line 48 of the stock persist-root script is the `[ -f "$BASE/busybox" ] || die`
+anchor; the opt-block sits between the firewall-safety `sleep 5` (line 46)
+and that anchor.
+
+## Backups left in place
+
+    $ ssh root@192.0.2.10 'ls -la /mtd_rwarea/apdat/root_boot.sh*'
+    -rwxr-xr-x. root root 5698 Dec 12 01:45 /mtd_rwarea/apdat/root_boot.sh
+    -rwxrwxrwx. root root 5389 Dec 12 01:42 /mtd_rwarea/apdat/root_boot.sh.bak-before-cactarium-...
+    -rwxrwxrwx. root root 3198 Dec 11 22:46 /mtd_rwarea/apdat/root_boot.sh.bak-before-ssh-...
+
+## Redactions applied
+
+- TV IP replaced with `192.0.2.10` (REDACTION.md).
+- Hostname `n22074_linux_tk` retained (model-generic).
+- Timestamps retained (not identifying).
+- Backup filenames' `<stamp>` suffixes shortened to `...` (not identifying,
+  but noise).
+- SSH host-key fingerprint not included: a generated project artifact, kept
+  out of evidence to avoid implying authority.

@@ -1,0 +1,105 @@
+===kallsyms verity+ima+evm+integrity===
+ffffffc0083ce258 t verity_work
+ffffffc0084ef4d0 T integrity_iint_find
+ffffffc0084ef55c T integrity_inode_get
+ffffffc0084ef714 T integrity_inode_free
+ffffffc0084ef880 T integrity_kernel_read
+ffffffc0084ef8bc T integrity_audit_msg
+ffffffc0084ef8e0 T integrity_audit_message
+ffffffc00894b7a4 t verity_ctr
+ffffffc00894bf4c t verity_dtr
+ffffffc00894c4e4 t verity_map
+ffffffc00894c7a8 t verity_status
+ffffffc00894cf44 t verity_prepare_ioctl
+ffffffc00894cf84 t verity_iterate_devices
+ffffffc00894cfd4 t verity_io_hints
+ffffffc00894d030 t verity_end_io
+ffffffc00894d150 t verity_prefetch_io
+ffffffc00894d2b8 t verity_work.32859
+ffffffc00894db04 T verity_hash_for_block
+ffffffc00894dc18 t verity_hash_init
+ffffffc00894dd34 t verity_hash_update
+ffffffc00894dee8 t verity_recheck
+ffffffc00894e1c8 t verity_handle_err
+ffffffc00894e364 T verity_hash
+ffffffc00894e458 t verity_verify_level
+ffffffc00894e618 t verity_parse_opt_args
+ffffffc00894ebcc T verity_for_bv_block
+ffffffc00894ede8 T dm_verity_get_mode
+ffffffc00894ee30 T dm_verity_get_root_digest
+ffffffc009140544 t integrity_iintcache_init
+ffffffc0091405ac T integrity_load_keys
+ffffffc0091405b4 t integrity_audit_setup
+ffffffc00914d580 t dm_verity_init
+ffffffc00916085c t dm_verity_exit
+ffffffc0093410f8 d dm_verity_prefetch_cluster
+ffffffc009341100 d verity_target
+ffffffc0093411f8 d verity_handle_err._rs
+ffffffc009341220 d verity_map._rs
+ffffffc009341248 d verity_map._rs.58
+===kallsyms count for each symbol class===
+verity: 24
+dm_verity: 5
+fsverity: 0
+ima_: 0
+evm_: 0
+integrity_: 13
+module_sig: 0
+===dmsetup ls===
+sh: dmsetup: not found
+===dm table for each===
+--- /sys/block/dm-0/dm ---
+--- /sys/block/dm-1/dm ---
+--- /sys/block/dm-2/dm ---
+--- /sys/block/dm-3/dm ---
+--- /sys/block/dm-4/dm ---
+--- /sys/block/dm-5/dm ---
+--- /sys/block/dm-6/dm ---
+--- /sys/block/dm-7/dm ---
+--- /sys/block/dm-8/dm ---
+--- /sys/block/dm-9/dm ---
+===nvt-part-name links===
+total 0
+drwxr-x---.  2 root root   840 Jan  1  1970 .
+drwxr-xr-x. 13 root root 16840 Dec 12 08:31 ..
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 apdat -> ../mmcblk0p31
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 apexe0 -> ../mmcblk0p32
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 apexe1 -> ../mmcblk0p34
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 apexe_ext0 -> ../mmcblk0p33
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 apexe_ext1 -> ../mmcblk0p35
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 aq -> ../mmcblk0p22
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 boot0 -> ../mmcblk0p1
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 boot1 -> ../mmcblk0p2
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 bootlogo -> ../mmcblk0p24
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 channel_fac -> ../mmcblk0p28
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 ddrcfg0 -> ../mmcblk0p3
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 ddrcfg1 -> ../mmcblk0p4
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 ddrfw0 -> ../mmcblk0p5
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 ddrfw1 -> ../mmcblk0p6
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 demo -> ../mmcblk0p39
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 devcfg -> ../mmcblk0p10
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 devcfg_rw -> ../mmcblk0p12
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 fdt0 -> ../mmcblk0p15
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 fdt1 -> ../mmcblk0p16
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 frc_fw -> ../mmcblk0p30
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 fs0 -> ../mmcblk0p19
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 fs1 -> ../mmcblk0p20
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 ker0 -> ../mmcblk0p17
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 ker1 -> ../mmcblk0p18
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 kerupm -> ../mmcblk0p21
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 log -> ../mmcblk0p36
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 lvdsdat0 -> ../mmcblk0p7
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 lvdsdat1 -> ../mmcblk0p8
+lrwxrwxrwx.  1 root root    12 Jan  1  1970 misc -> ../mmcblk0p9
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 misc_tmp -> ../mmcblk0p29
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 nvm_dat -> ../mmcblk0p11
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 nvm_file -> ../mmcblk0p37
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 panel_info -> ../mmcblk0p27
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 pq -> ../mmcblk0p23
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 secos0 -> ../mmcblk0p13
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 secos1 -> ../mmcblk0p14
+lrwxrwxrwx.  1 root root    13 Jan  1  1970 sw_dl -> ../mmcblk0p38
+===config.gz===
+ls: cannot access '/proc/config.gz': No such file or directory
+ls: cannot access '/boot/config*': No such file or directory
+===securityfs mount attempt (read-only, probe)===

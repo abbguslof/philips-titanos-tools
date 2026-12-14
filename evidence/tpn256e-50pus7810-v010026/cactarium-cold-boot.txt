@@ -1,0 +1,100 @@
+# Cactarium cold-boot evidence — V056.010.026.001
+
+Target: Philips 50PUS7810/12, chassis TPN256E, firmware TPN256E_V056.010.026.001.
+Scenario: AC unplugged for 10 s, replugged; no USB inserted; no manual
+intervention; waited ~1 min for boot-storm to settle enough for SSH.
+
+## Services
+
+    $ ssh root@192.0.2.10 'netstat -ltn | grep -E ":(2222|8090|2323|9222|1925|1926)"'
+    tcp        0      0 0.0.0.0:9222            0.0.0.0:*               LISTEN
+    tcp        0      0 0.0.0.0:2222            0.0.0.0:*               LISTEN
+    tcp        0      0 :::2222                 :::*                    LISTEN
+    tcp        0      0 :::2323                 :::*                    LISTEN
+    tcp        0      0 :::8090                 :::*                    LISTEN
+    tcp        0      0 :::1926                 :::*                    LISTEN
+    tcp        0      0 :::1925                 :::*                    LISTEN
+
+## Processes (Cactarium)
+
+    $ ssh root@192.0.2.10 'pgrep -af cactarium'
+    1827 /bin/sh /mtd_rwarea/apdat/opt/cactarium/cactariumctl start
+    1836 /mtd_rwarea/apdat/opt/cactarium/cactarium \
+         -config /mtd_rwarea/apdat/opt/cactarium/config.json
+
+## Launcher mount
+
+    $ ssh root@192.0.2.10 'mount | grep -E "UI|PHI/page"'
+    /dev/nvt-part-name/sw_dl on /mtd_apexe/board/mframework/webui/PHI/page
+          type ext4 (rw,seclabel,relatime)
+
+## Cactarium dashboard /api/state (abridged + redacted)
+
+    $ curl -s http://192.0.2.10:8090/api/state | …
+    version:   ba2b2a3
+    name:      Philips TV
+    device_id: a5f71db6
+    tv.paired:    true
+    tv.reachable: true
+    tv.system.api_version: 6.1.0
+    tv.system.country: "Finland"
+    tv.system.name: "50PUS7810/12"
+    mqtt: {"enabled": false, "connected": false, "error": ""}
+    launcher.enabled: true
+    launcher.layer: "page"
+
+## phi-hook events on boot (abridged)
+
+    2026/12/12 01:51:30 bridge      list-sources ok=true ms=68
+    2026/12/12 01:51:30 launcher    sources n=5
+    2026/12/12 01:51:30 bridge      list-apps    ok=true ms=33
+    2026/12/12 01:51:31 launcher    apps    n=18
+    2026/12/12 01:51:31 frame-load
+    2026/12/12 01:51:32 wake        reason=boot src=9
+    2026/12/12 01:51:32 front       layer=page page="opened blankpage"
+                                    anchor="/transfer/blankpage"
+    2026/12/12 01:51:32 show        reason=wake
+    2026/12/12 01:51:32 wake-show   tries=1 top="/sources/third-app"
+                                    visible=false enabled=true
+
+## SELinux state after boot (unchanged by Cactarium)
+
+    $ ssh root@192.0.2.10 'cat /sys/fs/selinux/enforce; sha256sum /sys/fs/selinux/policy'
+    1
+    144fd129a79e70d0531ac212a9f12ebeec39c5c6dc4df8b311562595156c83e56  /sys/fs/selinux/policy
+
+This is the v33 all-permissive policy from doc 52, not the stock
+`1459fe3888…` policy. Loaded by the customer_env `dd` payload from doc 15 /
+doc 52, before any Cactarium code runs.
+
+## Memory after full boot
+
+    $ ssh root@192.0.2.10 'free -k | head -2'
+                  total        used        free      shared  buff/cache   available
+    Mem:        1464052      589592      131500       52860      742960      788568
+
+## Backups preserved
+
+    $ ssh root@192.0.2.10 'ls -la /mtd_rwarea/apdat/root_boot.sh*'
+    -rwxr-xr-x. 5698 Dec 12 01:45 /mtd_rwarea/apdat/root_boot.sh
+    -rwxrwxrwx. 5389 Dec 12 01:42 /mtd_rwarea/apdat/root_boot.sh.bak-before-cactarium-...
+    -rwxrwxrwx. 3198 Dec 11 22:46 /mtd_rwarea/apdat/root_boot.sh.bak-before-ssh-...
+
+## Redactions
+
+- TV IP replaced with `192.0.2.10`.
+- Workstation IP would be `192.0.2.44` where shown.
+- Hostname `n22074_linux_tk` retained (model-generic, not device-unique).
+- `device_id: a5f71db6` from Cactarium's auto-generated 8-char hex is a
+  per-install random — not identifying beyond "an install exists".
+- `tv.system.name` retained: it is the model string, same for every
+  50PUS7810/12 unit.
+- JointSpace pairing credentials from the config.json (`jointspace.user`,
+  `jointspace.pass`) are NOT included: they are per-device secrets.
+- The literal `jointspace.app_secret` from the user's config.json is NOT
+  included: per REDACTION.md "Vendor application secret | Removed from code
+  and docs; supplied via environment." The well-known community value is
+  documented in doc 08 and referenced in doc 55; it is not shipped here.
+- Specific app titles and icon URIs returned by `list-apps` are what the
+  TitanOS cloud serves to every Finnish 50PUS7810/12 unit; they are not
+  user content.

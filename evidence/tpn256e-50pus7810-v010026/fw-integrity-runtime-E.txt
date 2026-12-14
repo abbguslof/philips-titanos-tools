@@ -1,0 +1,2 @@
+===/dev/root===
+lrwxrwxrwx. 1 root root 4 Jan  1  1970 /dev/root -> dm-1

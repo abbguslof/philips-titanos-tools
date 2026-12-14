@@ -1,0 +1,73 @@
+NFSB dm-geometry recon (read-only) — V056.010.026.001
+======================================================
+Date   : 2026-12-12
+Access : single ssh -> dropbear :2222, read-only, no flash writes
+Purpose: narrow doc 57 §6.4 (does NFSB enforce per-block, or linear remap?)
+         without the intrusive live-eMMC write described in doc 57 §8.2.
+
+--- /dev/mapper ---
+brw-------. 1 root root 253,  9  apexe_ext
+crw-rw----. 1 root root  10,236  control
+brw-------. 1 root root 253,  5  mtd_apexe
+
+--- dm devices (root chain) ---
+dm-0:  name=<EIO>  uuid=<EIO>  size=61432 sectors  slaves=mmcblk0p19  suspended=0
+dm-1:  name=<EIO>  uuid=<EIO>  size=38080 sectors  slaves=dm-0        suspended=0
+
+--- raw partition / dm sizes (/proc/partitions, 1K blocks) ---
+179  19    30720  mmcblk0p19     (fs0  raw rootfs, NFSB-wrapped)
+179  20    30720  mmcblk0p20     (fs1  A/B second copy)
+179  31  1879040  mmcblk0p31     (apdat, RW ext4 -> /mtd_rwarea)
+259   0   563200  mmcblk0p32     (apexe0 raw -> /mtd_apexe chain)
+253   0    30716  dm-0
+253   1    19040  dm-1
+
+--- chain backing ---
+/dev/nvt-part-name/apexe0 -> /dev/mmcblk0p32
+/dev/nvt-part-name/fs0    -> /dev/mmcblk0p19
+
+======================================================
+ANALYSIS
+======================================================
+Root chain:  mmcblk0p19 -> dm-0 -> dm-1 -> mounted "/" (squashfs, doc 57 §1)
+
+1. dm-0 strips EXACTLY the 4 KiB NFSB header:
+     raw p19   = 30720 KiB = 61440 sectors
+     dm-0      = 30716 KiB = 61432 sectors
+     delta     =     4 KiB =     8 sectors  == the NFSB header size
+   => dm-0 is a linear map at offset +4 KiB that exposes the body. This is
+      the fingerprint of "parse NFSB header once at setup, then linear
+      remap", NOT a per-block verity data path (a verity target maps the
+      data size and references a separate hash device; it does not simply
+      shave the header off the front).
+
+2. dm-1 maps a 19040 KiB window of dm-0's 30716 KiB. 19040 KiB is the
+   squashfs filesystem size; the 11676 KiB remainder of dm-0 past the
+   squashfs is ~75x larger than a SHA-256 Merkle tree for 19 MB of data
+   (~149 KiB expected), so that tail is not a verity hash tree in active
+   use. Consistent with linear truncation to the squashfs size.
+
+3. /sys/block/dm-{0,1}/dm/{name,uuid} both return EIO. Stock dm-linear and
+   dm-verity targets populate name/uuid in sysfs; EIO indicates a custom
+   (non-mainline) Novatek dm target — consistent with the kernel symbols
+   nvt_dm_setup_nfsb / nfsb_verify (doc 57 §6) being a bespoke "nfsb"
+   target rather than stock dm-verity.
+
+======================================================
+CONCLUSION (partial, still §6.4-OPEN)
+======================================================
+Geometry leans toward: NFSB validates the signed root hash at setup and
+then presents a LINEAR remap (no per-block hash check on each read). It is
+NOT proof — a hash tree could in principle sit elsewhere — but the exact
+4 KiB header strip and the oversized (non-tree-shaped) tail both point away
+from per-block verity.
+
+Definitive confirmation would need either:
+  (A) a read-only kernel-module probe that prints dm-0/dm-1 target
+      ->type->name (linear vs nfsb vs verity), or
+  (B) the intrusive live-eMMC write test (doc 57 §8.2, corrected in
+      doc 58 §6) — risks the running system, re-flash to recover.
+
+Not on the critical path for custom userspace firmware: the bind-mount
+overlay (doc 58 §2) never writes an NFSB-backed partition, so enforcement
+mode does not gate any of the project's customization.

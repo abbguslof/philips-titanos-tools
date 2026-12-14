@@ -1,0 +1,69 @@
+===cmdline===
+console=ttynull,115200 rootfstype=squashfs quiet maxcpus=4 rootwait no_console_suspend earlycon=uart8250,mmio32,0xfd099000,baudrate=115200 nvt_pstore_mmc.blkdev=/dev/mmcblk0p36 page_pinner=on page_owner=on root=/dev/mmcblk0p19 ro
+===mounts===
+/dev/root / squashfs ro,seclabel,relatime,errors=continue 0 0
+devtmpfs /dev devtmpfs rw,seclabel,relatime,size=680120k,nr_inodes=170030,mode=755 0 0
+sysfs /sys sysfs rw,seclabel,relatime 0 0
+selinuxfs /sys/fs/selinux selinuxfs rw,nosuid,noexec,relatime 0 0
+proc /proc proc rw,relatime 0 0
+devpts /dev/pts devpts rw,seclabel,relatime,gid=5,mode=620,ptmxmode=666 0 0
+tmpfs /dev/shm tmpfs rw,seclabel,relatime,mode=777 0 0
+tmpfs /tmp tmpfs rw,seclabel,relatime 0 0
+tmpfs /media tmpfs rw,seclabel,relatime 0 0
+tmpfs /run tmpfs rw,seclabel,nosuid,nodev,relatime,mode=755 0 0
+/dev/mapper/mtd_apexe /mtd_apexe squashfs ro,seclabel,relatime,errors=continue 0 0
+/dev/mapper/apexe_ext /apexe_ext squashfs ro,seclabel,relatime,errors=continue 0 0
+/dev/nvt-part-name/channel_fac /chanfac ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/misc_tmp /misctmp ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/devcfg /tkconfig ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/devcfg_rw /devcfg_rw ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/frc_fw /frcfw ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/demo /demo ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/aq /aqtbl ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/pq /pqtbl ext4 ro,seclabel,relatime 0 0
+/dev/nvt-part-name/nvm_file /nvm_file ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/sw_dl /swdl ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/apdat /mtd_rwarea ext4 rw,seclabel,relatime 0 0
+/dev/nvt-part-name/tmpdat /mtd_tmpdat ext4 rw,seclabel,relatime 0 0
+tmpfs /dev/shm tmpfs rw,seclabel,relatime 0 0
+/dev/mapper/mtd_apexe /lib/firmware squashfs ro,seclabel,relatime,errors=continue 0 0
+/dev/mapper/apexe_ext /mtd_apexe/board/com.nvt.opera squashfs ro,seclabel,relatime,errors=continue 0 0
+/dev/mapper/apexe_ext /mtd_apexe/board/com.tpv.opera squashfs ro,seclabel,relatime,errors=continue 0 0
+/dev/nvt-part-name/sw_dl /mtd_apexe/board/mframework/webui/PHI/page ext4 rw,seclabel,relatime 0 0
+tmpfs /root tmpfs rw,seclabel,relatime,size=1024k,mode=700 0 0
+/dev/nvt-part-name/apdat /etc/profile.d ext4 rw,seclabel,relatime 0 0
+===filesystems===
+nodev	sysfs
+nodev	tmpfs
+nodev	bdev
+nodev	proc
+nodev	devtmpfs
+nodev	sockfs
+nodev	bpf
+nodev	pipefs
+nodev	ramfs
+nodev	devpts
+	ext3
+	ext2
+	ext4
+	squashfs
+	vfat
+	msdos
+	iso9660
+	ntfs
+	fuseblk
+nodev	fuse
+nodev	fusectl
+nodev	incremental-fs
+nodev	mqueue
+nodev	selinuxfs
+nodev	pstore
+===kver===
+6.1.124-gd063554eebf5-ab6
+===selinux===
+133===SKsec ima===
+ls: cannot access '/sys/kernel/security/': No such file or directory
+===ima_policy exists===
+ls: cannot access '/sys/kernel/security/ima/': No such file or directory
+===ima_runtime_measurements===
+head: cannot open '/sys/kernel/security/ima/ascii_runtime_measurements' for reading: No such file or directory

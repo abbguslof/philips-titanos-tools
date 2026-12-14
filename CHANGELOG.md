@@ -1,5 +1,113 @@
 # Changelog
 
+## 0.4.28 - 2026-12-11
+
+### Added
+
+- [doc 50](docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md):
+  `50PUS7810/12` (`TPN256E`, `V056.010.026.001`) as a REPORTED field unit.
+  The USB autoroot path and `customer_env.sh` persistence work unmodified on
+  this newer `TPN256E` firmware (newer than the `V056.002.236.191` verified
+  lab, older than the `V056.010.032.001` 8450 build that introduced the
+  `/swdl/telnet/telnetd` later-variant hook).
+- `payloads/browser_wrap.sh`: a two-case shell shim that lets `customer_env.sh`
+  export `WRAPPER=/mtd_rwarea/apdat/browser_wrap.sh`, routing `./bin/browser.out`
+  (the TPV Vewd/Opera launcher UI engine) through a one-line injection of
+  `--remote-debugging-port=9222 --remote-debugging-address=0.0.0.0
+  --remote-allow-origins=*` while leaving `nbrowser` and the `simple/` demos
+  untouched.
+- [guides/chrome-devtools-without-devview.md](docs/guides/chrome-devtools-without-devview.md):
+  step-by-step to install the shim, cold-boot test, and connect
+  `edge://inspect` / `chrome://inspect` via a PC-side `socat` loopback proxy
+  (to bypass the modern Chromium `--remote-allow-origins` origin check that
+  fires even against `--remote-allow-origins=*` target sides).
+- [doc 51](docs/research/51-devview-protocol-and-qa-loader-2026-12-12.md):
+  the DevView Partner-Portal protocol (`POST /tv/api/devices/link` returns a
+  60 s one-time 6-char PIN; `GET /tv/api/devices/check` polls until the server
+  flips 404 to 200 when a developer validates the PIN at
+  `https://partner.titanos.tv`; both endpoints are unauthenticated at the TV
+  side). An unauthenticated JS-injection loader found in the launcher shim —
+  `setTimeout(() => appendChild(<script src="file:///mtd_rwarea/titanos/mqttv/qa-test-bundle.js">), 8 s)` in
+  `/mtd_apexe/board/mframework/webui/PHI/page/pages/base/shim.js:377` — gives
+  arbitrary launcher-process JS execution to anyone who can write that path.
+  The NetTV debug flag's native handler decompiled: the toggle is a single
+  file (`/mnt/browser/nettv/enable_debug_port`), presence = enabled. The
+  stock SELinux policy blocks both the direct `touch` from `initrc_t` and the
+  symmetric `RpcSystemFactoryNetTVDebugSet` from `framework-daemon`'s domain
+  (SR:1 chain explained from the decompiled plugin + socmw code). 1,406-entry
+  `window.Rpc*` native-bridge catalog snapshot; reads of `FactoryUartMode:0`,
+  `FactoryModeEnable:0`, `FactoryMode:0`, `virgin mode:0` recorded.
+- The `window.Rpc*` wrapper signature is minified as
+  `function(e){return l(method, p({}, e.params), e.completeCallback)}` — i.e.
+  `RpcX({ params: {...} })`, documented in doc 51 so anyone reaching the
+  native bridge from the Console or an injected qa-bundle gets the param
+  shape right.
+
+- Evidence folder [evidence/tpn256e-50pus7810-v010026/](evidence/tpn256e-50pus7810-v010026/)
+  with redacted CDP target listing, live cmdline proof, boot-area hashes,
+  listening-ports before/after and DevView-open before/after snapshots.
+
+- [doc 52](docs/research/52-permissive-v33-and-nettv-debug-gate-2026-12-12.md):
+  the public doc 15 v33 all-permissive SELinux policy build recipe
+  reproduces unchanged on `V056.010.026.001` (stock `policy.30` is
+  byte-identical to the lab's: sha `b006903773993f56…`; 252,211-byte v33
+  binary, 1120 types all marked permissive). Runtime-loaded via
+  `dd → /sys/fs/selinux/load`; `/sys/fs/selinux/policy` sha flips from
+  `1459fe3888…` to `44fd129a79…`; previously-denied writes from `initrc_t`
+  to `tpvopera_t` targets now succeed (`touch /mnt/browser/nettv/enable_debug_port`
+  works). Persistence added to `customer_env.sh`; backup at
+  `customer_env.sh.pre-permissive`. Side effect: a new `service_worker`
+  CDP target appears for `https://app.titanos.tv/sw-custom.js` after
+  browser.out respawns with the gate present.
+
+- [doc 53](docs/research/53-uart-rx-software-path-handoff-2026-12-12.md):
+  the complete software path for the `setup.factory.EnableUartRx` RPC is
+  mapped end-to-end (`CSetupPlugin::SetFactoryUartMode` →
+  `CFactoryImpl::SetFactoryUartMode` →
+  `SocMwFactoryMgr::setFactoryUartMode` → `TTUI_FACT_SetUartMode`), the JSON
+  key is confirmed as `FactoryUartMode` (same as the Get returns), and
+  `libsocmw.so` contains a 780-byte `Factory_Cmd_Impl_CheckUartRxCommand`
+  parser on the RX path — not a stub. The setter was NOT exercised in this
+  session by request; the hardware verification is a handoff to anyone
+  willing to probe the `SERV.U` header on this chassis. The symmetric
+  setter existing + a real parser sitting on the RX path + the permissive
+  policy from doc 52 lifting the `framework-daemon`-domain write block means
+  doc 12's "RX never received a byte" merits a retest.
+
+- Final updates in-session on docs 52 + 53:
+  - Doc 52 now records the **`edge://inspect/#devices` device-listing
+    behaviour change** after the gate file is created — the TV appears
+    as a full remote device with `Open tab with url` + `Open` button, and
+    the URL-push flow is confirmed end-to-end (opening `https://example.com`
+    from Edge navigated the launcher to that page on the TV). This is
+    the Partner-Portal developer flow (push dev app URL to TV), reached
+    without a Partner Portal account.
+  - Doc 53 records that the loaded v33 permissive policy did NOT lift
+    `SR:1` on `RpcFactoryEnableUartRx({FactoryUartMode:1})`. The SELinux
+    denial from doc 51 that the permissive policy lifted for the NetTV
+    gate was a necessary but not sufficient condition for this call — the
+    UART gate is deeper (likely a `FactoryModeEnable` check or inside
+    `TTUI_FACT_SetUartMode`). The follow-up handoff is to try enabling
+    factory mode first; the hardware test still waits on someone with a
+    `SERV.U` probe.
+
+### Notes
+
+- `mmcblk0boot0` on `V056.010.026.001` is byte-identical
+  (`1c74949e2cef6ee67b4f3b477d795f7c111697d4e3951f8eb24982b85a8d993d`) to the
+  documented post-update `boot0` of `V056.002.236.191`. XBoot was not touched
+  between those two firmwares.
+- `mmcblk0boot1` on this unit carries the same bytes as `boot0`, unlike the
+  lab's split `boot0` / `boot1`. Either the vendor update wrote both boot
+  areas, or this unit never had a split pre-update recovery.
+- DevView is a cloud web page running inside the already-existing
+  `browser.out`; a before/after snapshot of opening it showed no local
+  process/port/env delta. The `--remote-debugging-port` flag is flipped by
+  the Partner Portal backend after it validates a PIN. The shim here reaches
+  the same endpoint without that server-side exchange.
+- The report is external and single-session; the maintainer has not
+  reproduced it.
+
 ## 0.4.27 - 2026-12-06
 
 ### Added

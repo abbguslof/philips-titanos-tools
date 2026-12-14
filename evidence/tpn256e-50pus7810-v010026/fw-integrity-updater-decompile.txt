@@ -1,0 +1,165 @@
+Fresh Ghidra 12.2 decompilation of the libfwup.so.4.0 OTA signature path
+=========================================================================
+Target : firmware/extracted_010026/10_ap_root/board/lib/libfwup.so.4.0
+sha256 : 2f260407609cc5b209b6c3890ea5acd2880721df7355725c391a928d68874989
+Format : ELF, 32-bit ARM (userland lib; kernel is aarch64)
+Provider: Ghidra 12.2 via REA (rea-agents 7.1.0), JDK Zulu 26
+Date   : 2026-12-12
+
+This supersedes the earlier "Ghidra provider unavailable, analysis reused
+from UPDATE_MECHANISM_ANALYSIS.md" caveat in doc 57. libfwup.so.4.0 is the
+exact same binary (same sha256) across the earlier and current firmware, so
+the conclusions match; these three functions are now re-derived directly.
+
+Symbols (each has a PLT thunk + a real body):
+  0x162bc thunk -> 0x1b888  nvtfw_sec_verify_whole_img_sign
+  0x163a8 thunk -> 0x16d3c  nvtfw_enable_secure_boot
+  0x16e7c              nvtfw_verify_whole_image  (the caller / gate)
+
+Call graph:
+  nvtfw_verify_whole_image (0x16e7c)
+    -> nvtfw_enable_secure_boot (0x16d3c)   [gate predicate]
+    -> nvtfw_sec_verify_whole_img_sign (0x1b888) [RSA-2048/PSS/SHA-256]
+    -> md5_init/md5_append/md5_finish       [secondary corruption check]
+
+-------------------------------------------------------------------------
+(1) nvtfw_enable_secure_boot  @0x16d3c
+-------------------------------------------------------------------------
+undefined4 nvtfw_enable_secure_boot(void)
+{
+  return 1;
+}
+
+NOTE: Hardcoded to 1 in this build => secure boot (signature enforcement)
+is ON. It is a normal dynamic symbol, however, so a preloaded/interposing
+.so that redefines nvtfw_enable_secure_boot to return 0 would make the
+"&&" in the caller short-circuit, skipping the RSA check. Exploiting this
+requires prior code-exec / filesystem write in the updater's address space.
+
+-------------------------------------------------------------------------
+(2) nvtfw_verify_whole_image  @0x16e7c   (the gate / caller)
+-------------------------------------------------------------------------
+int nvtfw_verify_whole_image(FILE *param_1)
+{
+  ...
+  if (param_1 == NULL) { return -9; }                 // EBADF-ish
+
+  iVar1 = nvtfw_enable_secure_boot();                 // returns 1
+  if ((iVar1 != 0) &&
+      (iVar1 = nvtfw_sec_verify_whole_img_sign(param_1), iVar1 != 0)) {
+    printf("... fatal error ! fake or broken update image");
+    if (nvtfw_enable_secure_boot() != 0) {
+      nvtfw_fatal_error_internal(0x40a);
+      if (nvtfwup_notify) (*nvtfwup_notify)(0x40a,0,0); // 0x40a = sig error
+    }
+    return iVar1;                                      // ABORT: signature failed
+  }
+
+  // --- secondary, non-cryptographic payload corruption check ---
+  fseeko64(param_1,0,SEEK_SET);
+  fread(&hdr,1,0x120,param_1);                         // 288-byte TIMG header
+  if (hdr.magic   == 0x474d4954 /* "TIMG" */ &&
+      hdr.fmt_hi  == 0x56474b50 /* "PKGV" */ &&
+      hdr.fmt_lo  == 0x30345245 /* "ER40" */) {
+     md5_init(ctx);
+     do { n = fread(buf,1,0x800,param_1); md5_append(ctx,buf,n);
+          ... (*nvtfwup_notify)(5, percent, 0); }      // 5 = progress %
+     while (n > 0);
+     md5_finish(ctx,&digest);
+     if (digest == hdr.md5[0..3]) {                    // 16-byte MD5 compare
+        (*nvtfwup_notify)(6,100,0);                    // 6 = done 100%
+        return 0;
+     }
+     puts("image sum check error!");
+     (*nvtfwup_notify)(0x409, percent, 0);             // 0x409 = checksum error
+     return -1;
+  }
+  // bad header/format -> -0x16 (EINVAL)
+}
+
+NOTE: The MD5 is a corruption/consistency check only (MD5 is not collision
+resistant). It is NOT the security boundary: the header carrying that MD5 is
+itself inside the RSA-signed region (see (3)), so MD5 adds nothing an
+attacker who can forge the signature could not also fix. Security rests
+entirely on step (3).
+
+-------------------------------------------------------------------------
+(3) nvtfw_sec_verify_whole_img_sign  @0x1b888   (the RSA signature check)
+-------------------------------------------------------------------------
+undefined4 nvtfw_sec_verify_whole_img_sign(FILE *param_1)
+{
+  mbedtls_pk_init(pk);
+  if (param_1 == NULL) return -0x16;                   // EINVAL
+
+  rewind(param_1);
+  fseeko64(param_1,0,SEEK_END);
+  file_size = ftello64(param_1);
+  rewind(param_1);
+
+  fread(&hdr, 1, 0x120, param_1);                      // 288-byte header
+  if (read != 0x120)                 return -5;        // read fail
+  if (hdr.magic  != 0x474d4954)      return -0x16;     // "TIMG"
+  if (hdr.fmt_hi != 0x56474b50 ||                      // "PKGV"
+      hdr.fmt_lo != 0x30345245)      return -0x16;     // "ER40"   => "TIMGPKGVER40"
+  if (file_size - 0x120 != hdr.payload_size) return -0x16; // declared size must match
+
+  memcpy(&sig, hdr.sig_field, 0x100);                  // save 256-byte RSA-2048 sig
+  memset(hdr.sig_field, 0, 0x100);                     // zero sig field in-place
+
+  // public key: the `pub_key` symbol (weak in libfwup, strong def in libmgr_cust.so)
+  mbedtls_pk_parse_public_key(pk, pub_key, strlen(pub_key)+1);
+  if (!mbedtls_pk_can_do(pk, MBEDTLS_PK_RSA /*1*/)) return -0x16; // "invalid key"
+
+  mbedtls_rsa_set_padding(rsa, 1 /*MBEDTLS_RSA_PKCS_V21 = PSS*/, 6 /*MBEDTLS_MD_SHA256*/);
+  md = mbedtls_md_info_from_type(6 /*SHA256*/);
+  mbedtls_md_setup(mdctx, md, 0);
+
+  // hash = SHA256( header-with-sig-field-zeroed  ||  entire payload )
+  md.starts(mdctx);
+  md.update(mdctx, &hdr, 0x120);                       // 288-byte header FIRST
+  do { n = fread(buf, 1, 0x1000, param_1);             // payload in 4096B chunks
+       md.update(mdctx, buf, n); } while (n >= 0x1000);
+  md.finish(mdctx, digest);                            // 32-byte SHA-256
+
+  rc = mbedtls_pk_verify(pk, 6 /*SHA256*/, digest, 0x20, sig, 0x100);
+  mbedtls_pk_free(pk);
+  return (rc == 0) ? 0 : -0x16;                        // -0x16 on "verify fail"
+}
+
+=========================================================================
+SUMMARY OF THE OTA TRUST BOUNDARY (as compiled in this firmware)
+=========================================================================
+* Algorithm : RSA-2048, EMSA-PSS padding (MBEDTLS_RSA_PKCS_V21), SHA-256.
+* Signed region : the 288-byte TIMG header (with its own 256-byte signature
+  field zeroed) concatenated with the entire payload. Any change to header
+  metadata (magic, "PKGVER40" tag, declared size, MD5) or to payload bytes
+  invalidates the signature.
+* Trust root : the RSA public key in the `pub_key` symbol, supplied by
+  libmgr_cust.so (PEM at file offset 0xf17fc of libmgr_cust.so; captured in
+  fw-integrity-signing-pubkey.pem). libfwup declares pub_key weak; the strong
+  definition wins at link/load time.
+* Enforcement : nvtfw_enable_secure_boot() returns 1 (hardcoded) => the RSA
+  gate in nvtfw_verify_whole_image runs. A failed signature aborts the update
+  with notify code 0x40a and never flashes.
+* Weak point : nvtfw_enable_secure_boot is an interposable dynamic symbol; a
+  library that overrides it to return 0 bypasses the RSA check (requires prior
+  code-exec in the updater). The MD5 pass is a corruption check, not security.
+
+=========================================================================
+FIRMWARE-SIGNING PUBLIC KEY (the `pub_key` resolved from libmgr_cust.so)
+=========================================================================
+Recovered from libmgr_cust.so at file offset 0xf17fc (294-byte DER SPKI).
+SHA-256 of the DER SPKI: 0bed3a5d72ae3b24e1657c5e05bb85cbe87edf0957cab4b5e4c7eb8ab8dfad8b
+This is a PUBLIC key (shipped in every unit); it enables signature
+verification, not forgery. No private key material exists in this repo.
+(Preserved here as text because the repo's .gitignore excludes *.pem files.)
+
+-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAj1jo1UW1tGcueCo9ldgf
+Tq9aapoc/4mKp7cpBOZjwad8cTGOnDwp4J2AKsAM9Ptu3DduieR/qAOpY30D+aI2
+xcUilJ1fCUlwIN3RDYbUXSXjm8qpV2e8T0OMmXBfGL82YbcxtNt2RC/whnGYmqFe
+cuIyTN2D56bj5YR4TVCqe+aAyO8lW2MCj+P5QXK1nWxfFGlyjWMpKagKFSfAbp4p
+nn6BIX8dN4pdVLtjoJYntEljHls73WX0rfTMxFZjL4ab6Mt/A2RPBob3Po9AElUN
+eEaYBgP9BcaFmml5m7cLw1A0UQljwKDIv5EIVnotyl4agRKfs3kqMuWPMKd+e9ak
+EQIDAQAB
+-----END PUBLIC KEY-----

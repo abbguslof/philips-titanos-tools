@@ -1,0 +1,30 @@
+Before/after bracket around opening the DevView app on the TV remote.
+The TV showed a six-character one-time access code that rolled every 60 s.
+
+### Local state delta
+
+| Observable | Before DevView | After DevView |
+| :--- | :--- | :--- |
+| Running processes (ps -ef, excl. transient kworker/*) | 263 | 263 |
+| Listening TCP ports | 29 | 29 |
+| New :7001 / :7788 / :9222 | — | — |
+| `--remote-debugging-port` in any /proc/*/cmdline | 0 | 0 |
+| `browser.out` PID | 996 | 996 (unchanged) |
+
+### New outbound HTTPS from DevView
+
+The only measurable delta was outbound HTTPS from `browser.out` to
+`18.200.54.195:443` (AWS `eu-west-1`), plus incidental IPv6 traffic to
+Google-owned and AWS-owned destinations (the launcher's background telemetry
+plus DevView's own cloud fetch).
+
+### Conclusion
+
+DevView is a launcher web page running INSIDE the existing `browser.out`.
+The access code is a short-lived pairing nonce; the actual debug-mode flip
+is performed by the Partner Portal backend after it validates a PIN. No
+persistent local flag or config file is written client-side until that
+exchange completes, so there is no shortcut to replicate what the valid-PIN
+flow does from the TV side alone. The `WRAPPER`-shim approach in this PR
+reaches the same `--remote-debugging-port` endpoint without the backend
+gating.

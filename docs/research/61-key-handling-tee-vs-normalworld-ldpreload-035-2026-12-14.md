@@ -98,12 +98,26 @@ AES-128-CBC), it decrypts the **`PSTVK*` provisioning bundles** to JSON:
   DEVICECERTIFICATE, CACERTIFICATE }`
 - `PSTVK035` → `{ certificate.pem, certificate_chain.pem, privateKey.pem }`
 
-i.e. the device's **identity certificate and its private key**, plus the CA
-chain. This is almost certainly the key behind the `TitanOS-Signature`
-device-authentication header used against the vendor backend (see the update
-docs). It is protected **only** by the normal-world AES key, so with root it is
-fully recoverable. (Only JSON field names are listed here; no key, certificate,
-or identifier bytes are reproduced — ADR 0004/0007.)
+i.e. the device's **identity certificate and its private key** (ECDSA P-256,
+TPV-issued under a TrustAsia-anchored chain, `Digital Signature` key usage), plus
+the CA chain. Its consumers are `libmgr_cust` (via `APP_MGR_IMMatterP_*` —
+certificate status, pairing, QR code), `iotapp` and `chip-tv-app`, so this is a
+**device attestation identity used in the Matter / IoT-commissioning path**
+(alongside the `amazon_iot` and `cast_cert` blobs in the same keystore). It is
+protected **only** by the normal-world AES key, so with root it is fully
+recoverable. (Only JSON field names are listed here; no key, certificate, or
+identifier bytes are reproduced — ADR 0004/0007.)
+
+**Correction — this is *not* the `TitanOS-Signature` key.** An offline test
+settled it: the captured `TitanOS-Signature` over a `POST /v1/authenticate` body
+is a **32-byte HMAC-SHA256** (hex) keyed by a separate *symmetric* "DM key"
+(handled by statically-compiled code in `libnettvp`; `dp_check_dm_key` is a stub,
+`dpc_dev_extractDMKeyFromCSV` pulls a field from a loaded CSV). It is **not** an
+ECDSA signature, so the P-256 identity key above does not produce it. HMAC-SHA256
+over the captured body with 69 candidate keys (the captured AES key, every
+`devcfg` blob, the decrypted `PSTVK` fields, serial/MACs) produced **no match**,
+so the DM key is a distinct device secret this work did not locate. The vendor
+backend's device auth and the Matter/IoT device identity are two separate keys.
 
 ## 6. Threat model and cleanup
 

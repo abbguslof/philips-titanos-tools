@@ -66,9 +66,8 @@ In the extracted `ap0` for `TPA256E_V056.002.236.191`:
 - `gstomx.conf` declares `[omx_nvt_video_dec]` with AV1 and VP9 up to
   4096×2176 and H.264 up to 4096×2304.
 
-These are static matches only. The replacement mainboard is installed and boots
-to the stock setup screen, but the unit is not rooted yet and has not run the
-pipeline.
+These are static matches only. The replacement mainboard is installed, set up,
+and persistently rooted, but the unit has not run the pipeline yet.
 
 ## 4. Limits
 

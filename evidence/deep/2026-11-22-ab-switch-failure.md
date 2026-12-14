@@ -2,8 +2,9 @@
 
 Status: **TESTED-NEGATIVE.** The A/B switch to slot 0 fails the XBoot
 `lnikauth` check. The original board stays in the XBoot loop. A replacement
-mainboard was installed on 2026-12-14 and boots to the stock setup screen,
-unrooted. The recovery values below apply only to the original board.
+mainboard is installed, set up, rooted, and persistently rooted on 2026-12-14;
+see [replacement root](2026-12-14-replacement-root.md). The recovery values
+below apply only to the original board.
 
 Target: Philips `55PUS8000/12`, mainboard `TPD.NT72690.PC762 (T)`, firmware
 `TPA256E_V056.002.236.191`, kernel `6.1.124-gd063554eebf5-ab6`.

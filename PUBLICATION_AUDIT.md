@@ -835,9 +835,9 @@ Verdict: GO.
 ## Addendum 2026-12-14 (NAM generic shortcut, native video, replacement board)
 
 New material: docs 60–61, `tools/nam_shortcut.c`,
-`tests/test_nam_shortcut.py`, the replacement-board state updates in STATE,
-docs 25/48, the recovery gate and the A/B evidence note, plus index, nav,
-model-row and changelog updates.
+`tests/test_nam_shortcut.py`, `evidence/deep/2026-12-14-replacement-root.md`,
+the replacement-board state updates in STATE, docs 25/48, the recovery gate
+and the A/B evidence note, plus index, nav, model-row and changelog updates.
 
 Checks:
 - The new material is documentation, an MIT clean-room probe, and host tests
@@ -848,10 +848,11 @@ Checks:
 - The Prometheus-originated findings are credited and labelled REPORTED on the
   external `55PUS9050/12` unit; the lab firmware checks are static only and the
   runtime is marked OPEN. The probe does not modify firmware or SELinux.
-- The state update records the replacement mainboard as unrooted on the setup
-  screen, keeps the original board in the XBoot loop, and forbids writing the
-  original p9 image or backup to the replacement. The boot-chain gate stays
-  closed.
+- The state update records the replacement mainboard as set up, USB-rooted,
+  backed up read-only, and persistently rooted; the original board stays in the
+  XBoot loop; writing the original p9 image or backup to the replacement is
+  forbidden. The boot-chain gate stays closed. The evidence note has sizes and
+  hashes only; the disk images stay local.
 - The changelog has an Unreleased entry; test coverage is updated to the
   current count.
 - Documentation links, compile checks, shell syntax, and the unit suite pass.

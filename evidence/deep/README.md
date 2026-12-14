@@ -21,6 +21,7 @@ kept under the gitignored `dist/` tree and are not published.
 | [2026-11-22 custom NFSB mount](2026-11-22-custom-nfsb-mount.md) | A host-built SquashFS + NFSB header/tree (1 MiB, two-level tree) mounts read-only through the runtime setup; a marker file reads back. The one-data-block case is explained (dm-verity zero levels, root `H(salt\|\|data)`). |
 | [2026-11-22 Level 4 boot-chain map](2026-11-22-level4-boot-chain-map.md) | A/B hashes, the static NVHC/VTBL/U-Boot slots, the encrypted XBoot pair, the 260-byte component trailers, and the eMMC boot-part switch. Read-only; no boot-area writes. The A/B switch to slot 0 is tested negative; the recovery is in the next row. |
 | [2026-11-22 A/B switch failure](2026-11-22-ab-switch-failure.md) | Slot 0 fails `lnikauth`; `BC over limit`; the old slot 1/boot1 is intact and licensed; recovery p9 DBFG 2 + `EXT_CSD 0x50`; eMMC write needed. |
+| [2026-12-14 replacement board root](2026-12-14-replacement-root.md) | The replacement board booted the USB autoroot stick, the full user area and boot areas were backed up read-only, and the `customer_env.sh` hook returned `uid=0` after a USB-less cold boot. Boot chain stock. |
 
 Method and limits: [boot image map](../../docs/research/28-boot-image-map.md),
 [deep roadmap](../../docs/research/25-deep-jailbreak-roadmap.md), and

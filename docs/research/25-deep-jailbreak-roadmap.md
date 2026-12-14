@@ -308,8 +308,8 @@ writes until Phase R.
   old slot 1/boot1 is the licensed pair; the recovery is p9 DBFG 2 and
   `EXT_CSD 0x50`. See [48](48-ab-switch-failure-2026-11-22.md).
 - [ ] eMMC boot-selection recovery: write p9 DBFG 2 and `EXT_CSD 0x50`
-  (programmer or shop). The original board remains in the XBoot loop; a
-  replacement mainboard boots to the stock setup screen (2026-12-14).
+  (programmer or shop). The original board remains in the XBoot loop; the
+  replacement mainboard is set up, rooted, and backed up (2026-12-14).
 - [ ] Corrupted-image restore (Phase R), the gate for a modified boot-area
   write.
 - [ ] Dual-boot recovery slot (Phase D).

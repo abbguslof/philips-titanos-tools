@@ -67,9 +67,9 @@ extracted `ap0` contains `board/lib/nlib/libnam.so` with the same five exports
 and a version string `v1.2.22 [20241029]` (the reporting unit used
 `v1.2.21 [20241023]`). Its `board/data/nvt.app.ini` declares `generic=y` as a
 shortcut to `nbrowser` with `${PARAM}`, `content-resolution":"1280x720"`, and
-`xhr-origin-check:true`. The replacement mainboard is installed and boots to the
-stock setup screen; the unit is not rooted yet, so this path has not been
-exercised at runtime on the lab unit.
+`xhr-origin-check:true`. The replacement mainboard is installed, set up, and
+persistently rooted, so this path is ready for a runtime test on the lab unit;
+it has not been exercised at runtime yet.
 
 ## 4. Limits
 

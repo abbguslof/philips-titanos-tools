@@ -7,16 +7,30 @@ Target: Philips `55PUS8000/12`, chassis `TPA256E` / `TPN256E`, mainboard
 
 The original lab mainboard is in the XBoot loop after the 2026-11-22 A/B test
 ([doc 48](docs/research/48-ab-switch-failure-2026-11-22.md)). A replacement
-mainboard is installed; it boots to the stock setup screen and is not rooted or
-set up yet. The verified rows below are results from the original mainboard.
-Do not write the original board's p9 image, eMMC backup, or boot areas to the
-replacement board.
+mainboard is installed and set up on firmware `TPN256E_V056.002.236.191`. On
+2026-12-14 it was rooted from the USB autoroot stick, backed up read-only, and
+given the persistent `customer_env.sh` root hook; the root shell returned on
+`:2323` after a USB-less cold boot. The replacement board never received a
+boot-area, p9, boot-part, or NFSB write. Do not write the original board's p9
+image, eMMC backup, or boot areas to the replacement board. The rows under the
+original-mainboard heading are historical results from the original board.
 
 This page is the short source of truth for the lab unit. The research documents
 hold the evidence; this page records what is true now and what is blocked.
 
 Status labels: **VERIFIED**, **REPORTED**, **TESTED-NEGATIVE**, **INFERRED**,
 **OPEN**.
+
+## Replacement mainboard (2026-12-14)
+
+| Area | State | Evidence |
+| :--- | :--- | :--- |
+| Setup | **VERIFIED.** Stock setup complete on `TPN256E_V056.002.236.191`; WiFi connected; stock UI runs | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
+| USB root | **VERIFIED.** Cold boot with the autoroot stick; `uid=0(root)` on `:2323`, `context=initrc_t` | [USB autoroot](docs/research/05-usb-autorun-hook.md), [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
+| Persistent root | **VERIFIED.** `run.sh:461` sources `customer_env.sh`; `customer_env.sh` sources `root_boot.sh`; `:2323` returned after a USB-less cold boot; `idtv_data_t` labels; `root_boot.ready` written | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
+| Backup | **VERIFIED read-only.** Full `/dev/mmcblk0` + `mmcblk0boot0`/`boot1` + bootchain manifest; `sha256sum -c` passes; local copies only | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
+| SELinux / kernel | `Enforcing` (1), policy version 33; `6.1.124-gd063554eebf5-ab6`; `root=/dev/mmcblk0p19 ro` | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
+| Boot areas | `boot0 == boot1` `eee415…30bd`; no boot-area, p9, boot-part, or NFSB write; `/swdl/autorun.upg` untouched | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
 
 ## Verified on the original mainboard
 
@@ -84,10 +98,13 @@ bootchain or kernel carrier to them.
 
 ## Open gates
 
-- [ ] Replacement mainboard baseline: complete setup, record the model, chassis,
-  firmware, and read-only boot-area hashes, get an ephemeral USB root shell,
-  capture a full read-only eMMC and boot-area backup to two off-TV copies, verify
-  the hashes, then re-establish persistent root through the live firmware hook.
+- [x] Replacement mainboard setup, USB root, read-only backup, and persistent
+  root (2026-12-14). Full `mmcblk0`, both boot areas, and bootchain metadata
+  verified; `customer_env.sh` root hook returned `:2323` after a USB-less cold
+  boot. See
+  [replacement evidence](evidence/deep/2026-12-14-replacement-root.md).
+- [ ] Re-run the safe baseline checks on the replacement board: kernel carrier,
+  backlight, and read-only NFSB mount. Then install FreeTitan after the checks.
   Keep the boot chain stock.
 - [x] Full eMMC and boot-area backup (2026-11-14, original board).
 - [x] Same-byte restore test: wrote the stock bytes back to `mmcblk0boot0` and
@@ -165,29 +182,25 @@ bootchain or kernel carrier to them.
 
 ## Next action
 
-1. On the replacement mainboard, finish the setup screen without firmware
-   writes. Record the model, chassis, firmware, and read-only boot-area hashes.
-   Capture the stock state before any persistence change.
-2. Get an ephemeral root shell with the USB autoroot stick. Capture a full
-   read-only eMMC and boot-area backup to two off-TV copies and verify the
-   SHA-256 sums. Do not restore the original board's backup or p9 image.
-3. Re-establish persistent root through the hook the live firmware reads
-   (`customer_env.sh` or `/swdl/telnet/telnetd`) with a one-line rollback. Then
-   re-run the safe baseline checks: SELinux, kernel carrier, backlight, and
-   read-only NFSB mount.
-4. Keep the boot chain stock. Do not repeat the A/B switch and do not write p9,
-   boot parts, or boot areas. On the original board, slot 0 is not licensed and
-   slot 1/boot1 is the only bootable pair. See
-   [A/B failure](docs/research/48-ab-switch-failure-2026-11-22.md).
-5. The original board still needs an eMMC programmer or shop to write p9
+1. Re-run the safe baseline checks on the replacement board: kernel carrier,
+   backlight, and read-only NFSB mount. Keep the boot chain stock.
+2. Install FreeTitan on the rooted replacement board after the baseline. Keep
+   `/swdl/autorun.upg` untouched and keep the boot chain stock.
+3. Keep the replacement backup local copies verified and make a second copy off
+   the workstation. Do not write the original board's p9 image or backup to the
+   replacement board.
+4. The original board still needs an eMMC programmer or shop to write p9
    `0x10` = 2 and `EXT_CSD` `PARTITION_CONFIG` = `0x50`. Do not write a boot
-   area. See [recovery gate](docs/guides/recovery-gate.md).
-6. Deeper research stays gated and optional: patch `libfwup` RSA
+   area. On the original board, slot 0 is not licensed and slot 1/boot1 is the
+   only bootable pair. See
+   [A/B failure](docs/research/48-ab-switch-failure-2026-11-22.md) and
+   [recovery gate](docs/guides/recovery-gate.md).
+5. Deeper research stays gated and optional: patch `libfwup` RSA
    (`nvtfw_sec_verify_whole_img_sign` `0xb889` or `nvtfw_enable_secure_boot`
    `0x6d3d`) plus the version check for a modified VER40 package, the classic
    eburner USB entry, and the corrupted-image restore. See
    [NDAL V4L2](docs/research/32-ndal-v4l2-reset-2026-11-14.md).
-7. Map the `ndp_led` 2D/3D channels and move to the HDMI and Ambilight ioctls
+6. Map the `ndp_led` 2D/3D channels and move to the HDMI and Ambilight ioctls
    after the replacement baseline. See
    [ndp_led backlight](docs/research/39-ndp-led-pwm-backlight-2026-11-20.md).
 
@@ -228,3 +241,4 @@ bootchain or kernel carrier to them.
 - [55PUS9050/12 field report](https://github.com/abbguslof/philips-titanos-tools/issues/18)
 - [2026-11-14 backup evidence](evidence/deep/2026-11-14-emmc-backup.md)
 - [2026-11-14 NDAL evidence](evidence/deep/2026-11-14-ndal-v4l2-reset.md)
+- [2026-12-14 replacement board root](evidence/deep/2026-12-14-replacement-root.md)

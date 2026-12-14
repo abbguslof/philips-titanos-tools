@@ -2,9 +2,11 @@
 
 Status: **TESTED-NEGATIVE / RECOVERY.** The A/B switch to the update slot 0
 fails the XBoot `lnikauth` check. The original board remains in the XBoot loop;
-the old slot 1/boot1 is intact. A replacement mainboard was installed on
-2026-12-14 and boots to the stock setup screen, unrooted. The recovery below
-applies only to the original board.
+the old slot 1/boot1 is intact. A replacement mainboard is installed, set up,
+rooted from the USB stick, and persistently rooted on 2026-12-14; see
+[STATE](../../STATE.md) and
+[replacement root evidence](../../evidence/deep/2026-12-14-replacement-root.md).
+The recovery below applies only to the original board.
 
 Target: Philips `55PUS8000/12`, mainboard `TPD.NT72690.PC762 (T)`, firmware
 `TPA256E_V056.002.236.191`, kernel `6.1.124-gd063554eebf5-ab6`.
@@ -92,7 +94,7 @@ photos contain serials and QR codes; they are not committed.
 ## Limits
 
 - The recovery write is not done on the original board. It remains in the
-  XBoot loop; the replacement board boots the stock setup screen.
+  XBoot loop; the replacement board is set up, rooted, and backed up.
 - The eMMC BGA and heatsink access are unproven; the board may go to a shop.
 - The slot 0 license and the vendor update activation remain unresolved.
 - No modified boot-area write.

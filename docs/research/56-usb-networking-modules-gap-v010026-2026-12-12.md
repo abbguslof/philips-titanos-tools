@@ -31,7 +31,7 @@ modules.dep is a no-op; `insmod` with an explicit path works for a correctly
 built `.ko`.
 
 Shipped modules: see
-[evidence/.../usb-networking-modules-absent.txt](../../evidence/tpn256e-50pus7810-v010026/usb-networking-modules-absent.txt).
+[evidence/.../usb-networking-modules-absent.txt](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/tpn256e-50pus7810-v010026/usb-networking-modules-absent.txt).
 In summary: WiFi (`88x2eu`, `8192fu`), Bluetooth (`rtk8822eu_btusb`,
 `bluetooth`, `rfcomm`, `hidp`), USB audio (`snd_usb_audio`,
 `snd_usbmidi_lib`), USB serial (`ftdi_sio`, `ch343`, `cp210x`, `usbserial`),

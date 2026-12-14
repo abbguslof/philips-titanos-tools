@@ -80,7 +80,7 @@ hook to `index.html` so it loads `phi-hook.js`. On the next **cold boot**
 | phi-hook `show` | `reason: wake`, layer `page` |
 | HOME key test (remote) | launcher shows over any source |
 
-Full boot event tail: [evidence/.../cactarium-cold-boot.txt](../../evidence/tpn256e-50pus7810-v010026/cactarium-cold-boot.txt).
+Full boot event tail: [evidence/.../cactarium-cold-boot.txt](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/tpn256e-50pus7810-v010026/cactarium-cold-boot.txt).
 
 ## Observations specific to V056.010.026.001
 

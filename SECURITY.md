@@ -73,6 +73,11 @@ local debugging surface. Do not expose it to the internet; if you do not need
 it, block it at the router or in the TV firewall. It is not a remote root path
 by itself.
 
+The optional [CDP shim](payloads/browser_wrap.sh) in the
+[Chrome DevTools guide](docs/guides/chrome-devtools-without-devview.md) adds an
+INPUT accept rule for `:9222` and binds it on the LAN. Treat it as a developer
+surface and remove it when not needed.
+
 The `70PUS8108/60` and `43PUS7608/12` TPN236E field units had `:7788` closed
 on the default boot, including while the browser was running. On the 169.001
 image a physical USB `nbrowser_log_to_file` flag can enable it on the next

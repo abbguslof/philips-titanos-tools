@@ -47,7 +47,7 @@ since that build — the toolchain tag `0.17.1` moves within its series without 
 version bump. **All contract-level properties match:** static-pie aarch64, no
 interpreter, no shared-library dependencies, correct baked PATHs.
 
-Full record: [evidence/.../dropbear-build-verify.txt](../../evidence/tpn256e-50pus7810-v010026/dropbear-build-verify.txt).
+Full record: [evidence/.../dropbear-build-verify.txt](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/tpn256e-50pus7810-v010026/dropbear-build-verify.txt).
 
 ## Install
 
@@ -77,7 +77,7 @@ the busybox-copy anchor line in the persist-root `root_boot.sh`. The boot
 firewall has finished flushing INPUT by the time dropbear comes up, so the
 `:2222 ACCEPT` rule survives.
 
-Evidence: [evidence/.../dropbear-cold-boot.txt](../../evidence/tpn256e-50pus7810-v010026/dropbear-cold-boot.txt).
+Evidence: [evidence/.../dropbear-cold-boot.txt](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/tpn256e-50pus7810-v010026/dropbear-cold-boot.txt).
 
 ## Observations specific to V056.010.026.001
 

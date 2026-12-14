@@ -14,7 +14,7 @@ The TV showed a six-character one-time access code that rolled every 60 s.
 ### New outbound HTTPS from DevView
 
 The only measurable delta was outbound HTTPS from `browser.out` to
-`18.200.54.195:443` (AWS `eu-west-1`), plus incidental IPv6 traffic to
+`partners.titanos.tv:443` (AWS `eu-west-1`), plus incidental IPv6 traffic to
 Google-owned and AWS-owned destinations (the launcher's background telemetry
 plus DevView's own cloud fetch).
 

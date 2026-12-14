@@ -90,6 +90,12 @@ nav:
       - 50PUS7810/12 DevView protocol + qa-loader: research/51-devview-protocol-and-qa-loader-2026-12-12.md
       - 50PUS7810/12 permissive v33 + NetTV debug gate: research/52-permissive-v33-and-nettv-debug-gate-2026-12-12.md
       - 50PUS7810/12 UART RX software handoff: research/53-uart-rx-software-path-handoff-2026-12-12.md
+      - 50PUS7810/12 Dropbear SSH: research/54-ssh-dropbear-verify-v010026-2026-12-12.md
+      - 50PUS7810/12 Cactarium install: research/55-cactarium-install-verify-v010026-2026-12-12.md
+      - 50PUS7810/12 USB networking gap: research/56-usb-networking-modules-gap-v010026-2026-12-12.md
+      - 50PUS7810/12 firmware integrity: research/57-firmware-integrity-chain-v010026-2026-12-12.md
+      - 50PUS7810/12 custom firmware feasibility: research/58-custom-firmware-feasibility-v010026-2026-12-12.md
+      - 50PUS7810/12 SWDL OTA persistence: research/59-swdl-override-persistence-ota-ver40-2026-12-13.md
       - Firmware container: research/03-firmware-container-timg-pimg-nfsb.md
       - Verified findings: research/12-verified-findings-and-dead-ends.md
   - Reference:

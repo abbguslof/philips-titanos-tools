@@ -102,7 +102,7 @@ unsigned int TEEC_InvokeCommand(void *s, unsigned int cmd, void *op, unsigned in
 typedef ssize_t (*t_rl)(const char*, char*, size_t);
 ssize_t readlink(const char *p, char *b, size_t n){
     static t_rl r = 0; if(!r) r = (t_rl)dlsym(RTLD_NEXT, "readlink");
-    if(p && strcmp(p, "/proc/self/exe") == 0){
+    if(strcmp(p, "/proc/self/exe") == 0){
         size_t L = strlen(CANON); if(L > n) L = n; memcpy(b, CANON, L);
         if(LG) fprintf(LG, "[%ld] readlink(/proc/self/exe) spoofed -> %s\n", (long)time(0), CANON);
         return (ssize_t)L;
@@ -112,7 +112,7 @@ ssize_t readlink(const char *p, char *b, size_t n){
 typedef ssize_t (*t_rlc)(const char*, char*, size_t, size_t);
 ssize_t __readlink_chk(const char *p, char *b, size_t n, size_t bl){
     static t_rlc r = 0; if(!r) r = (t_rlc)dlsym(RTLD_NEXT, "__readlink_chk");
-    if(p && strcmp(p, "/proc/self/exe") == 0){
+    if(strcmp(p, "/proc/self/exe") == 0){
         size_t L = strlen(CANON); if(L > n) L = n; memcpy(b, CANON, L);
         if(LG) fprintf(LG, "[%ld] __readlink_chk(/proc/self/exe) spoofed\n", (long)time(0));
         return (ssize_t)L;

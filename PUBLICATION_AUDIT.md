@@ -838,9 +838,11 @@ New material: docs 60–61, `tools/nam_shortcut.c`,
 `tests/test_nam_shortcut.py`, `tools/gst_harness.c`,
 `tests/test_gst_harness.py`, `evidence/deep/2026-12-14-replacement-root.md`,
 `evidence/deep/2026-12-14-replacement-baseline.md`,
-`evidence/deep/2026-12-14-native-video-runtime.md`, the replacement-board state
-updates in STATE, docs 23/25/48, the recovery gate and the A/B evidence note,
-plus index, nav, model-row and changelog updates.
+`evidence/deep/2026-12-14-native-video-runtime.md`, merged PR #24 (docs 62–63,
+`tools/evp_hook.c`, `live-raw-partition-manifest.txt`,
+`ld-preload-keytrace-summary.txt`), the replacement-board state updates in
+STATE, docs 23/25/48, the recovery gate and the A/B evidence note, plus index,
+nav, model-row and changelog updates.
 
 Checks:
 - The new material is documentation, an MIT clean-room probe, and host tests
@@ -858,6 +860,14 @@ Checks:
 - `tools/gst_harness.c` is an MIT clean-room harness that loads the stock
   GStreamer symbols with `dlsym`; the host test compiles it. No vendor library
   or binary is committed.
+- PR #24 is documentation, a redacted manifest/trace summary, and
+  `tools/evp_hook.c`. The manifest redacts the device-unique `devcfg`
+  partition and UUIDs; the trace summary has no key bytes, IV, certificate, or
+  device IDs. The interposer logs captured key material only to a device-local
+  file and documents deletion after use; it is a lab trace tool, not a DRM
+  bypass. Docs 62–63 are labelled REPORTED and were renumbered to avoid the
+  existing 60–61 notes; strict docs links, compile checks, shell syntax, and
+  the unit suite pass.
 - The state update records the replacement mainboard as set up, USB-rooted,
   backed up read-only, persistently rooted, and baseline-checked; the original
   board stays in the XBoot loop; writing the original p9 image or backup to the

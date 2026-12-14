@@ -18,6 +18,18 @@
   output, 4K60/4K120 cadence, HLG badge, Ambilight following (the `1926`
   Ambilight endpoints return `401` Digest without pairing), and media-lock
   ownership OPEN.
+- [doc 62](docs/research/62-live-raw-emmc-at-rest-035-2026-12-14.md): live raw
+  eMMC dump on `V056.010.035.001` (PR #24); confirms boot-stage payload
+  encryption at rest, maps `aq`/`pq`/`frc_fw`/`ddrcfg`/`bootlogo`, and shows the
+  `devcfg` keystore is wrapped at rest. Redacted manifest in
+  `evidence/tpn256e-50pus7810-v010026/live-raw-partition-manifest.txt`.
+- [doc 63](docs/research/63-key-handling-tee-vs-normalworld-ldpreload-035-2026-12-14.md):
+  TEE-backed DRM keys versus normal-world device identity on 035 (PR #24); DRM
+  keys stay in OP-TEE, the `PSTVK*` Matter/IoT identity key is recovered in
+  normal world, and the separate `TitanOS-Signature` DM key was not located.
+  Adds `tools/evp_hook.c` and the redacted key-trace summary.
+- `tools/evp_hook.c`: fail-safe `LD_PRELOAD` interposer for tracing EVP and
+  `TEEC_InvokeCommand` on the author's own unit; not a key-exfiltration path.
 - `tools/nam_shortcut.c` and `tests/test_nam_shortcut.py`: clean-room MIT probe
   for probing or launching the `generic` shortcut using the observed ABI.
 - Notes 60–61, the new probe, and the model/state/research indexes link the
@@ -55,6 +67,12 @@
 - Notes 61 and the native video indexes now link the extended runtime evidence
   and the `gst_harness` tool; the native video limits list the remaining AAC,
   cadence, HLG badge, Ambilight, and media-lock checks.
+- PR #24 is merged with notes 62–63 renumbered from 60–61 to avoid colliding
+  with the NAM/native-video notes; the model rows, state, site home, research
+  indexes, nav, evidence README, and publication audit include them.
+- Strict-doc links in notes 48/60/61/62/63 now point at repository URLs instead
+  of paths outside `docs/`; `tools/evp_hook.c` compiles cleanly with `gcc` and
+  armhf Zig using `-Wall -Wextra -Werror`.
 
 ### Notes
 

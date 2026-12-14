@@ -1,6 +1,7 @@
 # 50PUS7810/12 TPN256E V056.010.026.001 evidence
 
-Status: **external report; redacted excerpts.**
+Status: **external report; redacted excerpts.** Notes 62–63 were collected later
+on the same unit after the OTA to `V056.010.035.001`.
 
 Target:
 
@@ -8,7 +9,7 @@ Target:
 | :--- | :--- |
 | Model | Philips `50PUS7810/12` |
 | Chassis | `TPN256E` |
-| Firmware | `TPN256E_V056.010.026.001` (build date `2026-07-01`) |
+| Firmware | `TPN256E_V056.010.026.001` (build date `2026-07-01`); `V056.010.035.001` for notes 62–63 |
 | SDK | `20260622-1dad722fdc1-sdk000.081MP20.PPR5.024` |
 | Kernel | `6.1.124-gd063554eebf5-ab6 aarch64` |
 
@@ -58,6 +59,18 @@ Files, grouped by the research doc they support:
 | [fw-integrity-runtime-H.txt](fw-integrity-runtime-H.txt) | Read-only NFSB dm-geometry: `dm-0` maps `raw − 4 KiB` (strips the NFSB header exactly), the post-squashfs tail is ~75× too large to be a hash tree, and dm sysfs `name`/`uuid` return EIO (custom `nfsb` target). Leans toward validate-at-setup + linear remap (doc 57 §6.4). |
 | [fw-integrity-nfsb-header-fs.txt](fw-integrity-nfsb-header-fs.txt) | Hexdump of the extracted `fs0` NFSB header: magic `NFSB`, v3.1, sha256 root digest, salt, 256-byte signature blob. |
 | [fw-integrity-updater-decompile.txt](fw-integrity-updater-decompile.txt) | Fresh Ghidra 12.2 pseudocode of `nvtfw_sec_verify_whole_img_sign` (RSA-2048/PSS/SHA-256), its caller `nvtfw_verify_whole_image`, and `nvtfw_enable_secure_boot` (compiles to `return 1`). Appended at the end: the RSA-2048 **public** key (`pub_key`) recovered from `libmgr_cust.so` at offset `0xf17fc`, DER SHA-256 `0bed3a5d…dfad8b`. Carried as text because the repo ignores `*.pem`. Public by design — enables verification, not forgery. |
+
+### doc 62 — live raw eMMC dump on 035
+
+| File | Purpose |
+| :--- | :--- |
+| [live-raw-partition-manifest.txt](live-raw-partition-manifest.txt) | Read-only manifest of 26 dumped partitions (sizes, entropy, type verdict, firmware-partition hashes; device-unique partitions redacted). |
+
+### doc 63 — key handling: TEE vs normal-world
+
+| File | Purpose |
+| :--- | :--- |
+| [ld-preload-keytrace-summary.txt](ld-preload-keytrace-summary.txt) | Redacted `LD_PRELOAD` trace method, `TEEC_InvokeCommand` histogram, and the key-handling conclusion; no key bytes, IV, certificate, or device IDs. |
 
 ## Redactions
 

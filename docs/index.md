@@ -52,6 +52,13 @@ If your model is missing, open a
 
 ## Latest research
 
+- [Live raw eMMC dump on V056.010.035.001](research/62-live-raw-emmc-at-rest-035-2026-12-14.md):
+  confirms boot-stage payload encryption at rest, maps the newly-readable
+  tuning partitions, and shows the `devcfg` keystore is wrapped at rest.
+- [Key handling: TEE-backed DRM vs normal-world device identity](research/63-key-handling-tee-vs-normalworld-ldpreload-035-2026-12-14.md):
+  DRM keys stay inside OP-TEE; the Matter/IoT device identity key is decrypted
+  in normal-world OpenSSL and recoverable with root. A `TitanOS-Signature` DM
+  key remains separate and was not located.
 - [NAM/NPC `generic` shortcut local URL launch](research/60-nam-generic-shortcut-local-launch-2026-12-14.md):
   a local ARMHF client registers with `libnam.so` and opens a URL in the
   resident `nbrowser` PID; verified at runtime on the replacement lab board

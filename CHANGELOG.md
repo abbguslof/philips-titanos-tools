@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.4.28 - 2026-12-14
+
+### Added
+
+- [doc 41](docs/research/41-tpn236e-55pus8108-2026-11-21.md): One Button
+  Recovery prerequisites for the 55PUS8108/12.
+- [partition map](docs/reference/partition-map.md): the 55PUS8108/12 NVM
+  partition and EDID blocks.
+- `50PUS7810/12` (`TPN256E`, `TPN256E_V056.010.026.001`) as a REPORTED field
+  unit: USB autoroot and `customer_env.sh` persistence work; the
+  `/swdl/telnet/telnetd` hook is absent on this build; `boot0 == boot1`.
+- [doc 50](docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md),
+  `payloads/browser_wrap.sh` and the
+  [Chrome DevTools guide](docs/guides/chrome-devtools-without-devview.md):
+  CDP on the launcher without the DevView PIN.
+- [Docs 51–59](docs/research/index.md): DevView/qa-loader/NetTV gate,
+  permissive v33, UART RX software path, Dropbear, Cactarium, USB networking
+  gap, firmware integrity, custom-firmware feasibility, and `/swdl` OTA
+  persistence with `TIMGPKGVER40`.
+- Evidence set `evidence/tpn256e-50pus7810-v010026/`.
+
+### Changed
+
+- The README, supported-models page, site home, FAQ, STATE, research index and
+  nav include the 50PUS7810/12 unit and notes 50–59.
+- The CDP guide records rollback and the LAN threat model; `SECURITY.md` now
+  names the `:9222` developer surface.
+- The changelog is cut to 0.4.28; `pyproject.toml` is 0.4.28.
+- Test coverage is 118 tests.
+
+### Notes
+
+- The 55PUS8108/12 PRs and the 50PUS7810/12 work are external and not
+  maintainer-reproduced.
+- Only the vendor public key is included in the firmware-integrity evidence; no
+  private key or firmware AES key is reproduced.
+- The UART RX hardware path remains a handoff, and the custom-firmware
+  conclusion is limited to userspace persistence; a self-signed boot image is
+  blocked by the encrypted boot chain.
+
 ## 0.4.27 - 2026-12-06
 
 ### Added

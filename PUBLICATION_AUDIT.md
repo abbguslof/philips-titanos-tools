@@ -810,3 +810,24 @@ Checks:
   checks, and docs build pass.
 
 Verdict: GO.
+
+## Addendum 2026-12-14 (50PUS7810/12 field unit and 55PUS8108/12 clarifications)
+
+New material: doc 50 and docs 51-59, `payloads/browser_wrap.sh`, the Chrome
+DevTools guide, `evidence/tpn256e-50pus7810-v010026/`, the 50PUS7810/12 model
+rows, the One Button Recovery and NVM/EDID sections, and the index and nav
+updates.
+
+Checks:
+- The new material is documentation, a reversible shell shim, and redacted
+  observations. No serial, MAC, SSID, private IP, pairing credential, private
+  key, vendor firmware, or raw capture is added. The vendor public IP was
+  replaced with its hostname.
+- The 50PUS7810/12 work is labeled REPORTED and the maintainer has not
+  reproduced it. The CDP guide records rollback and the LAN exposure. The
+  firmware AES key is not reproduced.
+- The changelog is cut to 0.4.28; `pyproject.toml` is 0.4.28.
+- Test coverage is 118 tests; the test suite, compile step, shell syntax
+  checks, and docs build pass.
+
+Verdict: GO.

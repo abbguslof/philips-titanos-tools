@@ -836,7 +836,8 @@ Verdict: GO.
 
 New material: docs 60–61, `tools/nam_shortcut.c`,
 `tests/test_nam_shortcut.py`, `tools/gst_harness.c`,
-`tests/test_gst_harness.py`, `evidence/deep/2026-12-14-replacement-root.md`,
+`tests/test_gst_harness.py`, `tests/test_evp_hook.py`,
+`evidence/deep/2026-12-14-replacement-root.md`,
 `evidence/deep/2026-12-14-replacement-baseline.md`,
 `evidence/deep/2026-12-14-native-video-runtime.md`, merged PR #24 (docs 62–63,
 `tools/evp_hook.c`, `live-raw-partition-manifest.txt`,
@@ -874,7 +875,7 @@ Checks:
   replacement is forbidden. The boot-chain gate stays closed. The evidence
   notes have sizes and hashes only; the disk images stay local.
 - The changelog is cut to 0.4.29; `pyproject.toml` is 0.4.29; test coverage is
-  125 tests.
+  127 tests.
 - Documentation links, strict MkDocs build, compile checks (including
   `evp_hook.c` with host `gcc` and armhf Zig), shell syntax, and the unit suite
   pass.

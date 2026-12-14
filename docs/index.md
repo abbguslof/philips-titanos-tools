@@ -9,7 +9,7 @@ Novatek NT72690.**
 [Check your model](models.md){ .md-button }
 [Read the deep roadmap](research/25-deep-jailbreak-roadmap.md){ .md-button }
 
-**Verified on `55PUS8000/12` · 125 tests · release `0.4.29`**
+**Verified on `55PUS8000/12` · 127 tests · release `0.4.29`**
 
 !!! warning "Scope"
     This is an owner-authorized repository for TVs you own. The tested root
@@ -65,9 +65,10 @@ If your model is missing, open a
   (state `1`→`3`, same PID, local GET). Repeat launch while state `3` fails.
 - [Novatek native video: HDR0, rect-clip, decoder ownership](research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md):
   native OMX playback facts, 48-byte HDR metadata, window/crop control and
-  decoder ownership; VP9/HEVC/AV1/4K VP9/AV1/HEVC, HDR0 PQ/HLG, rect-clip, and
-  Opus verified on the lab board; AAC output, cadence, Ambilight, HLG badge,
-  and media-lock ownership open.
+  decoder ownership; VP9/HEVC/AV1/4K VP9/AV1/HEVC (including 4K60/4K120 HEVC),
+  HDR0 PQ/HLG, rect-clip, and Opus verified on the lab board; AAC output,
+  physical cadence, Ambilight, HLG badge, and foreground/media-lock policy
+  open.
 - [SWDL override persistence across OTA](research/59-swdl-override-persistence-ota-ver40-2026-12-13.md):
   the `/swdl` hook survives a live 026→035 update; TIMGPKGVER40 format.
 - [50PUS7810/12 field report](research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md):

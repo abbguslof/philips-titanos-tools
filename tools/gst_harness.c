@@ -138,6 +138,7 @@ int main(int argc, char **argv) {
         if (err) { fprintf(stderr, "parse warning: %s\n", err->message ? err->message : "unknown"); if (g_error_free) g_error_free(err); }
         void *(*gst_bin_get_by_name)(void *, const char *) = (void *(*)(void *, const char *))sym("gst_bin_get_by_name");
         void (*g_object_set)(void *, const char *, ...) = (void (*)(void *, const char *, ...))sym("g_object_set");
+        void (*g_object_get)(void *, const char *, ...) = (void (*)(void *, const char *, ...))sym("g_object_get");
         void *sink = NULL;
         const char *rect = getenv("HARNESS_RECT_CLIP");
         if (gst_bin_get_by_name) sink = gst_bin_get_by_name(pipeline, "sink");
@@ -146,7 +147,6 @@ int main(int argc, char **argv) {
             if (sscanf(rect, "%d,%d,%d,%d,%d,%d,%d,%d", &rc[0], &rc[1], &rc[2], &rc[3], &rc[4], &rc[5], &rc[6], &rc[7]) == 8) {
                 g_object_set(sink, "rect-clip", rc, NULL);
                 g_object_set(sink, "rect-clip-trigger", 1, NULL);
-                void (*g_object_get)(void *, const char *, ...) = (void (*)(void *, const char *, ...))sym("g_object_get");
                 if (g_object_get) {
                     void *rg = NULL; int wpm = -1, pm = -1;
                     g_object_get(sink, "rect-geometry", &rg, "will-set-pic-mode", &wpm, "pic-mode", &pm, NULL);
@@ -162,6 +162,14 @@ int main(int argc, char **argv) {
         int state = 0, pending = 0;
         GstStateChangeReturn gr = gst_element_get_state(pipeline, &state, &pending, 2ULL * 1000000000ULL);
         printf("get_state -> ret=%d state=%d pending=%d\n", gr, state, pending); fflush(stdout);
+        if (gst_bin_get_by_name && g_object_get) {
+            void *dec = gst_bin_get_by_name(pipeline, "dec");
+            if (dec) {
+                guint decoded = 0, dropped = 0;
+                g_object_get(dec, "decoded-frames", &decoded, "dropped-frames", &dropped, NULL);
+                printf("decoder stats decoded=%u dropped=%u\n", decoded, dropped); fflush(stdout);
+            }
+        }
         gst_element_set_state(pipeline, 1);
         gst_object_unref(pipeline);
         return (sr == 0 || gr == 0 || state == 4 || state == 3) ? 0 : 1;

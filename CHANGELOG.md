@@ -48,7 +48,10 @@
   audio, AAC output-gap observation, and concurrent `/dev/video10` →
   `/dev/video11` fallback on the replacement board.
 - `tools/gst_harness.c` and `tests/test_gst_harness.py`: dlsym-based armhf
-  GStreamer harness for the stock plugins; compile check on the host.
+  GStreamer harness for the stock plugins; compile check on the host. Naming
+  the decoder `name=dec` prints `decoded-frames` and `dropped-frames`.
+- `tests/test_evp_hook.py`: host compile and trace-surface checks for
+  `tools/evp_hook.c`.
 
 ### Changed
 
@@ -73,17 +76,21 @@
 - Strict-doc links in notes 48/60/61/62/63 now point at repository URLs instead
   of paths outside `docs/`; `tools/evp_hook.c` compiles cleanly with `gcc` and
   armhf Zig using `-Wall -Wextra -Werror`.
+- Native video runtime extended with 4K60/4K120 HEVC decode (30/30, dropped
+  0), AAC raw/ADTS/framed variants, browser-plus-native concurrency, and the
+  HLG badge/OSD framebuffer limitation; note 61 and the runtime evidence are
+  updated.
 
 ### Notes
 
 - Prometheus is GPL-3.0-or-later; the toolkit probe is an independent MIT
   implementation. The external hardware findings are REPORTED and not
   maintainer-reproduced. The replacement lab board ran the NAM shortcut,
-  browser VP9 playback, VP9/HEVC/AV1/4K VP9/AV1/HEVC decode, HDR0 PQ/HLG
-  events, rect-clip readback, and Opus audio; AAC sustained output, 4K60/4K120
-  cadence, HLG badge, Ambilight following, and media-lock ownership remain
-  OPEN.
-- Test coverage is 125 tests.
+  browser VP9 playback, VP9/HEVC/AV1/4K VP9/AV1/HEVC decode (including
+  4K60/4K120 HEVC), HDR0 PQ/HLG events, rect-clip readback, and Opus audio;
+  AAC sustained output, physical 4K60/4K120 cadence, HLG badge, Ambilight
+  following, and foreground/media-lock policy remain OPEN.
+- Test coverage is 127 tests.
 
 ## 0.4.28 - 2026-12-14
 

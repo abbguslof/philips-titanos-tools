@@ -1,0 +1,38 @@
+Live raw eMMC partition manifest — 50PUS7810/12 TPN256E, V056.010.035.001
+Pulled 2026-12-14, read-only; on-TV sha256 == local sha256 for all (26/26).
+Device-unique partitions redacted (ADR 0004/0007). Filesystem UUIDs stripped.
+
+partition              size     H  verdict                                  sha256
+----------------------------------------------------------------------------------------------------------------------
+p01_boot0          25165824  0.28  data                                     c3a3d1ad75f83d3056bfa1f0221cc28649028bfaa925394abaefb41f2381ceec
+p02_boot1          25165824  0.28  data                                     418d6bdd4bd2a312df5f9b2c97e1c518866d93cd4f32489f9e581d7ad062533d
+p03_ddrcfg0         2097152  1.19  data                                     4d8d8b7c038e5f3b3b86cea992176c5af2671eb3f078a2a84a4d351c9ebef8d6
+p04_ddrcfg1         2097152  1.19  data                                     4d8d8b7c038e5f3b3b86cea992176c5af2671eb3f078a2a84a4d351c9ebef8d6
+p05_ddrfw0          1048576 -0.00  data                                     30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58
+p06_ddrfw1          1048576 -0.00  data                                     30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58
+p07_lvdsdat0        2097152  0.05  data                                     52535bd22a4c14f967f369a520af66c19109459783c4092c980e5cf25c2af54f
+p08_lvdsdat1        2097152  0.05  data                                     52535bd22a4c14f967f369a520af66c19109459783c4092c980e5cf25c2af54f
+p10_devcfg         10485760  0.30  Linux rev 1.0 ext4 filesystem data       [redacted: device-unique keystore + IDs]
+p13_secos0          8388608  4.73  u-boot legacy uImage, secos-a6de2e4-NT72690_TPV, 25a0b9c9130d3ad8e259e98be3dbcdadb3530ff834d888e4f8e8e39056cc1944
+p14_secos1          8388608  4.73  u-boot legacy uImage, secos-a6de2e4-NT72690_TPV, 25a0b9c9130d3ad8e259e98be3dbcdadb3530ff834d888e4f8e8e39056cc1944
+p15_fdt0            3145728  2.66  u-boot legacy uImage, FDT, Linux/ARM 64-bit, Sta 9ac6c6de975700a6520fdf2592cbd09ad51ed6e4212c3b433ccb010bcc461012
+p16_fdt1            3145728  2.66  u-boot legacy uImage, FDT, Linux/ARM 64-bit, Sta 9ac6c6de975700a6520fdf2592cbd09ad51ed6e4212c3b433ccb010bcc461012
+p17_ker0           36700160  5.93  u-boot legacy uImage, Linux, Linux/ARM 64-bit, O 8cf5063ad79765b7730c96913ec98b2c67eccd8edcc0e4c41f97320caeee1dce
+p18_ker1           36700160  5.93  u-boot legacy uImage, Linux, Linux/ARM 64-bit, O 8cf5063ad79765b7730c96913ec98b2c67eccd8edcc0e4c41f97320caeee1dce
+p19_fs0            31457280  6.80  data                                     1c35e2efa517d78d5bca08b7d6dee3f30740225f224148389ed89ec731b3afa2
+p20_fs1            31457280  6.80  data                                     1c35e2efa517d78d5bca08b7d6dee3f30740225f224148389ed89ec731b3afa2
+p21_kerupm         25165824  6.10  u-boot legacy uImage, Linux, Linux/ARM 64-bit, O 7e2e0733c3bc457ba6f9c5e916a53090682ea1894ddbe0f370b609a42d27f077
+p22_aq             36700160  0.80  Linux rev 1.0 ext4 filesystem data       b09b09cffcdfe3366a1a5d7fec6c718010bf9e8e8b8d4f8d93c43b048cdcd56d
+p23_pq             78643200  0.56  Linux rev 1.0 ext4 filesystem data       80f4d1a22432f6168ec0b6104885a98f8d7dbe481ea10ccf2084e9c3dab576c1
+p24_bootlogo        4194304  1.19  data                                     905d72cf7146609ebe8b083b171579cd319ccdeeae016df4afbbea6b57bd17de
+p25_tcon0           8388608  1.12  data                                     ad8182f823366d83998dbf43ba0a10e4030f1ee42b7835df747d48d5e21feef2
+p26_tcon1           8388608  1.12  data                                     ad8182f823366d83998dbf43ba0a10e4030f1ee42b7835df747d48d5e21feef2
+p27_panel_info     10485760  0.00  data                                     9f5e98346ae023b6bff265a9c6eb66f8a306e7fd8b3005968f1fd053d5832a85
+p30_frc_fw          5242880  1.38  Linux rev 1.0 ext2 filesystem data       26ced0570db766bed7e6d0ba03f630cedf91b608e60c1949b2f87529dedea816
+p36_log             2097152  0.03  data                                     4d078816b9e571f277e36517fd515fb45c6606e6437a5e8595d5ddf803105a23
+
+Notes:
+ - A/B banks byte-identical (equal sha256): ddrcfg, ddrfw, lvdsdat, secos, fdt, ker, fs, tcon.
+ - boot0 (p1) != boot1 (p2): GPT-area xboot+uboot+stbc differ per slot.
+ - secos/ker/fdt: uImage header plaintext, payload encrypted (kernel payload entropy 8.000).
+ - ddrfw/panel_info/log: all-zero / empty on this unit.

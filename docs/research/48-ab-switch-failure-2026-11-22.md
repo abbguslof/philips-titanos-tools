@@ -4,8 +4,8 @@ Status: **TESTED-NEGATIVE / RECOVERY.** The A/B switch to the update slot 0
 fails the XBoot `lnikauth` check. The original board remains in the XBoot loop;
 the old slot 1/boot1 is intact. A replacement mainboard is installed, set up,
 rooted from the USB stick, and persistently rooted on 2026-12-14; see
-[STATE](../../STATE.md) and
-[replacement root evidence](../../evidence/deep/2026-12-14-replacement-root.md).
+[STATE](https://github.com/abbguslof/philips-titanos-tools/blob/main/STATE.md) and
+[replacement root evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2026-12-14-replacement-root.md).
 The recovery below applies only to the original board.
 
 Target: Philips `55PUS8000/12`, mainboard `TPD.NT72690.PC762 (T)`, firmware

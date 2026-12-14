@@ -74,7 +74,7 @@ browser PID `981`, changed state to `3`, and the local server received `GET /`,
 all under SELinux `Enforcing`. A second launch while state was `3` failed with
 `generic shortcut is not ready (state 3)`; the close operation did not return
 to state `1` or `2` within 3 s on this build. See
-[baseline evidence](../../evidence/deep/2026-12-14-replacement-baseline.md).
+[baseline evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2026-12-14-replacement-baseline.md).
 
 ## 4. Limits
 
@@ -94,7 +94,7 @@ to state `1` or `2` within 3 s on this build. See
 
 ## 5. Probe
 
-[`tools/nam_shortcut.c`](../../tools/nam_shortcut.c) builds a small ARMHF probe:
+[`tools/nam_shortcut.c`](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/nam_shortcut.c) builds a small ARMHF probe:
 
 ```sh
 arm-linux-gnueabihf-gcc -O2 -Wall -Wextra -Werror \

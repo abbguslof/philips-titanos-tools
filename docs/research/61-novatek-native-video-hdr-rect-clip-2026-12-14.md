@@ -112,10 +112,10 @@ Extended runtime checks on the same board:
   Digest challenges and no pairing credentials are present, so it needs a
   paired telemetry session or visual measurement.
 
-Full logs, environment, and limits: [native video runtime evidence](../../evidence/deep/2026-12-14-native-video-runtime.md).
+Full logs, environment, and limits: [native video runtime evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2026-12-14-native-video-runtime.md).
 A browser VP9 WebM smoke test (`canPlayType` `probably`, `readyState` `4`,
 `640`×`360`, looping time) also passed; see
-[baseline evidence](../../evidence/deep/2026-12-14-replacement-baseline.md).
+[baseline evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2026-12-14-replacement-baseline.md).
 
 ## 4. Limits
 
@@ -134,7 +134,7 @@ A browser VP9 WebM smoke test (`canPlayType` `probably`, `readyState` `4`,
 
 ## 5. Harness
 
-[`tools/gst_harness.c`](../../tools/gst_harness.c) is a small armhf lab tool
+[`tools/gst_harness.c`](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/gst_harness.c) is a small armhf lab tool
 that resolves GStreamer/GObject symbols with `dlsym`; it needs no GStreamer
 headers or target sysroot. Build it with `zig cc -target arm-linux-gnueabihf`
 or `arm-linux-gnueabihf-gcc`:
@@ -157,8 +157,8 @@ and the `HDR0` tag.
 ## References
 
 - [Novatek NAM generic shortcut launch](60-nam-generic-shortcut-local-launch-2026-12-14.md)
-- [2026-12-14 native video runtime](../../evidence/deep/2026-12-14-native-video-runtime.md)
-- [2026-12-14 replacement board baseline](../../evidence/deep/2026-12-14-replacement-baseline.md)
+- [2026-12-14 native video runtime](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2026-12-14-native-video-runtime.md)
+- [2026-12-14 replacement board baseline](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2026-12-14-replacement-baseline.md)
 - [Kernel, module, and hardware control surfaces](16-kernel-and-hardware-control.md)
 - [Control surfaces](19-phase-b-control-surfaces-2026-11-09.md)
 - [NDAL V4L2 reset path](32-ndal-v4l2-reset-2026-11-14.md)

@@ -47,3 +47,17 @@ Other models may differ; confirm against your own `/proc/partitions` and
 
 See [flash layout](../research/02-flash-layout-and-partitions.md) for the
 evidence and the two-`boot0` warning.
+
+## NVM location on the 55PUS8108/12
+
+**VERIFIED offline** for the [55PUS8108/12 field unit](../research/41-tpn236e-55pus8108-2026-11-21.md)
+on firmware `TPN236E_V236.006.169.001`. In its saved eMMC user area, both
+GPT copies identify partition 9 as `nvm_dat` (1 MiB). The 55PUS8000/12
+table above places `nvm_dat` at partition 11. When inspecting a backup,
+look up the partition by name in that image's GPT.
+
+The 55PUS8108/12 backup also preserves display identification data (EDID)
+in `nvm_dat`. Of four regions examined, three contained a 128-byte block
+with the standard EDID header and a valid checksum. The fourth contained
+only zeros. Their mapping to HDMI inputs and the effect of a restore on HDMI
+operation remain **OPEN**.

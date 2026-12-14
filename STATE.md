@@ -1,18 +1,24 @@
 # Current state
 
-Updated: 2026-11-22.
+Updated: 2026-12-14.
 
 Target: Philips `55PUS8000/12`, chassis `TPA256E` / `TPN256E`, mainboard
 `715GD542`, firmware `TPA256E_V056.002.236.191`.
 
-This page is the short source of truth for the live lab unit. The research
-documents hold the evidence; this page records what is true now and what is
-blocked.
+The original lab mainboard is in the XBoot loop after the 2026-11-22 A/B test
+([doc 48](docs/research/48-ab-switch-failure-2026-11-22.md)). A replacement
+mainboard is installed; it boots to the stock setup screen and is not rooted or
+set up yet. The verified rows below are results from the original mainboard.
+Do not write the original board's p9 image, eMMC backup, or boot areas to the
+replacement board.
+
+This page is the short source of truth for the lab unit. The research documents
+hold the evidence; this page records what is true now and what is blocked.
 
 Status labels: **VERIFIED**, **REPORTED**, **TESTED-NEGATIVE**, **INFERRED**,
 **OPEN**.
 
-## Verified
+## Verified on the original mainboard
 
 | Area | State | Evidence |
 | :--- | :--- | :--- |
@@ -39,9 +45,10 @@ Status labels: **VERIFIED**, **REPORTED**, **TESTED-NEGATIVE**, **INFERRED**,
 | `/swdl` and p9 | Vendor `/swdl/autorun.upg` `74d2790a…`; p9 `7e8fca3d…` (post-update); the update wrote boot0 `1c7494…`/slot 0 (p19 new rootfs); the live boot was boot1 `eee415…`/slot 1 (p20 old rootfs) with p9 DBFG 2; STBC off; slot 0 fails `lnikauth` | [NDAL evidence](evidence/deep/2026-11-14-ndal-v4l2-reset.md), [A/B failure](docs/research/48-ab-switch-failure-2026-11-22.md) |
 | Runtime NFSB | Inner SquashFS mounts read-only at offset `0x1000` | [Runtime NFSB](docs/research/17-runtime-nfsb-squashfs.md) |
 
-## Live drift
+## Original mainboard state at failure
 
-The public repo documents research and root. The live unit is further along:
+The public repo documents research and root. The original unit was further
+along before the A/B switch:
 
 - `/root` is a 700 tmpfs; `/etc/profile.d` is bind-mounted from `apdat`.
 - `/mtd_rwarea/apdat` holds `customer_env.sh` (3513 B), `root_boot.sh`,
@@ -71,13 +78,18 @@ bootchain or kernel carrier to them.
 | `55PQS8501/12` (`TPN266E`, `TV_NT72690E_2026_4K/066.002.126.131`) | **REPORTED.** USB autoroot and `/swdl/telnet/telnetd` persistence worked unmodified on the new 2026 `NT72690E` generation; cloud-first `idtv`; `chcon`+exec crosses into `tpvopera_t` and a CDP target; display takeover TESTED-NEGATIVE. | [SELinux exec-transition note](docs/research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md) |
 | `50PUS7810/12` (`TPN256E`, `TPN256E_V056.010.026.001`) | **REPORTED.** USB autoroot and `customer_env.sh` persistence work; `/swdl/telnet/telnetd` hook absent; CDP shim without the DevView PIN; `boot0 == boot1`; notes 51–59 cover DevView/qa-loader, permissive v33, UART RX, Dropbear, Cactarium, USB-net gap, firmware integrity, custom firmware and SWDL OTA persistence. | [Field report](docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md), [CDP guide](docs/guides/chrome-devtools-without-devview.md) |
 | `50PUS8909/12` (`TPN248E`, `TPN248E_V248.010.000.121`) | **REPORTED / OPEN.** JointSpace 6.1; USB autoroot failed; offline `ttyS0` getty and empty root password in the 2025 image; installed 2026 build untested. | [Field report](https://github.com/abbguslof/philips-titanos-tools/issues/10) |
-| `55PUS9050/12` (`TPN258E`, `TPN258E_V058.010.032.001`) | **REPORTED.** USB autoroot and a `uid=0` shell; key-only Dropbear SSH; SSH survives USB removal in RAM; JointSpace v6 pairing/remote, direct app launch TESTED-NEGATIVE; Apps key opens AppManager `generic` with a local backend; hardware VP9 video decode via OMX/MFC reported, Opus not established; device-tree `NT72676`; no `/swdl` persistence; cold-boot persistence, deep standby, downgrade and full eMMC recovery open. | [Field report](https://github.com/abbguslof/philips-titanos-tools/issues/18) |
+| `55PUS9050/12` (`TPN258E`, `TPN258E_V058.010.032.001`) | **REPORTED.** USB autoroot and a `uid=0` shell; key-only Dropbear SSH; SSH survives USB removal in RAM; JointSpace v6 pairing/remote, direct app launch TESTED-NEGATIVE; Apps key opens AppManager `generic` with a local backend; hardware VP9 video decode via OMX/MFC reported, Opus not established; device-tree `NT72676`; no `/swdl` persistence; cold-boot persistence, deep standby, downgrade and full eMMC recovery open. Notes 60–61 add the NAM `generic` URL launch ABI and native HDR0/rect-clip/decoder-ownership findings; static matches exist in lab `056.002.236.191`, runtime on lab open. | [Field report](https://github.com/abbguslof/philips-titanos-tools/issues/18), [NAM](docs/research/60-nam-generic-shortcut-local-launch-2026-12-14.md), [native video](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md) |
 | `55PML9019/12` (`TPN248E`, `248.010.000.121`) | **REPORTED (control only).** JointSpace 6.1; Titan OS MQTT, DIAL, Wake-on-LAN; Nagra DRM; root untested. | [Titan OS control report](docs/research/47-titanos-control-field-reports-2026-11-22.md) |
 | `77OLED759/12` | **REPORTED (control only).** JointSpace 6.1.0; HTTPS/Digest pairing; direct keys; root untested. | [Titan OS control report](docs/research/47-titanos-control-field-reports-2026-11-22.md) |
 
 ## Open gates
 
-- [x] Full eMMC and boot-area backup (2026-11-14).
+- [ ] Replacement mainboard baseline: complete setup, record the model, chassis,
+  firmware, and read-only boot-area hashes, get an ephemeral USB root shell,
+  capture a full read-only eMMC and boot-area backup to two off-TV copies, verify
+  the hashes, then re-establish persistent root through the live firmware hook.
+  Keep the boot chain stock.
+- [x] Full eMMC and boot-area backup (2026-11-14, original board).
 - [x] Same-byte restore test: wrote the stock bytes back to `mmcblk0boot0` and
   `mmcblk0boot1`, read back the hashes, restored `force_ro`, and cold-booted
   both times. See [backup evidence](evidence/deep/2026-11-14-emmc-backup.md).
@@ -148,38 +160,44 @@ bootchain or kernel carrier to them.
 - [x] A/B switch to slot 0: **TESTED-NEGATIVE.** The XBoot prints
   `lnikauth fail`, hits `BC over limit`, and the OBR cannot toggle. The old
   slot 1/boot1 is the licensed pair. The recovery is p9 DBFG 2 and
-  `EXT_CSD 0x50`. See
+  `EXT_CSD 0x50`. Do not repeat on the replacement board. See
   [A/B failure](docs/research/48-ab-switch-failure-2026-11-22.md).
 
 ## Next action
 
-1. Restore the boot selection to slot 1: write p9 `0x10` = 2 (or the live p9
-   image) and set eMMC `EXT_CSD` `PARTITION_CONFIG` = `0x50`. The TV needs an
-   eMMC programmer or a shop; the board can be mailed. Do not write a boot
-   area. See
-   [A/B failure](docs/research/48-ab-switch-failure-2026-11-22.md) and
-   [recovery gate](docs/guides/recovery-gate.md).
-2. Map the `ndp_led` 2D/3D channels and move to the HDMI and Ambilight ioctls.
-   See [ndp_led backlight](docs/research/39-ndp-led-pwm-backlight-2026-11-20.md).
-3. Keep a second copy of the 2026-11-14 backup off the TV.
-4. The A/B switch to slot 0 is TESTED-NEGATIVE; slot 0 is not licensed. The
-   old slot 1/boot1 is the only bootable pair. Do not repeat the switch. See
+1. On the replacement mainboard, finish the setup screen without firmware
+   writes. Record the model, chassis, firmware, and read-only boot-area hashes.
+   Capture the stock state before any persistence change.
+2. Get an ephemeral root shell with the USB autoroot stick. Capture a full
+   read-only eMMC and boot-area backup to two off-TV copies and verify the
+   SHA-256 sums. Do not restore the original board's backup or p9 image.
+3. Re-establish persistent root through the hook the live firmware reads
+   (`customer_env.sh` or `/swdl/telnet/telnetd`) with a one-line rollback. Then
+   re-run the safe baseline checks: SELinux, kernel carrier, backlight, and
+   read-only NFSB mount.
+4. Keep the boot chain stock. Do not repeat the A/B switch and do not write p9,
+   boot parts, or boot areas. On the original board, slot 0 is not licensed and
+   slot 1/boot1 is the only bootable pair. See
    [A/B failure](docs/research/48-ab-switch-failure-2026-11-22.md).
-5. Patch `libfwup` RSA (`nvtfw_sec_verify_whole_img_sign` `0xb889` or
-   `nvtfw_enable_secure_boot` `0x6d3d`) and the app-layer version check. Build
-   a modified VER40 package, starting with a harmless component, and keep the
-   old pair recovery.
-6. The classic eburner USB entry remains open. The serial console is the
-   diagnostic if that route continues. See
+5. The original board still needs an eMMC programmer or shop to write p9
+   `0x10` = 2 and `EXT_CSD` `PARTITION_CONFIG` = `0x50`. Do not write a boot
+   area. See [recovery gate](docs/guides/recovery-gate.md).
+6. Deeper research stays gated and optional: patch `libfwup` RSA
+   (`nvtfw_sec_verify_whole_img_sign` `0xb889` or `nvtfw_enable_secure_boot`
+   `0x6d3d`) plus the version check for a modified VER40 package, the classic
+   eburner USB entry, and the corrupted-image restore. See
    [NDAL V4L2](docs/research/32-ndal-v4l2-reset-2026-11-14.md).
-7. The corrupted-image restore is still the gate for modified boot-area
-   writes. See [recovery gate](docs/guides/recovery-gate.md).
+7. Map the `ndp_led` 2D/3D channels and move to the HDMI and Ambilight ioctls
+   after the replacement baseline. See
+   [ndp_led backlight](docs/research/39-ndp-led-pwm-backlight-2026-11-20.md).
 
 ## Stop conditions
 
-- No full backup.
+- No full backup of the replacement board.
 - No verified restore of a deliberately corrupted boot area.
 - No way to select or recover the boot area.
+- Any attempt to write the original board's p9 image or backup to the
+  replacement board.
 - Field units (`TPN236E`, `TPN258E`, `TPN256E` variants): read-only only.
 
 ## Links

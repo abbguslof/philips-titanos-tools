@@ -144,8 +144,32 @@ change), not new GPU capability.
 - Persistence: place an executable at `/swdl/telnet/telnetd`; the stock
   `run_custom_impl.sh` runs it as root in `initrc_t` at early boot.
 
+## 9. Independent storage and maintenance observations (058.010.032.001)
+
+The Prometheus project independently inspected the same `/swdl` and `/mtd_rwarea`
+seams on `55PUS9050/12` (`TPN258E`, `058.010.032.001`). Its notes are
+consistent with this document and add failure-mode details:
+
+- Stock `run.sh` runs `restorecon -RF /mtd_rwarea` and a recursive `chmod 777`
+  on `/mtd_rwarea`, so a directory created there (for example, a version store)
+  does not stay private across a cold boot. `/swdl` has a different treatment:
+  its root is `0755`, owned `114:114`, and labelled `unlabeled_t`; the live
+  policy lets `appmgr_t` write and remove names there.
+- A classic-format package carries a `sw_dl` `FORMAT-EXT4` component, so a
+  classic/USB flash can reformat `/swdl`; the reported live OTA from 026 to 035
+  did not. Keep an independent copy of any payload outside `/swdl`.
+- The maintenance path used key-only Dropbear in RAM (static ARMHF build with
+  password/PAM authentication compiled out, `-s -g -j -k -G root`), a single
+  allowed maintenance source in the firewall, a pinned host key, and no Telnet.
+  The host key changes at each restart unless stored separately; the `/swdl`
+  and `/mtd_rwarea` trust-path limits above apply to persistent Dropbear keys.
+
+These are external observations on `058.010.032.001`, not a qualification of
+those paths on the lab unit.
+
 ## References
 
-- doc 57 (firmware integrity chain), doc 58 (custom-firmware feasibility).
+- doc 57 (firmware integrity chain), doc 58 (custom-firmware feasibility),
+  doc 60 (NAM generic shortcut), doc 61 (native video HDR/rect-clip).
 - ADR 0003 (persistence via `customer_env` — superseded on 032+ by the `/swdl`
   hook), ADR 0005 (document firmware acquisition, not binaries).

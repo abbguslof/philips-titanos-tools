@@ -9,7 +9,7 @@ Novatek NT72690.**
 [Check your model](models.md){ .md-button }
 [Read the deep roadmap](research/25-deep-jailbreak-roadmap.md){ .md-button }
 
-**Verified on `55PUS8000/12` · 118 tests · release `0.4.28`**
+**Verified on `55PUS8000/12` · 122 tests · release `0.4.28`**
 
 !!! warning "Scope"
     This is an owner-authorized repository for TVs you own. The tested root
@@ -52,6 +52,12 @@ If your model is missing, open a
 
 ## Latest research
 
+- [NAM/NPC `generic` shortcut local URL launch](research/60-nam-generic-shortcut-local-launch-2026-12-14.md):
+  a local ARMHF client can register with `libnam.so` and open a URL in the
+  resident `nbrowser` APP; static match on the lab firmware, runtime OPEN.
+- [Novatek native video: HDR0, rect-clip, decoder ownership](research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md):
+  native OMX playback facts, 48-byte HDR metadata, window/crop control and
+  decoder ownership; static matches on the lab firmware, runtime OPEN.
 - [SWDL override persistence across OTA](research/59-swdl-override-persistence-ota-ver40-2026-12-13.md):
   the `/swdl` hook survives a live 026→035 update; TIMGPKGVER40 format.
 - [50PUS7810/12 field report](research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md):

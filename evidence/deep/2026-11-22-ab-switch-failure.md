@@ -1,8 +1,9 @@
 # 2026-11-22 A/B switch failure and recovery data
 
 Status: **TESTED-NEGATIVE.** The A/B switch to slot 0 fails the XBoot
-`lnikauth` check. The TV stays in the XBoot loop. The recovery values are
-below.
+`lnikauth` check. The original board stays in the XBoot loop. A replacement
+mainboard was installed on 2026-12-14 and boots to the stock setup screen,
+unrooted. The recovery values below apply only to the original board.
 
 Target: Philips `55PUS8000/12`, mainboard `TPD.NT72690.PC762 (T)`, firmware
 `TPA256E_V056.002.236.191`, kernel `6.1.124-gd063554eebf5-ab6`.
@@ -48,3 +49,5 @@ Target: Philips `55PUS8000/12`, mainboard `TPD.NT72690.PC762 (T)`, firmware
 - The eMMC BGA and heatsink access are unproven.
 - No modified boot-area write.
 - Slot 0 license and vendor update activation remain unresolved.
+- Do not write the original board's p9 image or eMMC backup to the replacement
+  mainboard.

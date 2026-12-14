@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- [doc 60](docs/research/60-nam-generic-shortcut-local-launch-2026-12-14.md):
+  NAM/NPC `generic` shortcut local URL launch (`libnam` registration + AppManager
+  shortcut). REPORTED on `55PUS9050/12` (`058.010.032.001`, Prometheus), with
+  static matches on the lab `056.002.236.191` firmware and runtime on lab OPEN.
+- [doc 61](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md):
+  Novatek native video findings (HDR0 48-byte metadata, `rect-clip`, Opus/AAC
+  and decoder ownership), with static matches on the lab firmware.
+- `tools/nam_shortcut.c` and `tests/test_nam_shortcut.py`: clean-room MIT probe
+  for probing or launching the `generic` shortcut using the observed ABI.
+- Notes 60–61, the new probe, and the model/state/research indexes link the
+  Prometheus-originated findings; doc 59 records the independent storage and
+  maintenance observations.
+
+### Changed
+
+- STATE, docs 48/60/61, the deep-jailbreak roadmap, the recovery gate, and the
+  A/B evidence note the 2026-12-14 replacement mainboard: it boots to the stock
+  setup screen, unrooted; the original board remains in the XBoot loop. The
+  original board's p9 image and backup must not go on the replacement board.
+- `tools/nam_shortcut.c` now prints its own usage name; the host test checks the
+  usage text. The board photos moved out of the public tree to the local
+  workspace because they contain serials and QR codes.
+
+### Notes
+
+- Prometheus is GPL-3.0-or-later; the toolkit probe is an independent MIT
+  implementation. The external hardware findings are REPORTED and not
+  maintainer-reproduced; the replacement mainboard is not rooted yet, so
+  runtime on the lab is OPEN.
+- Test coverage is 122 tests.
+
 ## 0.4.28 - 2026-12-14
 
 ### Added

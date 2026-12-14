@@ -1,9 +1,10 @@
 # 2026-11-22 A/B switch: slot 0 is not licensed
 
 Status: **TESTED-NEGATIVE / RECOVERY.** The A/B switch to the update slot 0
-fails the XBoot `lnikauth` check. The TV remains in the XBoot loop; the old
-slot 1/boot1 is intact. The recovery is a p9 DBFG write and an eMMC boot-part
-change.
+fails the XBoot `lnikauth` check. The original board remains in the XBoot loop;
+the old slot 1/boot1 is intact. A replacement mainboard was installed on
+2026-12-14 and boots to the stock setup screen, unrooted. The recovery below
+applies only to the original board.
 
 Target: Philips `55PUS8000/12`, mainboard `TPD.NT72690.PC762 (T)`, firmware
 `TPA256E_V056.002.236.191`, kernel `6.1.124-gd063554eebf5-ab6`.
@@ -70,6 +71,8 @@ lnikauth pass !
 - The app-layer `nvtfw_enable_secure_boot` / `nvtfw_process_vtbl_cb` bypass
   changes only the userspace update path. It does not change the XBoot
   `lnikauth` check.
+- The replacement mainboard is a different unit. Do not write the original
+  board's p9 image, eMMC backup, or boot areas to it.
 
 ## Recovery
 
@@ -88,7 +91,8 @@ photos contain serials and QR codes; they are not committed.
 
 ## Limits
 
-- The recovery write is not done. The TV remains in the XBoot loop.
+- The recovery write is not done on the original board. It remains in the
+  XBoot loop; the replacement board boots the stock setup screen.
 - The eMMC BGA and heatsink access are unproven; the board may go to a shop.
 - The slot 0 license and the vendor update activation remain unresolved.
 - No modified boot-area write.

@@ -116,7 +116,10 @@ and the full backup stay local.
 
 The A/B switch to the update slot 0 is TESTED-NEGATIVE; slot 0 fails
 `lnikauth`. Do not repeat it. See
-[the A/B failure](../research/48-ab-switch-failure-2026-11-22.md).
+[the A/B failure](../research/48-ab-switch-failure-2026-11-22.md). A replacement
+mainboard was installed on 2026-12-14 and boots to the stock setup screen; the
+p9 image and backup above belong to the original board. Do not write them to
+the replacement board.
 
 ## Stop conditions
 

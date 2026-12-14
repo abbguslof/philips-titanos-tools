@@ -6,11 +6,14 @@
 
 - [doc 60](docs/research/60-nam-generic-shortcut-local-launch-2026-12-14.md):
   NAM/NPC `generic` shortcut local URL launch (`libnam` registration + AppManager
-  shortcut). REPORTED on `55PUS9050/12` (`058.010.032.001`, Prometheus), with
-  static matches on the lab `056.002.236.191` firmware and runtime on lab OPEN.
+  shortcut). REPORTED on `55PUS9050/12` (`058.010.032.001`, Prometheus); static
+  matches on `056.002.236.191`; runtime verified on the replacement lab board
+  2026-12-14 (pid 981, state `1`→`3`, local HTTP GET; repeat while state `3`
+  failed).
 - [doc 61](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md):
   Novatek native video findings (HDR0 48-byte metadata, `rect-clip`, Opus/AAC
-  and decoder ownership), with static matches on the lab firmware.
+  and decoder ownership), static matches on the lab firmware, and partial lab
+  runtime browser VP9 playback; native HDR0/rect-clip/OMX ownership OPEN.
 - `tools/nam_shortcut.c` and `tests/test_nam_shortcut.py`: clean-room MIT probe
   for probing or launching the `generic` shortcut using the observed ABI.
 - Notes 60–61, the new probe, and the model/state/research indexes link the
@@ -19,14 +22,22 @@
 - [replacement board root evidence](evidence/deep/2026-12-14-replacement-root.md):
   the replacement mainboard's USB root, read-only backup, and persistent root
   verified after a USB-less cold boot. Boot chain stock.
+- [replacement board baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md):
+  read-only inventory, Dropbear SSH, kernel carrier, backlight, runtime NFSB
+  raw mount, NAM `generic` shortcut launch, and browser VP9 playback on the
+  replacement board.
 
 ### Changed
 
-- STATE, docs 25/48/60/61, the deep-jailbreak roadmap, the recovery gate, the
-  evidence indexes, and the replacement evidence record the 2026-12-14 setup,
-  root, backup, and persistent hook on the replacement mainboard. The original
-  board remains in the XBoot loop; the original board's p9 image and backup must
-  not go on the replacement board.
+- STATE, docs 25/48/60/61, docs 23, the deep-jailbreak roadmap, the recovery
+  gate, the evidence indexes, and the replacement evidence record the 2026-12-14
+  setup, root, backup, persistent hook, baseline checks, and runtime findings
+  on the replacement mainboard. The original board remains in the XBoot loop;
+  the original board's p9 image and backup must not go on the replacement board.
+- `payloads/persist_root.sh` replaces the runtime BusyBox through a temporary
+  file and `mv -f`; a manual re-run while the listener is active no longer hits
+  `Text file busy`. The host test covers the atomic replace and the updated
+  guide notes it.
 - `tools/nam_shortcut.c` now prints its own usage name; the host test checks the
   usage text. The board photos moved out of the public tree to the local
   workspace because they contain serials and QR codes.
@@ -35,9 +46,9 @@
 
 - Prometheus is GPL-3.0-or-later; the toolkit probe is an independent MIT
   implementation. The external hardware findings are REPORTED and not
-  maintainer-reproduced; the replacement mainboard is rooted, but notes 60–61
-  have not run on the lab yet, so their runtime status is OPEN.
-- Test coverage is 122 tests.
+  maintainer-reproduced. The replacement lab board ran the NAM shortcut and
+  browser VP9 playback; native HDR0/rect-clip/OMX ownership remains OPEN.
+- Test coverage is 123 tests.
 
 ## 0.4.28 - 2026-12-14
 

@@ -4,8 +4,9 @@ Date: 2026-12-14
 
 Status: **REPORTED** (external hardware, `55PUS9050/12`, chassis `TPN258E`,
 Novatek `NT72676`, firmware `058.010.032.001`); **VERIFIED** (static in the
-extracted lab `ap0`, `TPA256E_V056.002.236.191`); **OPEN** (runtime on the lab
-unit).
+extracted lab `ap0`, `TPA256E_V056.002.236.191`, and partial runtime browser
+VP9 playback on the replacement lab board 2026-12-14); **OPEN** (native `HDR0`,
+`rect-clip`, audio, and decoder-ownership runtime).
 
 ## 1. Verdict
 
@@ -66,23 +67,33 @@ In the extracted `ap0` for `TPA256E_V056.002.236.191`:
 - `gstomx.conf` declares `[omx_nvt_video_dec]` with AV1 and VP9 up to
   4096×2176 and H.264 up to 4096×2304.
 
-These are static matches only. The replacement mainboard is installed, set up,
-and persistently rooted, but the unit has not run the pipeline yet.
+A partial runtime smoke test on the replacement lab board (2026-12-14) played a
+local 3 s 640×360 VP9 WebM in the resident browser: `canPlayType` returned
+`probably`, `readyState` reached `4`, `videoWidth`/`videoHeight` were
+`640`/`360`, and `currentTime` advanced and looped. The TV has no
+`gst-launch-1.0` or `gst-inspect-1.0` binary, so the native `HDR0` metadata
+path, `rect-clip`, Opus/AAC, and decoder ownership were not exercised. See
+[baseline evidence](../../evidence/deep/2026-12-14-replacement-baseline.md).
 
 ## 4. Limits
 
-- The observations come from one `TPN258E`/`NT72676` unit and one firmware
-  family; other models and firmware may change plugin paths, caps, or SELinux
-  rules. Qualify before relying on them.
+- The external observations come from one `TPN258E`/`NT72676` unit; the lab
+  checks are static matches plus browser VP9 playback. Other models and
+  firmware may change plugin paths, caps, or SELinux rules. Qualify before
+  relying on them.
 - The 48-byte HDR0 structure and decoder events are described from offline
   disassembly and runtime tests; field scaling and HLG rendering still need
   confirmation.
+- The lab has no standalone GStreamer CLI; a native pipeline harness is still
+  needed for HDR0, rect-clip, audio, and decoder-ownership checks. Browser VP9
+  playback does not prove the OMX path.
 - This is not a DRM path and should not replace the stock DRM/media pipeline for
   protected content.
 
 ## References
 
 - [Novatek NAM generic shortcut launch](60-nam-generic-shortcut-local-launch-2026-12-14.md)
+- [2026-12-14 replacement board baseline](../../evidence/deep/2026-12-14-replacement-baseline.md)
 - [Kernel, module, and hardware control surfaces](16-kernel-and-hardware-control.md)
 - [Control surfaces](19-phase-b-control-surfaces-2026-11-09.md)
 - [NDAL V4L2 reset path](32-ndal-v4l2-reset-2026-11-14.md)

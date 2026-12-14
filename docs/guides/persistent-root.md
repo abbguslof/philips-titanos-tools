@@ -110,9 +110,11 @@ cat /mtd_rwarea/apdat/root_boot.ready
 ```
 
 Expected: `port 2323 already listening` (the USB telnetd is still running) and a
-`READY` file. If the log says `copy busybox failed`, the SELinux label or the
-`apdat` mount is wrong; do not reboot until you fix it. The USB stick is still
-your recovery path.
+`READY` file. The script copies BusyBox to a temporary name and replaces the
+runtime binary atomically, so a manual re-run while the listener is active does
+not fail with `Text file busy`. If the log says `copy busybox failed`, the
+SELinux label or the `apdat` mount is wrong; do not reboot until you fix it.
+The USB stick is still your recovery path.
 
 ## Prove persistence
 

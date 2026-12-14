@@ -75,8 +75,9 @@ policy version 33. `/swdl/autorun.upg` was left untouched.
 ## Limits
 
 - The replacement backup is local; keep a second copy off the workstation.
-- The kernel carrier, backlight, and runtime NFSB checks have not been re-run
-  on the replacement board.
+- The follow-up carrier, backlight, read-only NFSB, SSH, NAM, and browser-video
+  checks are in
+  [2026-12-14 replacement baseline](2026-12-14-replacement-baseline.md).
 - A deliberately corrupted boot-area restore remains untested. Keep the boot
   chain stock.
 - Do not write the original board's p9 image or backup to this board.

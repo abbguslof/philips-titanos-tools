@@ -78,6 +78,15 @@ Backups: `root_boot.sh.bak-before-ssh-20261110T125842Z` and
 `root_boot.sh.bak-before-ssh-tmpfs-*`. `sh -n` passed on the workstation and
 on the device.
 
+On the replacement board (2026-12-14) with the stock enforcing policy, the
+`opt/etc/profile.d` bind mount over `/etc/profile.d` returns `Permission
+denied`; `opt-bin.sh` is still written under `opt/etc/profile.d` and Dropbear
+resolves the prefixed `opt/bin` tools on SSH commands. A permissive policy is
+needed for the login-shell PATH drop-in. The backup there is
+`root_boot.sh.bak-before-ssh-20261214`; the `root_boot.sh` runtime BusyBox copy
+now uses a temporary file and `mv -f` so a manual re-run does not hit `Text file
+busy`.
+
 ## Security
 
 - Publickey only (`-s`). Password auth stays off.

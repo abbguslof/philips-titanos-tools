@@ -31,6 +31,13 @@ Status labels: **VERIFIED**, **REPORTED**, **TESTED-NEGATIVE**, **INFERRED**,
 | Backup | **VERIFIED read-only.** Full `/dev/mmcblk0` + `mmcblk0boot0`/`boot1` + bootchain manifest; `sha256sum -c` passes; local copies only | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
 | SELinux / kernel | `Enforcing` (1), policy version 33; `6.1.124-gd063554eebf5-ab6`; `root=/dev/mmcblk0p19 ro` | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
 | Boot areas | `boot0 == boot1` `eee415…30bd`; no boot-area, p9, boot-part, or NFSB write; `/swdl/autorun.upg` untouched | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
+| SSH | **VERIFIED.** Key-only Dropbear on `:2222` after a USB-less cold boot; `uid=0`, `initrc_t`; `opt/etc/profile.d` bind mount denied under stock enforcing policy | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
+| Deep probe | **VERIFIED read-only.** `modules_disabled=0`, `kptr_restrict=0`, `dmesg_restrict=0`, stock enforcing policy, hook lines 461/462 and 133/134 | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
+| Kernel carrier | **VERIFIED on hardware.** Built carrier loads, probe magic and scratch self-test pass; `selinux_state` and `nfsb_verify` reads match; `rmmod` and cold boot clean | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
+| Backlight | **VERIFIED on hardware.** Channel 0 `Get_Duty` `20000`/offset `105`; `Set_Duty` `10000` then restore `20000` | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
+| Runtime NFSB | **VERIFIED on hardware.** Active `p19` raw SquashFS mounts read-only at offset `0x1000` and reads `S21idtv.sh` | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
+| NAM shortcut | **VERIFIED (runtime).** `libnam` probe pid `981` state `1`; launch state `3`, same PID, local HTTP GET; repeat while state `3` fails | [NAM note](docs/research/60-nam-generic-shortcut-local-launch-2026-12-14.md), [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
+| Native video | **VERIFIED (partial runtime).** Browser plays local VP9 WebM (640×360, `canPlayType` probably); no `gst-launch` binary, so HDR0/rect-clip/OMX ownership remain OPEN | [Native video note](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md), [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
 
 ## Verified on the original mainboard
 
@@ -103,9 +110,13 @@ bootchain or kernel carrier to them.
   verified; `customer_env.sh` root hook returned `:2323` after a USB-less cold
   boot. See
   [replacement evidence](evidence/deep/2026-12-14-replacement-root.md).
-- [ ] Re-run the safe baseline checks on the replacement board: kernel carrier,
-  backlight, and read-only NFSB mount. Then install FreeTitan after the checks.
-  Keep the boot chain stock.
+- [x] Re-run the safe baseline checks on the replacement board: read-only
+  inventory, Dropbear SSH, kernel carrier, backlight, read-only NFSB mount,
+  NAM `generic` shortcut launch, and partial native-video browser playback
+  (2026-12-14). See
+  [baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md).
+- [ ] Build or locate a native pipeline harness to exercise `HDR0`, `rect-clip`,
+  Opus/AAC, and decoder ownership on the replacement board.
 - [x] Full eMMC and boot-area backup (2026-11-14, original board).
 - [x] Same-byte restore test: wrote the stock bytes back to `mmcblk0boot0` and
   `mmcblk0boot1`, read back the hashes, restored `force_ro`, and cold-booted
@@ -182,10 +193,11 @@ bootchain or kernel carrier to them.
 
 ## Next action
 
-1. Re-run the safe baseline checks on the replacement board: kernel carrier,
-   backlight, and read-only NFSB mount. Keep the boot chain stock.
-2. Install FreeTitan on the rooted replacement board after the baseline. Keep
-   `/swdl/autorun.upg` untouched and keep the boot chain stock.
+1. Build or locate a native pipeline harness for the 2026-12-14 native-video
+   findings (`HDR0`, `rect-clip`, Opus/AAC, decoder ownership). Keep the boot
+   chain stock.
+2. Keep `/swdl/autorun.upg` untouched and keep the boot chain stock. FreeTitan
+   deployment is out of scope for the toolkit repo.
 3. Keep the replacement backup local copies verified and make a second copy off
    the workstation. Do not write the original board's p9 image or backup to the
    replacement board.

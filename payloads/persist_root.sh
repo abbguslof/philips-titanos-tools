@@ -117,8 +117,10 @@ sleep 5
 
 [ -f "$BASE/busybox" ] || die "missing $BASE/busybox"
 /bin/mkdir -p /tmp/persist
-/bin/cp "$BASE/busybox" "$RUNTIME" || die "copy busybox failed"
-/bin/chmod 0755 "$RUNTIME" || die "chmod busybox failed"
+/bin/rm -f "$RUNTIME.new"
+/bin/cp "$BASE/busybox" "$RUNTIME.new" || die "copy busybox failed"
+/bin/chmod 0755 "$RUNTIME.new" || die "chmod busybox failed"
+/bin/mv -f "$RUNTIME.new" "$RUNTIME" || die "replace busybox failed"
 "$RUNTIME" --list 2>/dev/null | /bin/grep -qx telnetd || die "busybox has no telnetd applet"
 
 # Insert only if the exact rule is not already present. -w waits for the

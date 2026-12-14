@@ -836,8 +836,9 @@ Verdict: GO.
 
 New material: docs 60–61, `tools/nam_shortcut.c`,
 `tests/test_nam_shortcut.py`, `evidence/deep/2026-12-14-replacement-root.md`,
-the replacement-board state updates in STATE, docs 25/48, the recovery gate
-and the A/B evidence note, plus index, nav, model-row and changelog updates.
+`evidence/deep/2026-12-14-replacement-baseline.md`, the replacement-board state
+updates in STATE, docs 23/25/48, the recovery gate and the A/B evidence note,
+plus index, nav, model-row and changelog updates.
 
 Checks:
 - The new material is documentation, an MIT clean-room probe, and host tests
@@ -846,13 +847,15 @@ Checks:
   added. The board photos were moved out of the public tree because they
   contain serials and QR codes.
 - The Prometheus-originated findings are credited and labelled REPORTED on the
-  external `55PUS9050/12` unit; the lab firmware checks are static only and the
-  runtime is marked OPEN. The probe does not modify firmware or SELinux.
+  external `55PUS9050/12` unit. The lab notes now record the runtime NAM launch
+  and the partial browser VP9 playback on the replacement board; native
+  HDR0/rect-clip/OMX ownership stays OPEN. The probe does not modify firmware
+  or SELinux.
 - The state update records the replacement mainboard as set up, USB-rooted,
-  backed up read-only, and persistently rooted; the original board stays in the
-  XBoot loop; writing the original p9 image or backup to the replacement is
-  forbidden. The boot-chain gate stays closed. The evidence note has sizes and
-  hashes only; the disk images stay local.
+  backed up read-only, persistently rooted, and baseline-checked; the original
+  board stays in the XBoot loop; writing the original p9 image or backup to the
+  replacement is forbidden. The boot-chain gate stays closed. The evidence
+  notes have sizes and hashes only; the disk images stay local.
 - The changelog has an Unreleased entry; test coverage is updated to the
   current count.
 - Documentation links, compile checks, shell syntax, and the unit suite pass.

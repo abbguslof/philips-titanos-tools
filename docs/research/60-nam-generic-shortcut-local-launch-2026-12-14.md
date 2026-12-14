@@ -4,8 +4,8 @@ Date: 2026-12-14
 
 Status: **REPORTED** (external hardware, `55PUS9050/12`, chassis `TPN258E`,
 Novatek `NT72676`, firmware `058.010.032.001`); **VERIFIED** (static in the
-extracted `ap0` of the lab firmware `TPA256E_V056.002.236.191`); **OPEN**
-(runtime on the lab unit).
+extracted `ap0` of the lab firmware `TPA256E_V056.002.236.191`, and runtime on
+the replacement lab board 2026-12-14).
 
 ## 1. Verdict
 
@@ -67,21 +67,28 @@ extracted `ap0` contains `board/lib/nlib/libnam.so` with the same five exports
 and a version string `v1.2.22 [20241029]` (the reporting unit used
 `v1.2.21 [20241023]`). Its `board/data/nvt.app.ini` declares `generic=y` as a
 shortcut to `nbrowser` with `${PARAM}`, `content-resolution":"1280x720"`, and
-`xhr-origin-check:true`. The replacement mainboard is installed, set up, and
-persistently rooted, so this path is ready for a runtime test on the lab unit;
-it has not been exercised at runtime yet.
+`xhr-origin-check:true`. **VERIFIED at runtime on the replacement lab board
+(2026-12-14).** The probe reported `NAM version: v1.2.22 [20241029]` and
+`generic pid=981 state=1`. Launching a local HTTP URL returned 0, kept the same
+browser PID `981`, changed state to `3`, and the local server received `GET /`,
+all under SELinux `Enforcing`. A second launch while state was `3` failed with
+`generic shortcut is not ready (state 3)`; the close operation did not return
+to state `1` or `2` within 3 s on this build. See
+[baseline evidence](../../evidence/deep/2026-12-14-replacement-baseline.md).
 
 ## 4. Limits
 
-- Model, chassis, SoC, and firmware differ between the reporting unit
-  (`TPN258E`/`NT72676`, `058.010.032.001`) and the lab
-  (`TPN256E`/`NT72690`, `056.002.236.191`). The matching exports and manifest
-  entry are a portability lead, not a hardware qualification.
+- The external report comes from a `TPN258E`/`NT72676` unit. The lab runtime
+  test ran on the replacement `TPN256E`/`NT72690` board with `056.002.236.191`;
+  other models still need qualification.
 - The shortcut opens a browser window, not a native app or input. It does not
   grant a private tile on the Titan OS home, does not change `nvt.app.ini`, and
   does not bypass DRM.
 - The `generic` surface is 1280×720 in the manifest; the decoded video
   resolution and spatial-navigation behavior must be tested separately.
+- Repeat launch while the shortcut stays in state `3` needs a working
+  close/return path; the probe's close operation did not change state within
+  3 s on the lab build.
 - No claim is made about the `browser`, `tvstore`, or `webui` shortcut entries
   beyond their static manifest declarations.
 
@@ -95,6 +102,11 @@ arm-linux-gnueabihf-gcc -O2 -Wall -Wextra -Werror \
 ./nam_shortcut probe
 printf '%s\n' 'http://192.0.2.10:8088/' | ./nam_shortcut launch
 ```
+
+If `arm-linux-gnueabihf-gcc` is absent, Zig 0.17.1 builds the same armhf
+binary: `zig cc -target arm-linux-gnueabihf -O2 -Wall -Wextra -Werror -o
+nam_shortcut tools/nam_shortcut.c -ldl`. The 2026-12-14 runtime test used the
+Zig-built binary.
 
 `launch` reads one `http(s)` URL from stdin, registers a temporary NAM client,
 closes an active `generic` shortcut when needed, sends the shortcut request, and

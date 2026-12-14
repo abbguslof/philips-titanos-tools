@@ -76,6 +76,11 @@ class TestPersistRoot(unittest.TestCase):
         self.assertNotRegex(self.root_boot, r"(?m)^\s*(/bin/|/usr/bin/)?pkill\b")
         self.assertNotIn("iptables -F", self.root_boot)
 
+    def test_root_boot_replaces_busybox_atomically(self):
+        self.assertIn('$RUNTIME.new', self.root_boot)
+        self.assertIn('/bin/mv -f "$RUNTIME.new" "$RUNTIME"', self.root_boot)
+        self.assertNotIn('/bin/cp "$BASE/busybox" "$RUNTIME"', self.root_boot)
+
 
 if __name__ == "__main__":
     unittest.main()

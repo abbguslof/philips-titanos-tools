@@ -850,9 +850,9 @@ Checks:
   contain serials and QR codes.
 - The Prometheus-originated findings are credited and labelled REPORTED on the
   external `55PUS9050/12` unit. The lab notes record the runtime NAM launch,
-  browser VP9 playback, native VP9/HEVC/AV1/4K HEVC decode, HDR0 PQ/HLG events,
-  rect-clip readback, Opus audio, AAC output-gap observation, and concurrent
-  decoder-slot fallback on the replacement board; 4K VP9/AV1, cadence, HLG
+  browser VP9 playback, native VP9/HEVC/AV1/4K VP9/AV1/HEVC decode, HDR0 PQ/HLG
+  events, rect-clip readback, Opus audio, AAC output-gap observation, and
+  concurrent decoder-slot fallback on the replacement board; cadence, HLG
   badge, Ambilight following, and media-lock ownership stay OPEN. The probes do
   not modify firmware or SELinux.
 - `tools/gst_harness.c` is an MIT clean-room harness that loads the stock

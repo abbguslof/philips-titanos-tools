@@ -13,10 +13,10 @@
 - [doc 61](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md):
   Novatek native video findings (HDR0 48-byte metadata, `rect-clip`, Opus/AAC
   and decoder ownership), static matches on the lab firmware, and lab runtime
-  verification of VP9/HEVC/AV1/4K HEVC decode, HDR0 PQ/HLG events, rect-clip
-  readback, Opus audio, and `/dev/video11` fallback; AAC sustained output, 4K
-  VP9/AV1, 4K60/4K120, HLG badge, Ambilight following, and media-lock ownership
-  OPEN.
+  verification of VP9/HEVC/AV1/4K VP9/AV1/HEVC decode, HDR0 PQ/HLG events,
+  rect-clip readback, Opus audio, and `/dev/video11` fallback; AAC sustained
+  output, 4K60/4K120 cadence, HLG badge, Ambilight following, and media-lock
+  ownership OPEN.
 - `tools/nam_shortcut.c` and `tests/test_nam_shortcut.py`: clean-room MIT probe
   for probing or launching the `generic` shortcut using the observed ABI.
 - Notes 60–61, the new probe, and the model/state/research indexes link the
@@ -30,10 +30,10 @@
   raw mount, NAM `generic` shortcut launch, and browser VP9 playback on the
   replacement board.
 - [native video runtime evidence](evidence/deep/2026-12-14-native-video-runtime.md):
-  VP9, HEVC, AV1, and 4K HEVC OMX decode, `HDR0` PQ/HLG metadata forwarded as
-  SDP colour events, `rect-clip` geometry readback, Opus hardware audio, AAC
-  output-gap observation, and concurrent `/dev/video10` → `/dev/video11`
-  fallback on the replacement board.
+  VP9, HEVC, AV1, and 4K VP9/AV1/HEVC OMX decode, `HDR0` PQ/HLG metadata
+  forwarded as SDP colour events, `rect-clip` geometry readback, Opus hardware
+  audio, AAC output-gap observation, and concurrent `/dev/video10` →
+  `/dev/video11` fallback on the replacement board.
 - `tools/gst_harness.c` and `tests/test_gst_harness.py`: dlsym-based armhf
   GStreamer harness for the stock plugins; compile check on the host.
 
@@ -53,15 +53,15 @@
   workspace because they contain serials and QR codes.
 - Notes 61 and the native video indexes now link the extended runtime evidence
   and the `gst_harness` tool; the native video limits list the remaining AAC,
-  4K VP9/AV1, cadence, HLG badge, Ambilight, and media-lock checks.
+  cadence, HLG badge, Ambilight, and media-lock checks.
 
 ### Notes
 
 - Prometheus is GPL-3.0-or-later; the toolkit probe is an independent MIT
   implementation. The external hardware findings are REPORTED and not
   maintainer-reproduced. The replacement lab board ran the NAM shortcut,
-  browser VP9 playback, VP9/HEVC/AV1/4K HEVC decode, HDR0 PQ/HLG events,
-  rect-clip readback, and Opus audio; AAC sustained output, 4K VP9/AV1,
+  browser VP9 playback, VP9/HEVC/AV1/4K VP9/AV1/HEVC decode, HDR0 PQ/HLG
+  events, rect-clip readback, and Opus audio; AAC sustained output, 4K60/4K120
   cadence, HLG badge, Ambilight following, and media-lock ownership remain
   OPEN.
 - Test coverage is 125 tests.

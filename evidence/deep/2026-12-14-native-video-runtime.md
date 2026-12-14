@@ -1,10 +1,11 @@
 # 2026-12-14 replacement mainboard: native video runtime
 
-Status: **VERIFIED on hardware** for the VP9, HEVC, AV1, and 4K HEVC native
-video pipelines, `HDR0` caps metadata (PQ and HLG), `rect-clip` geometry, Opus
-hardware audio, and concurrent decoder-slot fallback on the replacement board.
-**OBSERVED** for the AAC output gap. **OPEN** for Ambilight following, 4K
-VP9/AV1, 4K120 cadence, the panel HLG badge, and a foreground/media-lock test.
+Status: **VERIFIED on hardware** for the VP9, HEVC, AV1, and 4K VP9/AV1/HEVC
+native video pipelines, `HDR0` caps metadata (PQ and HLG), `rect-clip`
+geometry, Opus hardware audio, and concurrent decoder-slot fallback on the
+replacement board. **OBSERVED** for the AAC output gap. **OPEN** for Ambilight
+following, 4K60/4K120 cadence, the panel HLG badge, and a foreground/media-lock
+test.
 
 Target: Philips `55PUS8000/12`, chassis `TPA256E` / `TPN256E`, Novatek NT72690,
 firmware `TPN256E_V056.002.236.191`, kernel `6.1.124-gd063554eebf5-ab6`.
@@ -102,11 +103,13 @@ all reached `state=4` and `rc=0`.
 | HEVC 640×360 15 fps | `video/x-h265` / `OMX_VIDEO_CodingHEVC` | `/dev/video10` | `HSize:360, VSize:640`, `VOMX VIDEODISPLAY` |
 | AV1 320×240 15 fps | `video/av1` / `OMX_VIDEO_CodingAV1` | `/dev/video10` | `HSize:240, VSize:320`, `VOMX VIDEODISPLAY` |
 | HEVC 3840×2160 10 fps | `video/x-h265` / `OMX_VIDEO_CodingHEVC` | `/dev/video10` | `HSize:2160, VSize:3840`, `VOMX VIDEODISPLAY` |
+| VP9 3840×2160 10 fps | `video/x-vp9` / `OMX_VIDEO_CodingVP9` | `/dev/video10` | `HSize:2160, VSize:3840`, `VOMX VIDEODISPLAY` |
+| AV1 3840×2160 10 fps | `video/av1` / `OMX_VIDEO_CodingAV1` | `/dev/video10` | `HSize:2160, VSize:3840`, `VOMX VIDEODISPLAY` |
 
 AV1 decoded with the stock `codec_data` from the WebM sample; `nvt_set_pq`
 reported `colour_primaries:2, transfer_characteristics:2, matrix_coeffs:2` for
-that sample. 4K VP9, 4K AV1, and physical panel cadence (including 4K60/4K120)
-were not measured.
+those samples. All four 4K caps opened and rendered; physical panel cadence
+(including 4K60/4K120) was not measured.
 
 ## HLG and AV1 HDR0
 
@@ -153,9 +156,9 @@ a single media-lock policy still need a dedicated test.
 
 ## Limits
 
-- VP9, HEVC, AV1, 4K HEVC, HDR0 (PQ/HLG), rect-clip, and Opus are verified.
-  4K VP9, 4K AV1, 4K60/4K120 cadence, HLG panel badge, AAC sustained output,
-  and Ambilight following remain open.
+- VP9, HEVC, AV1, 4K VP9/AV1/HEVC, HDR0 (PQ/HLG), rect-clip, and Opus are
+  verified. 4K60/4K120 cadence, HLG panel badge, AAC sustained output, and
+  Ambilight following remain open.
 - The two-pipeline test showed `/dev/video10` → `/dev/video11` fallback. It did
   not exercise `omi_worker` home ads or a foreground/media-lock check.
 - The harness uses the stock GStreamer 1.18 ABI through `dlsym`; it is a lab

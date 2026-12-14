@@ -1,0 +1,43 @@
+LD_PRELOAD key-handling trace — 50PUS7810/12 TPN256E, V056.010.035.001
+Supports docs/research/61. Author's own unit, authorised research.
+Redacted: no key bytes, no IV, no certificate/private-key material, no device IDs.
+
+METHOD
+  Interposer tools/evp_hook.c (fail-safe LD_PRELOAD) built with:
+    zig cc -target arm-linux-gnueabihf -shared -fPIC -O2 \
+      -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -fno-builtin-readlink \
+      -o evp_hook.so evp_hook.c
+  Injected into framework-daemon via the stock /swdl/framework-daemon override
+  slot (run_custom_impl.sh:137 bind-mount) using a wrapper that sets LD_PRELOAD
+  and execs a copy of the real binary; /proc/self/exe readlink spoofed back to
+  the canonical path so the PIE's resource base stays correct. Reversible; no
+  flash writes. Recovery independent of the daemon (dropbear/telnet come up
+  first). One cold boot. Instrumentation removed afterwards; on-device trace log
+  (held the captured key) deleted.
+
+STATIC SPLIT
+  libes2tee.so   : OP-TEE client only (TEEC_*), no in-process crypto  -> DRM path
+  libmgr_cust.so : OpenSSL EVP AES-128-CBC, no TEE syms                -> device-id path
+  libmgr_cust EVP PLT thunks: EVP_aes_128_cbc 0x48350,
+    EVP_DecryptUpdate 0x4a018, EVP_DecryptInit_ex 0x4abc4
+
+RUNTIME (one boot)
+  TEEC_InvokeCommand total 58 (framework-daemon + omi_worker + load_ta_sec):
+    cmd 0x34  x24
+    cmd 0x32  x22
+    cmd 0x01  x8
+    cmd 0x39  x2
+    cmd 0x16  x2
+  EVP_DecryptInit_ex : 2 calls, 1 unique AES-128-CBC key+IV (captured, redacted)
+  EVP_DecryptUpdate  : 0 via libcrypto (bulk decrypt not through this symbol)
+  hook propagated into 29 distinct child comms (sh/cp/chmod/omi_worker/browser.out/…)
+
+WHAT THE NORMAL-WORLD KEY DECRYPTS (offline, against devcfg blobs)
+  PSTVK020 -> JSON { VERSION, PRODUCT_ID, PRODUCT_TYPE, PRODUCT_GROUP,
+                     KEYPAIR, DEVICECERTIFICATE, CACERTIFICATE }
+  PSTVK035 -> JSON { certificate.pem, certificate_chain.pem, privateKey.pem }
+  => device identity certificate + private key, protected only by normal-world AES.
+
+CONCLUSION
+  DRM device keys  -> TEE, not recoverable from normal-world memory (hardware boundary).
+  Device identity  -> normal-world AES, recoverable with root (demonstrated).

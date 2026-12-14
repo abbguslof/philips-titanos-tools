@@ -12,8 +12,9 @@
   failed).
 - [doc 61](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md):
   Novatek native video findings (HDR0 48-byte metadata, `rect-clip`, Opus/AAC
-  and decoder ownership), static matches on the lab firmware, and partial lab
-  runtime browser VP9 playback; native HDR0/rect-clip/OMX ownership OPEN.
+  and decoder ownership), static matches on the lab firmware, and lab runtime
+  verification of VP9 OMX decode, HDR0 SDP colour events, and rect-clip
+  geometry readback; HEVC/AV1/4K/HLG/audio/Ambilight/ownership OPEN.
 - `tools/nam_shortcut.c` and `tests/test_nam_shortcut.py`: clean-room MIT probe
   for probing or launching the `generic` shortcut using the observed ABI.
 - Notes 60–61, the new probe, and the model/state/research indexes link the
@@ -26,6 +27,11 @@
   read-only inventory, Dropbear SSH, kernel carrier, backlight, runtime NFSB
   raw mount, NAM `generic` shortcut launch, and browser VP9 playback on the
   replacement board.
+- [native video runtime evidence](evidence/deep/2026-12-14-native-video-runtime.md):
+  VP9 OMX decode through `omx_nvt_video_dec`, `HDR0` caps metadata forwarded as
+  SDP colour events, and `rect-clip` geometry readback on the replacement board.
+- `tools/gst_harness.c` and `tests/test_gst_harness.py`: dlsym-based armhf
+  GStreamer harness for the stock plugins; compile check on the host.
 
 ### Changed
 
@@ -41,14 +47,18 @@
 - `tools/nam_shortcut.c` now prints its own usage name; the host test checks the
   usage text. The board photos moved out of the public tree to the local
   workspace because they contain serials and QR codes.
+- Notes 61 and the native video indexes now link the runtime evidence and the
+  `gst_harness` tool; the native video limits list the remaining codec, audio,
+  HLG, Ambilight, and decoder-ownership checks.
 
 ### Notes
 
 - Prometheus is GPL-3.0-or-later; the toolkit probe is an independent MIT
   implementation. The external hardware findings are REPORTED and not
-  maintainer-reproduced. The replacement lab board ran the NAM shortcut and
-  browser VP9 playback; native HDR0/rect-clip/OMX ownership remains OPEN.
-- Test coverage is 123 tests.
+  maintainer-reproduced. The replacement lab board ran the NAM shortcut,
+  browser VP9 playback, native VP9 OMX decode, HDR0 colour events, and
+  rect-clip readback; HEVC/AV1/4K/HLG/audio/Ambilight/ownership remain OPEN.
+- Test coverage is 125 tests.
 
 ## 0.4.28 - 2026-12-14
 

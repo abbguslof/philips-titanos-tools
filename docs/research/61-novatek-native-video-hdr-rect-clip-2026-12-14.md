@@ -4,9 +4,10 @@ Date: 2026-12-14
 
 Status: **REPORTED** (external hardware, `55PUS9050/12`, chassis `TPN258E`,
 Novatek `NT72676`, firmware `058.010.032.001`); **VERIFIED** (static in the
-extracted lab `ap0`, `TPA256E_V056.002.236.191`, and partial runtime browser
-VP9 playback on the replacement lab board 2026-12-14); **OPEN** (native `HDR0`,
-`rect-clip`, audio, and decoder-ownership runtime).
+extracted lab `ap0`, `TPA256E_V056.002.236.191`, and runtime on the replacement
+lab board 2026-12-14 for the VP9 OMX pipeline, `HDR0` caps metadata, and
+`rect-clip` geometry readback); **OPEN** (HEVC, AV1, 4K, HLG, Opus/AAC,
+Ambilight following, and decoder-ownership contention).
 
 ## 1. Verdict
 
@@ -67,32 +68,71 @@ In the extracted `ap0` for `TPA256E_V056.002.236.191`:
 - `gstomx.conf` declares `[omx_nvt_video_dec]` with AV1 and VP9 up to
   4096×2176 and H.264 up to 4096×2304.
 
-A partial runtime smoke test on the replacement lab board (2026-12-14) played a
-local 3 s 640×360 VP9 WebM in the resident browser: `canPlayType` returned
-`probably`, `readyState` reached `4`, `videoWidth`/`videoHeight` were
-`640`/`360`, and `currentTime` advanced and looped. The TV has no
-`gst-launch-1.0` or `gst-inspect-1.0` binary, so the native `HDR0` metadata
-path, `rect-clip`, Opus/AAC, and decoder ownership were not exercised. See
+**Runtime on the replacement board (2026-12-14).** The stock image has
+GStreamer 1.18.3.0 plugins and libraries but no `gst-launch-1.0` or
+`gst-inspect-1.0`; `tools/gst_harness.c` resolves the GStreamer/GObject ABI
+with `dlsym`. A local 3 s 640×360 VP9 WebM decoded through
+`avdemux_matroska_webm ! omx_nvt_video_dec ! nvtvideosink`: the decoder opened
+`/dev/video10`, selected `OMX_VIDEO_CodingVP9`, reached state `4` (PLAYING),
+and rendered frames.
+
+- **HDR0**: a 48-byte `HDR0` buffer in the input caps `hdr_data` field was read
+  by the decoder and forwarded as SDP colour events; the sink logged
+  `get sdp color(9, 16, 9)` and `v4l2_mastering_display_colour_volume
+  (7080) (7970) (10000000) (50) (3127) (3290)`, and `nvt_set_pq` reported
+  `colour_primaries:9, transfer_characteristics:16, matrix_coeffs:9`. A
+  `colorimetry=(string)bt2020-10` caps run without `hdr_data` produced no SDP
+  colour events and kept the PQ colour fields at 0.
+- **rect-clip**: setting `nvtvideosink` `rect-clip` to
+  `100,80,440,260,0,0,640,360` and raising `rect-clip-trigger` returned the
+  same eight values from `rect-geometry`. It also worked together with the
+  HDR0 caps in one pipeline.
+
+Full logs, environment, and limits: [native video runtime evidence](../../evidence/deep/2026-12-14-native-video-runtime.md).
+A browser VP9 WebM smoke test (`canPlayType` `probably`, `readyState` `4`,
+`640`×`360`, looping time) also passed; see
 [baseline evidence](../../evidence/deep/2026-12-14-replacement-baseline.md).
 
 ## 4. Limits
 
 - The external observations come from one `TPN258E`/`NT72676` unit; the lab
-  checks are static matches plus browser VP9 playback. Other models and
-  firmware may change plugin paths, caps, or SELinux rules. Qualify before
-  relying on them.
+  runtime checks cover VP9, `HDR0`, and `rect-clip`. HEVC, AV1, 4K, HLG,
+  Opus/AAC, Ambilight following, and decoder-ownership contention remain open.
+  Other models and firmware may change plugin paths, caps, or SELinux rules.
 - The 48-byte HDR0 structure and decoder events are described from offline
-  disassembly and runtime tests; field scaling and HLG rendering still need
-  confirmation.
-- The lab has no standalone GStreamer CLI; a native pipeline harness is still
-  needed for HDR0, rect-clip, audio, and decoder-ownership checks. Browser VP9
-  playback does not prove the OMX path.
+  disassembly and runtime tests; the mastering-volume field packing and HLG
+  rendering still need confirmation.
+- The harness uses the stock GStreamer 1.18 ABI through `dlsym`; it is a lab
+  tool, not a replacement media stack.
 - This is not a DRM path and should not replace the stock DRM/media pipeline for
   protected content.
+
+## 5. Harness
+
+[`tools/gst_harness.c`](../../tools/gst_harness.c) is a small armhf lab tool
+that resolves GStreamer/GObject symbols with `dlsym`; it needs no GStreamer
+headers or target sysroot. Build it with `zig cc -target arm-linux-gnueabihf`
+or `arm-linux-gnueabihf-gcc`:
+
+```sh
+zig cc -target arm-linux-gnueabihf -O2 -Wall -Wextra -Werror \
+  -o gst_harness tools/gst_harness.c -ldl
+./gst_harness list nvt
+./gst_harness props nvtvideosink
+HARNESS_RECT_CLIP=100,80,440,260,0,0,640,360 \
+  ./gst_harness run \
+  'filesrc location=/tmp/vp9.webm ! avdemux_matroska_webm ! capsfilter caps="video/x-vp9,hdr_data=(buffer)28000000010910090100e803900100000100a81b680ba406221f1e05cc01370cda0c0000809698003200000048445230" ! omx_nvt_video_dec ! nvtvideosink name=sink' 3
+```
+
+Set the stock environment from the running `omi_worker` / `nbrowser` (see the
+runtime evidence for the exact paths). The HDR0 hex above encodes payload size
+`0x28`, colour primaries 9, transfer 16, matrix 9, MaxCLL 1000, MaxFALL 400,
+and the `HDR0` tag.
 
 ## References
 
 - [Novatek NAM generic shortcut launch](60-nam-generic-shortcut-local-launch-2026-12-14.md)
+- [2026-12-14 native video runtime](../../evidence/deep/2026-12-14-native-video-runtime.md)
 - [2026-12-14 replacement board baseline](../../evidence/deep/2026-12-14-replacement-baseline.md)
 - [Kernel, module, and hardware control surfaces](16-kernel-and-hardware-control.md)
 - [Control surfaces](19-phase-b-control-surfaces-2026-11-09.md)

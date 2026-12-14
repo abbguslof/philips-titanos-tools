@@ -57,7 +57,8 @@ closed ports or the auth gap as family facts.
 | [deep/2026-11-14 update path](deep/2026-11-14-update-path.md) | Component offsets and hashes, `nvt_eburner` function addresses and MD5-only checks, live slot matches, and the prepared dump-only package hashes. |
 | [deep/2026-11-14 app-layer gate](deep/2026-11-14-app-update-gate.md) | USB trigger, `/swdl/autorun.upg` VER40 header, `libapp`/`libmid`/`libfwup` hashes and symbol addresses, RSA public-key verifier, and no private key. |
 | [deep/2026-12-14 replacement board root](deep/2026-12-14-replacement-root.md) | The replacement board booted the USB autoroot stick, the full user area and boot areas were backed up read-only, and persistent root returned after a USB-less cold boot. Boot chain stock. |
-| [deep/2026-12-14 replacement board baseline](deep/2026-12-14-replacement-baseline.md) | Read-only inventory, Dropbear SSH, kernel carrier, backlight, runtime NFSB raw mount, NAM `generic` shortcut launch, and browser VP9 playback on the replacement board. Native HDR/rect-clip runtime remains open. |
+| [deep/2026-12-14 replacement board baseline](deep/2026-12-14-replacement-baseline.md) | Read-only inventory, Dropbear SSH, kernel carrier, backlight, runtime NFSB raw mount, NAM `generic` shortcut launch, and browser VP9 playback on the replacement board. |
+| [deep/2026-12-14 native video runtime](deep/2026-12-14-native-video-runtime.md) | VP9 OMX decode through `omx_nvt_video_dec`, `HDR0` caps metadata forwarded as SDP colour events, and `rect-clip` geometry readback on the replacement board. |
 
 Raw partitions and NVM remain under `dist/` and are not published. See
 [boot image map](../docs/research/28-boot-image-map.md) and [update package map](../docs/research/29-update-package-map.md).

@@ -112,14 +112,15 @@ currentTime advanced through 2.2 s and looped to 2.97 s
 ```
 
 The browser process was driven through CDP; the local server logged the page
-and `vp9.webm` requests. This is browser VP9 playback only. The lab did not run
-the `HDR0` metadata path, `rect-clip`, Opus/AAC behavior, or decoder-ownership
-checks; those remain open for a native pipeline harness.
+and `vp9.webm` requests. This is browser VP9 playback only. The follow-up native pipeline run, including
+the `HDR0` metadata path and `rect-clip`, is in
+[2026-12-14 native video runtime](2026-12-14-native-video-runtime.md); Opus/AAC
+and decoder-ownership checks remain open.
 
 ## Limits
 
 - These checks are on the replacement mainboard. The original-board rows in
   `STATE.md` remain historical.
 - No boot area, p9, boot partition, or NFSB image was written.
-- The native HDR/rect-clip pipeline needs a runner that is not present on the
-  stock image; do not treat browser playback as proof of the OMX path.
+- Browser playback alone does not prove the OMX path; the separate native
+  runtime evidence covers that pipeline.

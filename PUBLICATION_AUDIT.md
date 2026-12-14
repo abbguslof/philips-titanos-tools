@@ -835,8 +835,10 @@ Verdict: GO.
 ## Addendum 2026-12-14 (NAM generic shortcut, native video, replacement board)
 
 New material: docs 60–61, `tools/nam_shortcut.c`,
-`tests/test_nam_shortcut.py`, `evidence/deep/2026-12-14-replacement-root.md`,
-`evidence/deep/2026-12-14-replacement-baseline.md`, the replacement-board state
+`tests/test_nam_shortcut.py`, `tools/gst_harness.c`,
+`tests/test_gst_harness.py`, `evidence/deep/2026-12-14-replacement-root.md`,
+`evidence/deep/2026-12-14-replacement-baseline.md`,
+`evidence/deep/2026-12-14-native-video-runtime.md`, the replacement-board state
 updates in STATE, docs 23/25/48, the recovery gate and the A/B evidence note,
 plus index, nav, model-row and changelog updates.
 
@@ -847,10 +849,13 @@ Checks:
   added. The board photos were moved out of the public tree because they
   contain serials and QR codes.
 - The Prometheus-originated findings are credited and labelled REPORTED on the
-  external `55PUS9050/12` unit. The lab notes now record the runtime NAM launch
-  and the partial browser VP9 playback on the replacement board; native
-  HDR0/rect-clip/OMX ownership stays OPEN. The probe does not modify firmware
-  or SELinux.
+  external `55PUS9050/12` unit. The lab notes record the runtime NAM launch,
+  browser VP9 playback, native VP9 OMX decode, HDR0 colour events, and
+  rect-clip readback on the replacement board; HEVC/AV1/4K/HLG/audio/
+  Ambilight/ownership stay OPEN. The probes do not modify firmware or SELinux.
+- `tools/gst_harness.c` is an MIT clean-room harness that loads the stock
+  GStreamer symbols with `dlsym`; the host test compiles it. No vendor library
+  or binary is committed.
 - The state update records the replacement mainboard as set up, USB-rooted,
   backed up read-only, persistently rooted, and baseline-checked; the original
   board stays in the XBoot loop; writing the original p9 image or backup to the

@@ -37,7 +37,7 @@ Status labels: **VERIFIED**, **REPORTED**, **TESTED-NEGATIVE**, **INFERRED**,
 | Backlight | **VERIFIED on hardware.** Channel 0 `Get_Duty` `20000`/offset `105`; `Set_Duty` `10000` then restore `20000` | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
 | Runtime NFSB | **VERIFIED on hardware.** Active `p19` raw SquashFS mounts read-only at offset `0x1000` and reads `S21idtv.sh` | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
 | NAM shortcut | **VERIFIED (runtime).** `libnam` probe pid `981` state `1`; launch state `3`, same PID, local HTTP GET; repeat while state `3` fails | [NAM note](docs/research/60-nam-generic-shortcut-local-launch-2026-12-14.md), [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
-| Native video | **VERIFIED (partial runtime).** Browser plays local VP9 WebM (640×360, `canPlayType` probably); no `gst-launch` binary, so HDR0/rect-clip/OMX ownership remain OPEN | [Native video note](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md), [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
+| Native video | **VERIFIED (runtime, VP9/HDR0/rect-clip).** `tools/gst_harness.c` drives `omx_nvt_video_dec` + `nvtvideosink`; HDR0 caps metadata produces SDP colour events; `rect-clip` readback matches; HEVC/AV1/4K/HLG/audio/Ambilight/ownership remain OPEN | [Native video note](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md), [Runtime evidence](evidence/deep/2026-12-14-native-video-runtime.md) |
 
 ## Verified on the original mainboard
 
@@ -115,8 +115,11 @@ bootchain or kernel carrier to them.
   NAM `generic` shortcut launch, and partial native-video browser playback
   (2026-12-14). See
   [baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md).
-- [ ] Build or locate a native pipeline harness to exercise `HDR0`, `rect-clip`,
-  Opus/AAC, and decoder ownership on the replacement board.
+- [x] Native pipeline harness and runtime VP9 + `HDR0` + `rect-clip` checks on
+  the replacement board (2026-12-14). See
+  [native video runtime](evidence/deep/2026-12-14-native-video-runtime.md).
+- [ ] Extend the native video runtime checks to HEVC, AV1, 4K, HLG, Opus/AAC,
+  Ambilight following, and decoder-ownership contention.
 - [x] Full eMMC and boot-area backup (2026-11-14, original board).
 - [x] Same-byte restore test: wrote the stock bytes back to `mmcblk0boot0` and
   `mmcblk0boot1`, read back the hashes, restored `force_ro`, and cold-booted
@@ -193,9 +196,9 @@ bootchain or kernel carrier to them.
 
 ## Next action
 
-1. Build or locate a native pipeline harness for the 2026-12-14 native-video
-   findings (`HDR0`, `rect-clip`, Opus/AAC, decoder ownership). Keep the boot
-   chain stock.
+1. Extend the native video runtime checks to HEVC, AV1, 4K, HLG, Opus/AAC,
+   Ambilight following, and decoder-ownership contention. Keep the boot chain
+   stock.
 2. Keep `/swdl/autorun.upg` untouched and keep the boot chain stock. FreeTitan
    deployment is out of scope for the toolkit repo.
 3. Keep the replacement backup local copies verified and make a second copy off

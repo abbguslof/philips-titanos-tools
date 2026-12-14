@@ -58,8 +58,9 @@ If your model is missing, open a
   (state `1`→`3`, same PID, local GET). Repeat launch while state `3` fails.
 - [Novatek native video: HDR0, rect-clip, decoder ownership](research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md):
   native OMX playback facts, 48-byte HDR metadata, window/crop control and
-  decoder ownership; VP9 decode, HDR0 colour events, and rect-clip readback
-  verified on the lab board; HEVC/AV1/4K/HLG/audio/Ambilight/ownership open.
+  decoder ownership; VP9/HEVC/AV1/4K HEVC, HDR0 PQ/HLG, rect-clip, and Opus
+  verified on the lab board; AAC output, 4K VP9/AV1, cadence, Ambilight, and
+  media-lock ownership open.
 - [SWDL override persistence across OTA](research/59-swdl-override-persistence-ota-ver40-2026-12-13.md):
   the `/swdl` hook survives a live 026→035 update; TIMGPKGVER40 format.
 - [50PUS7810/12 field report](research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md):

@@ -1,9 +1,10 @@
 # 2026-12-14 replacement mainboard: native video runtime
 
-Status: **VERIFIED on hardware** for the VP9 native pipeline, `HDR0` caps
-metadata, and `rect-clip` geometry on the replacement board. **OPEN** for
-HEVC, AV1, 4K, Opus/AAC, HLG, Ambilight following, and decoder-ownership
-contention.
+Status: **VERIFIED on hardware** for the VP9, HEVC, AV1, and 4K HEVC native
+video pipelines, `HDR0` caps metadata (PQ and HLG), `rect-clip` geometry, Opus
+hardware audio, and concurrent decoder-slot fallback on the replacement board.
+**OBSERVED** for the AAC output gap. **OPEN** for Ambilight following, 4K
+VP9/AV1, 4K120 cadence, the panel HLG badge, and a foreground/media-lock test.
 
 Target: Philips `55PUS8000/12`, chassis `TPA256E` / `TPN256E`, Novatek NT72690,
 firmware `TPN256E_V056.002.236.191`, kernel `6.1.124-gd063554eebf5-ab6`.
@@ -90,12 +91,73 @@ geom ints: 100 80 440 260 0 0 640 360
 The same values were accepted together with the HDR0 caps in one pipeline.
 No visual geometry measurement or Ambilight-follow check was made.
 
+## Codec matrix
+
+Each input used `avdemux_matroska_webm ! omx_nvt_video_dec ! nvtvideosink`;
+all reached `state=4` and `rc=0`.
+
+| Input | Caps / OMX | Decoder open | Output log |
+| :--- | :--- | :--- | :--- |
+| VP9 640×360 30 fps | `video/x-vp9` / `OMX_VIDEO_CodingVP9` | `/dev/video10` | `HSize:360, VSize:640`, `VOMX VIDEODISPLAY` |
+| HEVC 640×360 15 fps | `video/x-h265` / `OMX_VIDEO_CodingHEVC` | `/dev/video10` | `HSize:360, VSize:640`, `VOMX VIDEODISPLAY` |
+| AV1 320×240 15 fps | `video/av1` / `OMX_VIDEO_CodingAV1` | `/dev/video10` | `HSize:240, VSize:320`, `VOMX VIDEODISPLAY` |
+| HEVC 3840×2160 10 fps | `video/x-h265` / `OMX_VIDEO_CodingHEVC` | `/dev/video10` | `HSize:2160, VSize:3840`, `VOMX VIDEODISPLAY` |
+
+AV1 decoded with the stock `codec_data` from the WebM sample; `nvt_set_pq`
+reported `colour_primaries:2, transfer_characteristics:2, matrix_coeffs:2` for
+that sample. 4K VP9, 4K AV1, and physical panel cadence (including 4K60/4K120)
+were not measured.
+
+## HLG and AV1 HDR0
+
+- HLG HDR0 (bytes 5/6/7 = 9/18/9) produced `get sdp color(9, 18, 9)` and
+  `nvt_set_pq` reported `colour_primaries:9, transfer_characteristics:18,
+  matrix_coeffs:9`, with the same mastering-volume event. The panel badge
+  (HDR vs HLG) was not visually checked.
+- AV1 with the PQ HDR0 payload produced `OMX_VIDEO_CodingAV1`, `get sdp
+  color(9, 16, 9)`, and `colour_primaries:9, transfer_characteristics:16,
+  matrix_coeffs:9`.
+
+## Audio
+
+- **Opus**: `audio/x-opus, rate=48000, channels=1` selected
+  `OMX_AUDIO_CodingOPUS`; `nvtcompresssink` configured `SampleRate=48000
+  Channel=2 bpf=4`, received frames, reached `READY_TO_RUNNING`, and logged
+  `compresssink eos !time:846 ms, state:2`. `volume=0.0` was set on the sink.
+- **AAC-LC**: `audio/mpeg, mpegversion=4, profile=lc` selected
+  `OMX_AUDIO_CodingHEAAC`; the decoder produced an initial frame, then
+  `gst_audio_decoder_drain: still 48 frames left after draining` and
+  `compresssink eos !time:0 ms, state:1`. This reproduces the external finding
+  that the hardware AAC path does not deliver sustained output in this
+  pipeline; Opus works.
+- Both audio runs logged repeated `Can't copy metadata because input buffers
+  disappeared` warnings from the GStreamer audio decoder base class; these were
+  non-fatal for Opus.
+
+## Decoder contention
+
+Before the test, `framework-daemon` held `/dev/video10` (and `/dev/video24`),
+while no `omi_worker` held the decoder at that moment. Two concurrent
+`omx_nvt_video_dec` pipelines were started (VP9 long sample first, HEVC second).
+Both returned `rc=0` and reached `state=4`. The second pipeline logged:
+
+```text
+[vdec_open]open [/dev/video10] ... libret(-1)
+[vdec_open] open device(0)mfcCnt(0) fail, errno(9)(Bad file descriptor)
+[vdec_open]open [/dev/video11] ... libret(0)
+```
+
+Both logged `VOMX VIDEODISPLAY`. No hard failure or media lock was observed in
+this two-pipeline test; `omi_worker` home-ad ownership, foreground state, and
+a single media-lock policy still need a dedicated test.
+
 ## Limits
 
-- VP9 640×360 and the `HDR0`/`rect-clip` properties are verified. HEVC, AV1,
-  4K, HLG, Opus/AAC, and Ambilight following are untested.
-- Decoder ownership contention with the stock home/`omi_worker` was not
-  tested; `omi_worker` held `/dev/video11` during the smoke test.
+- VP9, HEVC, AV1, 4K HEVC, HDR0 (PQ/HLG), rect-clip, and Opus are verified.
+  4K VP9, 4K AV1, 4K60/4K120 cadence, HLG panel badge, AAC sustained output,
+  and Ambilight following remain open.
+- The two-pipeline test showed `/dev/video10` → `/dev/video11` fallback. It did
+  not exercise `omi_worker` home ads or a foreground/media-lock check.
 - The harness uses the stock GStreamer 1.18 ABI through `dlsym`; it is a lab
   tool, not an installer or a replacement media stack.
 - No boot-chain, boot-area, partition, or SELinux policy change was made.

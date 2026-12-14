@@ -5,9 +5,10 @@ Date: 2026-12-14
 Status: **REPORTED** (external hardware, `55PUS9050/12`, chassis `TPN258E`,
 Novatek `NT72676`, firmware `058.010.032.001`); **VERIFIED** (static in the
 extracted lab `ap0`, `TPA256E_V056.002.236.191`, and runtime on the replacement
-lab board 2026-12-14 for the VP9 OMX pipeline, `HDR0` caps metadata, and
-`rect-clip` geometry readback); **OPEN** (HEVC, AV1, 4K, HLG, Opus/AAC,
-Ambilight following, and decoder-ownership contention).
+lab board 2026-12-14 for VP9/HEVC/AV1/4K HEVC decode, `HDR0` PQ/HLG metadata,
+`rect-clip` geometry readback, Opus hardware audio, and concurrent decoder-slot
+fallback); **OPEN** (AAC sustained output, 4K VP9/AV1, 4K60/4K120 cadence, HLG
+panel badge, Ambilight following, and foreground/media-lock contention).
 
 ## 1. Verdict
 
@@ -88,6 +89,26 @@ and rendered frames.
   same eight values from `rect-geometry`. It also worked together with the
   HDR0 caps in one pipeline.
 
+Extended runtime checks on the same board:
+
+- **Codecs**: HEVC 640×360 (`OMX_VIDEO_CodingHEVC`), AV1 320×240
+  (`OMX_VIDEO_CodingAV1`), and HEVC 3840×2160 (`HSize:2160, VSize:3840`) all
+  opened `/dev/video10`, rendered (`VOMX VIDEODISPLAY`), and reached state `4`.
+- **HLG**: an HDR0 payload with transfer 18 produced `get sdp color(9, 18, 9)`
+  and `nvt_set_pq` reported transfer `18`. **AV1** with the PQ HDR0 payload
+  produced `get sdp color(9, 16, 9)`.
+- **Opus**: selected `OMX_AUDIO_CodingOPUS`, configured 48 kHz / 2 channels, and
+  reached `READY_TO_RUNNING` with `compresssink eos !time:846 ms, state:2`.
+- **AAC-LC**: selected `OMX_AUDIO_CodingHEAAC`, produced an initial frame, then
+  `still 48 frames left after draining` and `compresssink eos !time:0 ms,
+  state:1`. This reproduces the external AAC output gap; Opus works.
+- **Concurrent pipelines**: two `omx_nvt_video_dec` pipelines both reached
+  state `4`; the second fell back from `/dev/video10` (errno 9) to
+  `/dev/video11`. A foreground/media-lock check with `omi_worker` home ads was
+  not run.
+- **Ambilight following** was not measured; it needs Ambilight telemetry or a
+  paired control session.
+
 Full logs, environment, and limits: [native video runtime evidence](../../evidence/deep/2026-12-14-native-video-runtime.md).
 A browser VP9 WebM smoke test (`canPlayType` `probably`, `readyState` `4`,
 `640`×`360`, looping time) also passed; see
@@ -96,12 +117,13 @@ A browser VP9 WebM smoke test (`canPlayType` `probably`, `readyState` `4`,
 ## 4. Limits
 
 - The external observations come from one `TPN258E`/`NT72676` unit; the lab
-  runtime checks cover VP9, `HDR0`, and `rect-clip`. HEVC, AV1, 4K, HLG,
-  Opus/AAC, Ambilight following, and decoder-ownership contention remain open.
+  runtime checks cover VP9, HEVC, AV1, 4K HEVC, HDR0 PQ/HLG, rect-clip, and
+  Opus. AAC sustained output, 4K VP9/AV1, 4K60/4K120 cadence, the HLG panel
+  badge, Ambilight following, and a foreground/media-lock check remain open.
   Other models and firmware may change plugin paths, caps, or SELinux rules.
 - The 48-byte HDR0 structure and decoder events are described from offline
-  disassembly and runtime tests; the mastering-volume field packing and HLG
-  rendering still need confirmation.
+  disassembly and runtime tests; the mastering-volume field packing and the HLG
+  badge rendering still need confirmation.
 - The harness uses the stock GStreamer 1.18 ABI through `dlsym`; it is a lab
   tool, not a replacement media stack.
 - This is not a DRM path and should not replace the stock DRM/media pipeline for

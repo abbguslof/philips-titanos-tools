@@ -121,8 +121,9 @@ bootchain or kernel carrier to them.
 - [x] Extend native video runtime checks to HEVC, AV1, 4K VP9/AV1/HEVC, HLG,
   Opus/AAC, and concurrent decoder-slot fallback (2026-12-14). See
   [native video runtime](evidence/deep/2026-12-14-native-video-runtime.md).
-- [ ] Ambilight following, 4K60/4K120 cadence, HLG panel badge, and
-  foreground/media-lock ownership remain open for native video.
+- [ ] Ambilight following (the `1926` Ambilight endpoints return `401` Digest
+  and no pairing credentials are present), 4K60/4K120 cadence, HLG panel badge,
+  and foreground/media-lock ownership remain open for native video.
 - [x] Full eMMC and boot-area backup (2026-11-14, original board).
 - [x] Same-byte restore test: wrote the stock bytes back to `mmcblk0boot0` and
   `mmcblk0boot1`, read back the hashes, restored `force_ro`, and cold-booted

@@ -154,6 +154,14 @@ Both logged `VOMX VIDEODISPLAY`. No hard failure or media lock was observed in
 this two-pipeline test; `omi_worker` home-ad ownership, foreground state, and
 a single media-lock policy still need a dedicated test.
 
+## Ambilight following
+
+Not measured. `/6/ambilight/topology`, `/6/ambilight/processed`, and
+`/6/ambilight/mode` on `https://<TV_IP>:1926` returned `401 Unauthorized` with
+a Digest challenge, and no pairing credentials are present on the workstation.
+The `http://<TV_IP>:1925/6/ambilight/currentconfiguration` probe returned `403`.
+A paired/telemetry session or a visual measurement is needed.
+
 ## Limits
 
 - VP9, HEVC, AV1, 4K VP9/AV1/HEVC, HDR0 (PQ/HLG), rect-clip, and Opus are

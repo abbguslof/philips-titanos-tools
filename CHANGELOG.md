@@ -15,7 +15,8 @@
   and decoder ownership), static matches on the lab firmware, and lab runtime
   verification of VP9/HEVC/AV1/4K VP9/AV1/HEVC decode, HDR0 PQ/HLG events,
   rect-clip readback, Opus audio, and `/dev/video11` fallback; AAC sustained
-  output, 4K60/4K120 cadence, HLG badge, Ambilight following, and media-lock
+  output, 4K60/4K120 cadence, HLG badge, Ambilight following (the `1926`
+  Ambilight endpoints return `401` Digest without pairing), and media-lock
   ownership OPEN.
 - `tools/nam_shortcut.c` and `tests/test_nam_shortcut.py`: clean-room MIT probe
   for probing or launching the `generic` shortcut using the observed ABI.

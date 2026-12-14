@@ -107,8 +107,10 @@ Extended runtime checks on the same board:
   state `4`; the second fell back from `/dev/video10` (errno 9) to
   `/dev/video11`. A foreground/media-lock check with `omi_worker` home ads was
   not run.
-- **Ambilight following** was not measured; it needs Ambilight telemetry or a
-  paired control session.
+- **Ambilight following** was not measured; `/6/ambilight/topology`,
+  `/6/ambilight/processed`, and `/6/ambilight/mode` on `1926` returned `401`
+  Digest challenges and no pairing credentials are present, so it needs a
+  paired telemetry session or visual measurement.
 
 Full logs, environment, and limits: [native video runtime evidence](../../evidence/deep/2026-12-14-native-video-runtime.md).
 A browser VP9 WebM smoke test (`canPlayType` `probably`, `readyState` `4`,

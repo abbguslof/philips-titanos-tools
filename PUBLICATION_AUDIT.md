@@ -873,8 +873,10 @@ Checks:
   board stays in the XBoot loop; writing the original p9 image or backup to the
   replacement is forbidden. The boot-chain gate stays closed. The evidence
   notes have sizes and hashes only; the disk images stay local.
-- The changelog has an Unreleased entry; test coverage is updated to the
-  current count.
-- Documentation links, compile checks, shell syntax, and the unit suite pass.
+- The changelog is cut to 0.4.29; `pyproject.toml` is 0.4.29; test coverage is
+  125 tests.
+- Documentation links, strict MkDocs build, compile checks (including
+  `evp_hook.c` with host `gcc` and armhf Zig), shell syntax, and the unit suite
+  pass.
 
 Verdict: GO.

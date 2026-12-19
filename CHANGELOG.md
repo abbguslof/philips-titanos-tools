@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.4.30 - 2026-12-20
+
+### Added
+
+- [doc 64](docs/research/64-libfwup-signature-verify-bypass-035-2026-12-14.md):
+  `libfwup` signature-verify analysis on `V056.010.035.001` (PR #25). The
+  RSA-2048/PSS/SHA-256 whole-image check runs before parsing, and the device
+  holds only the public key. A weak `nvtfw_enable_secure_boot` symbol plus an
+  MD5-only fallback would allow a root-only bypass; static analysis only, not
+  demonstrated on hardware.
+- [doc 65](docs/research/65-appmgr-shortcut-null-deref-stop-workaround-2026-12-18.md):
+  `com.nvt.appmgr` v2.0.141 crashes at boot when an enabled SHORTCUT names a
+  removed `shortcut_target` (PR #27). `[apps] nbrowser=n` triggers the
+  `__INI_ParseGID` null-deref; keep `nbrowser=y` and set
+  `state_of_initialize=STOP` to boot normally and reclaim ~290 MB.
+- [doc 66](docs/research/66-appmgr-debug-cli-unlock-stdin-eof-2026-12-18.md):
+  the appmgr debug CLI is gated by two commented INI lines and a Novatek
+  init-order bug that leaves glibc's cached `_IO_EOF_SEEN` flag set on `stdin`
+  (PR #28). Clearing bit `0x10` in `*stdin._flags` through `/proc/$PID/mem`
+  unblocks the `dbg_input` thread; verified with `log4`, `net`, and
+  `inidebug`.
+- [doc 67](docs/research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md):
+  stick-free CDP on the resident `nbrowser` of the 2023 `43PUS7608/12`
+  (`TPN236E`, `236.006.169.001`) from the field report in issue #29. A
+  `WRAPPER` shim adds `--remote-debugging-port=7788`;
+  `--remote-debugging-address` stops this build's launcher, and `WRAPPER` must
+  use the `exec /bin/sh <script>` form.
+- `payloads/nbrowser_wrap.sh`: the verified `nbrowser` CDP shim for the 2023
+  `TPN236E` launcher, with the `exec /bin/sh` export form and port 7788.
+
+### Changed
+
+- [doc 59](docs/research/59-swdl-override-persistence-ota-ver40-2026-12-13.md)
+  §6 and §8 are corrected (PR #26): 035 is a full rebuild of the 032 tree
+  under SDK `PPR5.027` → `028`, not "032 plus four files". A content diff
+  shows 45 `ap` files differ (41 same-size recompiles), `apext`
+  `browser.out` changed, and `fs` is byte-identical. The method note now
+  requires content diffs rather than manifest-only diffs.
+- `payloads/browser_wrap.sh` no longer claims `nbrowser` rejects all Chromium
+  flags. On 2023 `TPN236E` it accepts `--remote-debugging-port` but not
+  `--remote-debugging-address`; the `browser.out` shim stays `TPN256E`-only.
+- [Chrome DevTools guide](docs/guides/chrome-devtools-without-devview.md) adds
+  the 2023 `TPN236E` `nbrowser` path and points at doc 67.
+- Model rows, STATE, the site home, the research index, the MkDocs nav, and the
+  publication audit include notes 64–67. The nav is ordered 59–67.
+- CI and the contributing test command syntax-check both wrapper payloads.
+
+### Notes
+
+- Notes 64–66 come from the author's own `50PUS7810/12` on
+  `V056.010.035.001`; note 64 is static analysis only and its bypass remains
+  untested. Note 67 and the `TPN236E` `nbrowser` path are external reports and
+  not maintainer-reproduced.
+- Test coverage is 127 tests.
+
 ## 0.4.29 - 2026-12-14
 
 ### Added

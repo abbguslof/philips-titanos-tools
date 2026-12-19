@@ -9,7 +9,7 @@ Novatek NT72690.**
 [Check your model](models.md){ .md-button }
 [Read the deep roadmap](research/25-deep-jailbreak-roadmap.md){ .md-button }
 
-**Verified on `55PUS8000/12` · 127 tests · release `0.4.29`**
+**Verified on `55PUS8000/12` · 127 tests · release `0.4.30`**
 
 !!! warning "Scope"
     This is an owner-authorized repository for TVs you own. The tested root
@@ -52,6 +52,19 @@ If your model is missing, open a
 
 ## Latest research
 
+- [43PUS7608/12 stick-free CDP on resident `nbrowser`](research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md):
+  on the 2023 `TPN236E` unit the PHI launcher is `nbrowser`; a `WRAPPER` shim
+  adds `--remote-debugging-port=7788` (no address flag), with four pitfalls and
+  a boot-persistent rollback.
+- [appmgr debug CLI unlock](research/66-appmgr-debug-cli-unlock-stdin-eof-2026-12-18.md):
+  uncommenting two INI lines exposes a debug FIFO, and clearing glibc's cached
+  `_IO_EOF_SEEN` flag in `stdin` unblocks the `dbg_input` thread.
+- [appmgr SHORTCUT null-deref](research/65-appmgr-shortcut-null-deref-stop-workaround-2026-12-18.md):
+  an enabled SHORTCUT whose target is disabled crashes appmgr at boot; keep
+  `nbrowser=y` and set `state_of_initialize=STOP` to reclaim ~290 MB.
+- [Firmware updater `libfwup` signature-verify](research/64-libfwup-signature-verify-bypass-035-2026-12-14.md):
+  static analysis only; the RSA check runs before parsing, and a weak-symbol
+  gate plus MD5 fallback offers a root-only bypass that was not hardware-tested.
 - [Live raw eMMC dump on V056.010.035.001](research/62-live-raw-emmc-at-rest-035-2026-12-14.md):
   confirms boot-stage payload encryption at rest, maps the newly-readable
   tuning partitions, and shows the `devcfg` keystore is wrapped at rest.
@@ -70,7 +83,10 @@ If your model is missing, open a
   physical cadence, Ambilight, HLG badge, and foreground/media-lock policy
   open.
 - [SWDL override persistence across OTA](research/59-swdl-override-persistence-ota-ver40-2026-12-13.md):
-  the `/swdl` hook survives a live 026→035 update; TIMGPKGVER40 format.
+  the `/swdl` hook survives a live 026→035 update; TIMGPKGVER40 format. The
+  correction in §6 shows 035 is a full rebuild of the 032 tree under SDK
+  PPR5.028 (45 `ap` files differ, including same-size recompiles and a changed
+  `browser.out`).
 - [50PUS7810/12 field report](research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md):
   USB autoroot and `customer_env.sh` persistence on `TPN256E_V056.010.026.001`,
   and a CDP shim without the DevView PIN.

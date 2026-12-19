@@ -12,7 +12,8 @@
 | `root_boot.opt-block.sh` | Block for `root_boot.sh`: tmpfs `/root`, `opt` PATH, firewall, and Dropbear start. |
 | `carrier/carrier.c` | Level 3.5 sysfs mailbox payload; merged into the vendor `ndp_logo.ko` by `tools/build_carrier.py`. |
 | `carrier/carrier_raw.c` | Unchecked call helper for the carrier; compiled without KCFI. |
-| `browser_wrap.sh` | Chrome DevTools Protocol injector. Pointed at by `WRAPPER=/mtd_rwarea/apdat/browser_wrap.sh` in `customer_env.sh`; wraps `./bin/browser.out` with `--remote-debugging-port=9222 --remote-debugging-address=0.0.0.0 --remote-allow-origins=*` so Chrome/Edge can inspect the launcher UI without the DevView/Partner-Portal PIN. See [docs/guides/chrome-devtools-without-devview.md](../docs/guides/chrome-devtools-without-devview.md). |
+| `browser_wrap.sh` | Chrome DevTools Protocol injector for `./bin/browser.out`. Pointed at by `WRAPPER=/mtd_rwarea/apdat/browser_wrap.sh` in `customer_env.sh`; wraps `./bin/browser.out` with `--remote-debugging-port=9222 --remote-debugging-address=0.0.0.0 --remote-allow-origins=*` so Chrome/Edge can inspect the launcher UI without the DevView/Partner-Portal PIN. See [docs/guides/chrome-devtools-without-devview.md](../docs/guides/chrome-devtools-without-devview.md). |
+| `nbrowser_wrap.sh` | Chrome DevTools Protocol injector for the resident `nbrowser` launcher on 2023 `TPN236E` units. Pointed at by `WRAPPER="exec /bin/sh /mtd_rwarea/apdat/nbrowser_wrap.sh"` in `customer_env.sh`; wraps `nbrowser` with `--remote-debugging-port=7788` only (this build rejects `--remote-debugging-address`). See [doc 67](../docs/research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md). |
 | `busybox-armhf` | Static ARM hard-float BusyBox 1.35.0 (Debian). GPLv2; see `THIRD_PARTY_NOTICES.md`. |
 | `bootstrap/bootstrap.sh` | Legacy generic reverse-shell example. Not used by the verified root path. |
 

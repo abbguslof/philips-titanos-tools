@@ -1,33 +1,28 @@
-# 64 — Firmware updater (`libfwup`) signature-verify: where it's sound, and the root-only bypass
+# 64 — Firmware updater (`libfwup`) signature-verify: sound by default, root-only bypass
 
 Date: 2026-12-14
+Status: **INFERRED** (static analysis of the shipped `V056.010.035.001` binary;
+the weak-symbol override was not built or flashed, so the downstream claims are
+reasoned from decompilation, not observed; not maintainer-reproduced).
 Target: Philips 50PUS7810/12, chassis TPN256E, Novatek NT72690 SoC, Titan OS,
 firmware V056.010.035.001. Author's own unit, authorised research. No keys are
 reproduced (ADR 0001/0004/0007).
 
-> **Status — static analysis only; NOT tested on hardware.** Unlike the
-> live-verified notes (62/63), everything below is read from decompilation. The
-> weak-symbol override and the MD5-only acceptance are inferred from the control
-> flow of `nvtfw_verify_whole_image`; they were **not** demonstrated by building
-> and flashing a crafted image, and the downstream claims (what a bypassed
-> updater would and would not boot) are reasoned, not observed. Treat the
-> severity as analytical until a controlled test confirms it.
-
 ## 1. Verdict
 
 The userspace updater `libfwup.so.4.0` verifies the whole `.upg` with
-**RSA-2048/PSS/SHA-256 before it parses or acts on any content** — good hygiene,
-no pre-auth parsing bug in the main path. But the check is **gated by a weak
-symbol with an MD5-only fallback**, so code already running **as root** can
-disable it at runtime (`LD_PRELOAD` / drop-in `.so`) and make the updater accept
-any image that carries a correct **MD5**. This is a *local* bypass on an
-already-rooted TV, **not** a signing capability: the RSA **private** key is not
-on the device (it only ships the public key), and the pre-Linux **BootROM/OTP**
-chain still re-verifies the boot stages at boot, so a custom *kernel/boot* image
-still will not boot. The reachable surface is the rootfs / `ap` / components —
-the BootROM-unprotected partitions.
+**RSA-2048/PSS/SHA-256 before it parses or acts on any content**, so the default
+path is sound and there is no pre-auth parsing bug in the main path. The check
+is **gated by a weak symbol with an MD5-only fallback**, so code already running
+**as root** can disable it at runtime (`LD_PRELOAD` / drop-in `.so`) and make
+the updater accept any image that carries a correct **MD5**. This is a *local*
+bypass on an already-rooted TV, **not** a signing capability: the RSA
+**private** key is not on the device (it only ships the public key), and the
+pre-Linux **BootROM/OTP** chain still re-verifies the boot stages at boot, so a
+custom *kernel/boot* image still will not boot. The reachable surface is the
+rootfs / `ap` / components, the BootROM-unprotected partitions.
 
-## 2. The verify flow (why it's sound by default)
+## 2. The verify flow (sound by default)
 
 `nvtfw_verify_whole_image(FILE*)` (035 `0x16e7c`), decompiled:
 
@@ -52,7 +47,7 @@ if (nvtfw_enable_secure_boot() && nvtfw_sec_verify_whole_img_sign(file)) {
 
 ## 3. The bypass (requires pre-existing root)
 
-Two soft spots combine:
+Two details combine:
 
 1. **Weak gate.** `nvtfw_enable_secure_boot()` is a hardcoded `return 1` **but a
    weak symbol**. It is *not* flippable by any file/config/env — but a strong
@@ -102,5 +97,5 @@ root-defeatable weak-symbol gate rather than a hard barrier.
 - These are moot against an attacker who already has root; their value is
   defence-in-depth and raising the bar for a userspace-only compromise.
 
-Cross-refs: doc 57 (integrity chain, RSA/PSS verify, weak symbol), doc 58
+Related notes: doc 57 (integrity chain, RSA/PSS verify, weak symbol), doc 58
 (custom-firmware feasibility), doc 63 (the `LD_PRELOAD` harness this reuses).

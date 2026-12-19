@@ -1,20 +1,19 @@
-# 66 — appmgr debug CLI: INI unlock + in-memory EOF-flag clear to defeat a Novatek init-order bug (V056.010.035.001)
+# 66 — appmgr debug CLI: INI unlock + in-memory EOF-flag clear for a Novatek init-order bug (V056.010.035.001)
 
 Date: 2026-12-18
+Status: **REPORTED** (live-reproduced on the author's unit; debug CLI unlocked
+and multiple commands executed with verified side effects; not independently
+reproduced by this repo's maintainer).
 Target: Philips 50PUS7810/12, chassis TPN256E, Novatek NT72690 SoC, Titan OS,
 kernel `6.1.124-gd063554eebf5-ab6`, running **V056.010.035.001**. All findings
 are from the author's own unit under authorized research. No keys, certificates,
 or device identifiers are reproduced here (ADR 0001/0004/0007).
 
-Status: **REPORTED** (live-reproduced on the author's unit; debug CLI unlocked
-and multiple commands executed with verified side effects; not independently
-reproduced by this repo's maintainer).
-
 ## 1. Verdict
 
 `com.nvt.appmgr` v2.0.141 ships with a complete interactive debug CLI
-(`AM_Class::DBG_InputCommand` in libappmgr.so at offset `0x349a8`). It is
-**gated off by default** on Philips firmware by two things:
+(`AM_Class::DBG_InputCommand` in libappmgr.so at offset `0x349a8`). Philips
+firmware gates it off in two ways:
 
 1. **An INI config switch** — two lines in `nvt.app.ini`'s `[config]` section
    are commented out on stock Philips (vendor comment: "Default normal version
@@ -172,7 +171,8 @@ make it persistent.
 
 ## 5. Verified commands
 
-The decoded command set from `__TXT_GetString` + `AM_Class::DBG_InputCommand`:
+The command set handled by `AM_Class::DBG_InputCommand` (`libappmgr.so`
+`0x349a8`):
 
 | Command | Effect |
 | :--- | :--- |
@@ -229,7 +229,7 @@ via `exec 3>/tmp/stdin.appmgr`):
 
 ## 7. Hardening (vendor)
 
-Trivial, binary-neutral fixes for Novatek:
+Binary-neutral fixes for Novatek:
 
 1. In `com.nvt.appmgr` `main()`, start the `dbg_input` thread **after**
    `__INI_ReadConf` returns. This eliminates the EOF race entirely.
@@ -237,8 +237,9 @@ Trivial, binary-neutral fixes for Novatek:
    or after each NULL return — then `fgets` will pick up fresh FIFO writes
    even across writer closes.
 3. Consider gating the FIFO behind a Unix-domain-socket path protected by
-   per-process credentials, or at least `chmod 0600` the FIFO. Current
-   world-writable FIFO on a root-held path is fine on retail but a code-smell.
+   per-process credentials, or at least `chmod 0600` the FIFO. The
+   world-writable FIFO is a code smell; on retail, only root-run system
+   services write to it.
 
 ## 8. Reproduction (own hardware)
 

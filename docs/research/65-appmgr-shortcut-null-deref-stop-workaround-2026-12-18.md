@@ -1,14 +1,13 @@
-# 65 — appmgr `__INI_ParseGID` SHORTCUT null-deref; `state_of_initialize=STOP` is the safe workaround (V056.010.035.001)
+# 65 — appmgr `__INI_ParseGID` SHORTCUT null-deref; `state_of_initialize=STOP` workaround (V056.010.035.001)
 
 Date: 2026-12-18
+Status: **REPORTED** (live-reproduced on the author's unit; crash observed twice
+and recovered from, workaround observed live, not independently reproduced by
+this repo's maintainer).
 Target: Philips 50PUS7810/12, chassis TPN256E, Novatek NT72690 SoC, Titan OS,
 kernel `6.1.124-gd063554eebf5-ab6`, running **V056.010.035.001**. All findings
 are from the author's own unit under authorized research. No keys, certificates,
 or device identifiers are reproduced here (ADR 0001/0004/0007).
-
-Status: **REPORTED** (live-reproduced on the author's unit; crash observed twice
-and recovered from, workaround observed live, not independently reproduced by
-this repo's maintainer).
 
 ## 1. Verdict
 
@@ -24,10 +23,11 @@ On a stock 50PUS7810/12 the config-level trigger is
 (`airserver_browser`, line 85), never recovers, and the TV boots to a headless
 state — Cactarium alive, Dropbear SSH alive, no weston, no Titan UI.
 
-The safe way to take `nbrowser` out of the launch set is **not** `[apps]
-nbrowser=n`. Keep `nbrowser=y` and set `[nbrowser] state_of_initialize=STOP`.
-The app stays registered for lookups; appmgr never spawns it. Reclaims
-**~290 MB** of RSS from the HbbTV browser tree on this unit. Verified live.
+To take `nbrowser` out of the launch set, keep `nbrowser=y` and set
+`[nbrowser] state_of_initialize=STOP`. Setting `[apps] nbrowser=n` crashes the
+daemon. With `STOP`, the app stays registered for lookups and appmgr never
+spawns it, which reclaims **~290 MB** of RSS from the HbbTV browser tree on
+this unit. Verified live.
 
 ## 2. The function
 
@@ -75,10 +75,11 @@ Symbolic stack: `__INI_ParseGID +0x123` ← `__INI_Parse_AppConf +0x81c` ←
 
 ## 3. Trigger on this stock firmware
 
-Philips's stock `nvt.app.ini` on V056.010.035.001 declares **32 apps** whose
-`[section] property=SHORTCUT shortcut_target=nbrowser` — HbbTV channel-triggered
-web wrappers (DVB-I, FVP opapps, AirPlay browser hand-off, etc.). Nine are
-enabled by default via the `[apps]` on/off list at the top of the file:
+Philips's stock `nvt.app.ini` on V056.010.035.001 declares **32 apps** with
+`property=SHORTCUT shortcut_target=nbrowser`: HbbTV channel-triggered web
+wrappers (DVB-I, FVP opapps, AirPlay browser hand-off, and others). The stock
+`[apps]` on/off list at the top of the file enables `nbrowser` and nine of
+those shortcuts:
 
 ```ini
 [apps]
@@ -118,10 +119,10 @@ state_of_switch_on=BG         # unchanged (preserves on-demand launch)
 state_of_switch_off=BG        # unchanged
 ```
 
-`STOP` is a well-trodden state in this same ini — 14 apps already use
-`state_of_initialize=STOP`, with `[youtube]` as the archetype
-(`state_of_initialize=STOP, state_of_switch_on=FG`: not launched at boot, only
-on user click). After the change, `[nbrowser]` is parsed into `m_manager` so
+`STOP` is already used by 14 apps in this same ini, with `[youtube]` as the
+archetype (`state_of_initialize=STOP, state_of_switch_on=FG`: not launched at
+boot, only on user click). After the change, `[nbrowser]` is parsed into
+`m_manager` so
 `__INI_ParseGID`'s 32-slot copy succeeds for all nine enabled SHORTCUT referrers;
 appmgr never spawns nbrowser at boot, and a shortcut activation (e.g. an
 AirPlay sender that hands off a URL) can still bring it up on demand.
@@ -169,16 +170,15 @@ appmgr v2.0.075 / libnam 1.2.18 binary across all three) sets `nbrowser=n`
 cleanly because it also sets `=n` on the 26 shortcut apps that reference
 nbrowser. Target and all referrers go together, so no dangling lookup is
 possible. Vizio's `nvt.app.n2200.ini` keeps `nbrowser=y`. Neither Vizio template
-exercises the bug, which is likely why it has survived into v2.0.141 (and
-likely earlier builds, though not checked).
+exercises the bug, which likely explains why it survived into v2.0.141;
+earlier builds were not checked.
 
-Philips's OEM customization keeps the 32 HbbTV shortcuts live even on models
-that deployments-at-rest don't exercise, which is what makes
-`[apps] nbrowser=n` unsafe on these units.
+Philips keeps the HbbTV shortcuts enabled in the stock ini, so nine enabled
+referrers point at `nbrowser` and `[apps] nbrowser=n` is unsafe on these units.
 
 ## 7. Hardening recommendation (vendor)
 
-Trivial, binary-ABI-neutral fix in `__INI_ParseGID`:
+Binary-ABI-neutral fix in `__INI_ParseGID`:
 
 ```c
 if (*(int*)(app + 8) == 2) {
@@ -227,7 +227,7 @@ on next boot and the stock ini is read.
 - **Not a security finding.** The crash needs write access to
   `nvt.app.ini` (or to the `/swdl/telnet/` override), which already requires
   root. It's a Novatek SDK robustness bug, not a vulnerability.
-- Observed on `v2.0.141` of `com.nvt.appmgr`. The byte-identical Vizio
-  v2.0.075 binary has the same decompiled control flow at the same offsets,
-  but Vizio's ini never triggers it (§6). Earlier Philips appmgr builds have
-  not been checked.
+- Observed on `v2.0.141` of `com.nvt.appmgr`. The Vizio v2.0.075 binary
+  (byte-identical across its three templates) has the same decompiled control
+  flow at the same offsets, but Vizio's ini never triggers it (§6). Earlier
+  Philips appmgr builds have not been checked.

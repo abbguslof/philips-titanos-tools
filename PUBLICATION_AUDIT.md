@@ -881,3 +881,33 @@ Checks:
   pass.
 
 Verdict: GO.
+
+## Addendum 2026-12-20 (PRs #25-#28 and issue #29)
+
+New material: docs 64-67 (`docs/research/64-libfwup-signature-verify-bypass-035-2026-12-14.md`,
+`docs/research/65-appmgr-shortcut-null-deref-stop-workaround-2026-12-18.md`,
+`docs/research/66-appmgr-debug-cli-unlock-stdin-eof-2026-12-18.md`,
+`docs/research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md`), the doc 59
+§6/§8 content-diff correction, `payloads/nbrowser_wrap.sh`, the
+`payloads/browser_wrap.sh` comment update, the Chrome DevTools guide section
+for 2023 `TPN236E`, and index, nav, model-row, STATE, CI, and changelog updates.
+
+Checks:
+- The new material is documentation and one reversible shell shim. No serial,
+  MAC, SSID, private IP, pairing credential, private key, vendor firmware, raw
+  capture, or device identifier is added. Doc 64 reproduces no key material;
+  doc 67 redacts all identifiers from issue #29.
+- Labels match `CONTRIBUTING.md`: doc 64 is marked **INFERRED** because the
+  weak-symbol bypass was not built or flashed; docs 65-67 are **REPORTED**
+  from the author's or field reporter's own hardware. The maintainer did not
+  reproduce notes 65-67.
+- Doc 59 now requires content diffs rather than manifest-only diffs. The
+  correction keeps the functional conclusions (the `/swdl` hook, OTA survival,
+  and `TIMGPKGVER40`) and changes only the 032 to 035 delta.
+- `payloads/nbrowser_wrap.sh` adds only `--remote-debugging-port=7788` for
+  `nbrowser`; the verified `--remote-debugging-address` behavior is not
+  overridden. It documents LAN exposure, the `! -i lo` DROP rule, and rollback.
+- The changelog is cut to 0.4.30; `pyproject.toml` is 0.4.30; test coverage is
+  127 tests; the unit suite, compile step, and shell syntax checks pass.
+
+Verdict: GO.

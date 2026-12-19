@@ -96,10 +96,14 @@ nav:
       - 50PUS7810/12 firmware integrity: research/57-firmware-integrity-chain-v010026-2026-12-12.md
       - 50PUS7810/12 custom firmware feasibility: research/58-custom-firmware-feasibility-v010026-2026-12-12.md
       - 50PUS7810/12 SWDL OTA persistence: research/59-swdl-override-persistence-ota-ver40-2026-12-13.md
-      - 50PUS7810/12 live raw eMMC 035: research/62-live-raw-emmc-at-rest-035-2026-12-14.md
-      - 50PUS7810/12 key handling TEE vs normal-world: research/63-key-handling-tee-vs-normalworld-ldpreload-035-2026-12-14.md
       - NAM generic shortcut launch: research/60-nam-generic-shortcut-local-launch-2026-12-14.md
       - Novatek native video HDR/rect-clip: research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md
+      - 50PUS7810/12 live raw eMMC 035: research/62-live-raw-emmc-at-rest-035-2026-12-14.md
+      - 50PUS7810/12 key handling TEE vs normal-world: research/63-key-handling-tee-vs-normalworld-ldpreload-035-2026-12-14.md
+      - 50PUS7810/12 libfwup signature verify: research/64-libfwup-signature-verify-bypass-035-2026-12-14.md
+      - 50PUS7810/12 appmgr SHORTCUT null-deref: research/65-appmgr-shortcut-null-deref-stop-workaround-2026-12-18.md
+      - 50PUS7810/12 appmgr debug CLI unlock: research/66-appmgr-debug-cli-unlock-stdin-eof-2026-12-18.md
+      - 43PUS7608/12 stick-free nbrowser CDP: research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md
       - Firmware container: research/03-firmware-container-timg-pimg-nfsb.md
       - Verified findings: research/12-verified-findings-and-dead-ends.md
   - Reference:

@@ -63,7 +63,7 @@ log under `evidence/`.
 ```bash
 python3 -m unittest discover tests
 python3 -m compileall -q tools tests
-sh -n payloads/autoroot.sh payloads/persist_root.sh
+sh -n payloads/autoroot.sh payloads/persist_root.sh payloads/browser_wrap.sh payloads/nbrowser_wrap.sh
 ```
 
 ## Pull requests

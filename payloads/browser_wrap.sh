@@ -26,9 +26,11 @@
 # run_browser.sh / nvt_opera*.sh before trusting it.
 #
 # Only the TPV Vewd/Opera engine (./bin/browser.out, the TV launcher UI) gets
-# the CDP flag. nbrowser and the simple/*.sh demos pass through unchanged
-# because they do not accept Chromium flags and the TV does not need CDP on
-# them.
+# the CDP flag. nbrowser and the simple/*.sh demos pass through unchanged.
+# TPN256E units do not need CDP on nbrowser. On 2023 TPN236E units the PHI
+# launcher is nbrowser; it accepts --remote-debugging-port=7788 but not
+# --remote-debugging-address on that build. Use payloads/nbrowser_wrap.sh and
+# docs/research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md for that path.
 #
 # PLEASE NOTE: this exposes CDP on port 9222 to every host on your LAN.
 # CDP permits full control of the launcher UI, including evaluating arbitrary

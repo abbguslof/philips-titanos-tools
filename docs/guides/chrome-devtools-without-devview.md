@@ -123,6 +123,24 @@ npx @puppeteer/browsers install chrome@134
 The CDP protocol itself keeps working on newer Chrome/Edge; only those two
 DevTools panels degrade.
 
+## 2023 TPN236E (`nbrowser` launcher)
+
+On the reported `43PUS7608/12` (`TPN236E`, `236.006.169.001`), the PHI launcher
+is `nbrowser`, not `./bin/browser.out`. `payloads/browser_wrap.sh` matches
+`*/browser.out` only and gives no CDP here. Use `payloads/nbrowser_wrap.sh`
+instead, on port `:7788`, and export it with the `exec /bin/sh` form:
+
+```sh
+if [ -x /mtd_rwarea/apdat/nbrowser_wrap.sh ] && [ ! -f /mtd_rwarea/apdat/nbrowser_wrap_off ]; then
+    export WRAPPER="exec /bin/sh /mtd_rwarea/apdat/nbrowser_wrap.sh"
+fi
+```
+
+Do not pass `--remote-debugging-address` to `nbrowser` on this build; it stops
+the launcher from starting. The vendor INPUT chain already accepts tcp 7788 and
+9222; see [doc 67](../research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md)
+for the four pitfalls, the LAN lock rule, and the rollback.
+
 ## Rollback
 
 ```sh

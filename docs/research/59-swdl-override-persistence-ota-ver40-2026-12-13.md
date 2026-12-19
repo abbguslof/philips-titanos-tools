@@ -104,28 +104,51 @@ consistent with consolidation, not an anti-mod measure.
   `1541533efb2c7571194d557239ddf8ec2b20ff476c785da0244b24458ecd8b35`. The binary
   is not committed (ADR 0005).
 
-## 6. 035 content is 032 plus four files (post-decryption diff)
+## 6. 035 is a full rebuild of 032 (post-decryption content diff)
+
+> **Correction (2026-12-16).** An earlier revision of this section claimed
+> "035 = 032 + four files" and that `ap`/`apext` were byte-identical. That was
+> from a **manifest-only diff** (path + size), which misses same-size
+> recompiles. A **content diff** (`diff -rq` on fully-extracted trees) gives the
+> numbers below. The functional conclusions of this note (the `/swdl` hook, OTA
+> survival, and the VER40 format) are unaffected; only the 032→035 delta
+> characterisation is corrected.
 
 Decrypting the 035 VER40 package and comparing its filesystems against the
-classic 032 package (both reduced to SquashFS) shows 035 is a **micro-update
-over 032**:
+classic 032 package (both reduced to SquashFS):
 
-| Partition | 032 → 035 |
+| Partition | 032 → 035 (content diff) |
 |-----------|-----------|
-| fs (rootfs) | **byte-identical** — 2290 files, 0 changed/added/removed (same SELinux policy, same libs) |
-| apext (Vewd engines) | **byte-identical** — 27933 files, 0 changed (Vewd 4.24.3/4.25.0, Chromium 122/124 unchanged) |
-| ap (board) | **only 4 files changed**, 0 added/removed |
+| fs (rootfs) | **byte-identical** — 2290 entries, 0 changed/added/removed (same SELinux policy, same libs) |
+| apext (Vewd engines) | manifest identical (27933 entries, same names/sizes/mtimes) but **not byte-identical**: `com.tpv.opera/bin/browser.out` changed (same size 662,516 B, sha256 `e3c17863…` → `48c93e45…`, new GNU build ID; new strings around session-suspend / media-player-stop / CMP-token handling). Vewd 4.24.3/4.25.0, Chromium 122/124 version strings unchanged. |
+| ap (board) | **45 files differ**, 0 added/removed |
 
-The four `ap` changes are small: `modules/ndp_pq.ko` (+8 B, picture-quality
-kernel module), `lib/nettv/libnettvp.so` (+8 B), and two Ambilight UI animations
-(`mframework/webui/PHI/page/pages/ambilight/{aurora,sunRise}.js`). The **kernel
-is also unchanged** (same `6.1.124-…-ab6` build across 026/032/035).
+Only **4** of the 45 `ap` files changed *size* (`modules/ndp_pq.ko`,
+`lib/nettv/libnettvp.so`, and the Ambilight UI animations
+`mframework/webui/PHI/page/pages/ambilight/{aurora,sunRise}.js`) — which is why a
+size-only diff saw just those. The other **41 have the same size but different
+content**: 15 further kernel modules (`mali.ko`, `kteeclient.ko`, `ndp_*.ko`
+except `ndp_pq.ko`, `8192fu.ko`, …) relinked with new build IDs, 16 libraries
+(`libmgr_cust.so`, `libplat.so`, `libnui.so`, `libidtv.so`, `nettv/libtnif.so`,
+…), 4 binaries (`bin/JsApp`, `bin/nvtpng`, `bin/usb2uart`,
+`com.nvt.sambatv/sambatv_test`), the web-UI `index.html`, and 5 build-metadata
+files. (So the 45 = 4 size-changed + 15 modules + 16 libs + 4 bins + 1 web +
+5 metadata; `ndp_pq.ko` and `nettv/libnettvp.so` are counted in the size-changed
+4, not here.) The metadata moves the **SDK `…PPR5.027` → `…PPR5.028`** and the
+build date `2026/10/20 15:55` → **`2026/11/27 12:07`**.
 
-So the substantive change was 026→032 (§4); **035 ≈ 032 + an Ambilight/PQ/NetTV
-tweak**. Note the package *format* changed (032 classic with unencrypted
-payloads → 035 `TIMGPKGVER40` with AES-encrypted payloads) while the decrypted
-content stayed nearly identical — i.e. the OTA packaging moved to encrypted
-VER40 independently of the firmware content.
+The Linux **kernel image is effectively unchanged** (same `6.1.124-…-ab6`; uImage
+header, date and declared size identical across 026↔035). The payload is
+byte-identical except a 268-byte tail — the last 8 bytes of the declared payload
+plus the 260-byte trailer after it — a packaging quirk, not a code change;
+032↔035 is in the same date/size family. The module *vermagic* is unchanged, but
+the modules themselves were **relinked** (new build IDs) as part of the rebuild.
+
+So 035 is **not** "032 plus a few cosmetic files": it is a **full rebuild of the
+032 source tree** under a newer SDK, with a functional `browser.out` change, even
+though most binaries are byte-for-byte-sized rebuild noise. The package *format*
+also changed (032 classic/unencrypted payloads → 035 `TIMGPKGVER40` with
+AES-encrypted payloads).
 
 ## 7. libmali unchanged
 
@@ -139,8 +162,10 @@ change), not new GPU capability.
 - Parse/extract: `tools/firmware/parse_timg.py` handles both classic and VER40
   containers (walk-validation on VER40). Classic fs partitions extract straight
   to SquashFS; VER40 payloads need the `libfwup` AES key (or `unixtract`).
-- Diff: extract ap0/fs0/apext0 from two builds; compare file manifests
-  (path+size) and specific binaries/configs.
+- Diff: extract ap0/fs0/apext0 from two builds and compare **content**
+  (`diff -rq` on the extracted trees + per-file sha256), not just file manifests
+  (path+size) — a manifest-only diff misses same-size recompiles (see §6
+  correction).
 - Persistence: place an executable at `/swdl/telnet/telnetd`; the stock
   `run_custom_impl.sh` runs it as root in `initrc_t` at early boot.
 

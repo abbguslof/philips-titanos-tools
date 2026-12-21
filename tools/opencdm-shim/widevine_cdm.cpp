@@ -449,6 +449,50 @@ extern "C" int wv_generate_request(const char* sid, uint32_t sid_len,
     return rc;
 }
 
+extern "C" int wv_update(const char* sid, uint32_t sid_len,
+                         const uint8_t* resp, uint32_t resp_len) {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    if (!g_cdm || !sid) return -1;
+    void** vt = *static_cast<void***>(g_cdm);
+    typedef int (*fn_t)(void*, const stdstr_t*, const stdstr_t*);
+    fn_t fn = reinterpret_cast<fn_t>(vt[21]);
+    stdstr_t ssid, body;
+    mkbytes(&ssid, reinterpret_cast<const uint8_t*>(sid), sid_len);
+    mkbytes(&body, resp, resp_len);
+    int rc = fn(g_cdm, &ssid, &body);
+    std::fprintf(stderr, "[wv] Cdm::update(%u bytes) = %d\n", resp_len, rc);
+    if (ssid.dataplus != ssid.local) std::free(ssid.dataplus);
+    if (body.dataplus != body.local) std::free(body.dataplus);
+    return rc;
+}
+
+/* std::map<std::string, KeyStatus> ABI: too much to reproduce by hand just to
+ * marshal key statuses back out. Easier to call getKeyStatuses with a fresh
+ * empty map object and read its entries via libstdc++'s red-black-tree layout
+ * — which is exactly what M1 avoided. Keep this as a TODO and surface pending
+ * to WPE instead; EME's first pass only needs to know "some key is usable",
+ * which the key_update_callback already signals from onKeyStatusesChange. */
+extern "C" int wv_get_key_statuses(const char* sid, uint32_t sid_len,
+                                   uint8_t* buf, uint32_t buf_cap, uint32_t* out_len) {
+    (void)sid; (void)sid_len; (void)buf; (void)buf_cap;
+    if (out_len) *out_len = 0;
+    return -1;  /* unsupported for now */
+}
+
+extern "C" int wv_close_session(const char* sid, uint32_t sid_len) {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    if (!g_cdm || !sid) return -1;
+    void** vt = *static_cast<void***>(g_cdm);
+    typedef int (*fn_t)(void*, const stdstr_t*);
+    fn_t fn = reinterpret_cast<fn_t>(vt[27]);
+    stdstr_t ssid;
+    mkbytes(&ssid, reinterpret_cast<const uint8_t*>(sid), sid_len);
+    int rc = fn(g_cdm, &ssid);
+    std::fprintf(stderr, "[wv] Cdm::close = %d\n", rc);
+    if (ssid.dataplus != ssid.local) std::free(ssid.dataplus);
+    return rc;
+}
+
 extern "C" void wv_global_shutdown() {
     std::lock_guard<std::mutex> lk(g_mtx);
     /* We don't dlclose — CDM singleton init is expensive and dlclose during

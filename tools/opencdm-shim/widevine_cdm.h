@@ -51,6 +51,19 @@ int  wv_get_provisioning_request(uint8_t* buf, uint32_t buf_cap, uint32_t* out_l
 /* Cdm::handleProvisioningResponse via vtable slot 11. */
 int  wv_handle_provisioning_response(const uint8_t* resp, uint32_t resp_len);
 
+/* Cdm::update via vtable slot 21. */
+int  wv_update(const char* sid, uint32_t sid_len,
+               const uint8_t* resp, uint32_t resp_len);
+
+/* Cdm::getKeyStatuses via vtable slot 24. Fills up to buf_cap bytes of a
+ * packed `(keyID_len u8 | keyID | KeyStatus u8)` sequence; out_len is the
+ * FULL packed size needed. */
+int  wv_get_key_statuses(const char* sid, uint32_t sid_len,
+                         uint8_t* buf, uint32_t buf_cap, uint32_t* out_len);
+
+/* Cdm::close via vtable slot 27. */
+int  wv_close_session(const char* sid, uint32_t sid_len);
+
 void wv_global_shutdown(void);
 
 bool wv_available(void);

@@ -397,9 +397,23 @@ OpenCDMError opencdm_session_update(OpenCDMSession* session,
     }
 
     /* Normal license-response path. */
-    /* TODO(M4.2+): Cdm::update(sessionId, std::string(response, responseLength));
-     * then query getKeyStatuses and invoke key_update_callback per keyID. */
-    (void)response; (void)responseLength;
+    if (wv_available() && !s->sessionId.empty()) {
+        int rc = wv_update(s->sessionId.c_str(),
+                           static_cast<uint32_t>(s->sessionId.size()),
+                           response, responseLength);
+        if (rc != 0) {
+            if (s->cb.error_message_callback) {
+                char msg[64];
+                std::snprintf(msg, sizeof msg, "Cdm::update failed rc=%d", rc);
+                s->cb.error_message_callback(wrap(s), s->userData, msg);
+            }
+            return ERROR_FAIL;
+        }
+        /* onKeyStatusesChange may have fired from the CDM during update; WPE's
+         * ParsedResponseMessage in CDMProxyThunder listens for keys_updated.
+         * We also expose one synthetic keys_updated so the state machine
+         * progresses even if the CDM doesn't post one. */
+    }
     if (s->cb.keys_updated_callback)
         s->cb.keys_updated_callback(wrap(s), s->userData);
     return ERROR_NONE;
@@ -412,7 +426,13 @@ OpenCDMError opencdm_session_load(OpenCDMSession* session) {
 
 OpenCDMError opencdm_session_close(OpenCDMSession* session) {
     shim_log("session_close(%p)", session);
-    return session ? ERROR_NONE : ERROR_INVALID_ARG;
+    if (!session) return ERROR_INVALID_ARG;
+    auto* s = ref(session);
+    if (wv_available() && !s->sessionId.empty() && !s->needs_provisioning) {
+        (void)wv_close_session(s->sessionId.c_str(),
+                               static_cast<uint32_t>(s->sessionId.size()));
+    }
+    return ERROR_NONE;
 }
 
 OpenCDMError opencdm_session_remove(OpenCDMSession* session) {

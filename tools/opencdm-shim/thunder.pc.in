@@ -6,5 +6,5 @@ includedir=${prefix}/include
 Name: thunder
 Description: OpenCDM / Thunder shim for WPE WebKit EME on TPN256E
 Version: 0.1.0
-Libs: -L${libdir} -lThunder
+Libs: -L${libdir} -locdm
 Cflags: -I${includedir}

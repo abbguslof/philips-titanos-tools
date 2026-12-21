@@ -1,8 +1,13 @@
 # opencdm-shim — Thunder/OpenCDM bridge over the stock Widevine CE CDM
 
-A small libThunder.so that makes WPE WebKit's ENABLE_THUNDER=ON EME path
+A small `libocdm.so.0` that makes WPE WebKit's ENABLE_THUNDER=ON EME path
 usable with the TV's existing Widevine CE CDM 16.3/16.4 TA (Philips TPN256E,
 Novatek NT72690). No Thunder framework, no OpenCDM upstream library.
+
+The library name is `ocdm` (not `thunder`) because that's what WPE's
+`Source/cmake/FindThunder.cmake` searches for (`find_library(... NAMES ocdm)`);
+`thunder` is only the pkg-config module name (`pkg_check_modules(PC_THUNDER
+QUIET thunder)`), matching upstream Thunder/OpenCDM naming.
 
 The shim:
 

@@ -43,7 +43,8 @@ Companion repo artifacts in `tools/opencdm-shim/`.
 Derived from WPE WebKit 2.42.5 source (`Source/WebCore/platform/graphics/`
 `gstreamer/eme/CDMThunder.{h,cpp}`, `CDMProxyThunder.{h,cpp}`,
 `WebKitThunderDecryptorGStreamer.cpp`, `CDMOpenCDMTypes.h`). Exactly 15
-C symbols plus one GStreamer-aware entry from `open_cdm_adapter.h`:
+C symbols: 14 from `open_cdm.h` and one GStreamer-aware entry from
+`open_cdm_adapter.h`:
 
 ```
 OpenCDMError  opencdm_is_type_supported(const char* ks, const char* mime)

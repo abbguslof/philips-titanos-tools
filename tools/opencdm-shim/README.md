@@ -11,8 +11,8 @@ QUIET thunder)`), matching upstream Thunder/OpenCDM naming.
 
 The shim:
 
-- Exports the 15 `opencdm_*` C symbols WPE WebKit 2.42.5 links against, plus
-  `opencdm_gstreamer_session_decrypt`.
+- Exports the 15 `opencdm_*` C symbols WPE WebKit 2.42.5 links against: 14
+  from `open_cdm.h` and `opencdm_gstreamer_session_decrypt`.
 - Loads `libwvsrvapi.so` + `libwidevine_ce_cdm_shared.so` lazily and maps
   each OpenCDM session onto one `widevine::Cdm` session.
 - Gets the device certificate itself the first time a session needs one

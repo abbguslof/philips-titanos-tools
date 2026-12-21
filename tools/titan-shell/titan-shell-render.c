@@ -102,9 +102,24 @@ static WebKitWebContext*     (*webkit_web_context_new)(void) = NULL;
 static WebKitWebViewBackend* (*webkit_web_view_backend_new)(wpe_view_backend*, void*, void*) = NULL;
 static WebKitWebView*        (*webkit_web_view_new_with_context)(WebKitWebViewBackend*, WebKitWebContext*) = NULL;
 static void                  (*webkit_web_view_load_uri)(WebKitWebView*, const char*) = NULL;
+
+/* WebKitSettings — need these to enable EME at runtime even when the build has
+ * ENABLE_ENCRYPTED_MEDIA=ON + ENABLE_THUNDER=ON (the compile flag only makes
+ * the code path AVAILABLE; a page's view must still opt in). */
+typedef void WebKitSettings;
+static WebKitSettings*       (*webkit_web_view_get_settings)(WebKitWebView*) = NULL;
+static void                  (*webkit_settings_set_enable_encrypted_media)(WebKitSettings*, int) = NULL;
+static void                  (*webkit_settings_set_enable_mediasource)(WebKitSettings*, int) = NULL;
+static void                  (*webkit_settings_set_enable_write_console_messages_to_stdout)(WebKitSettings*, int) = NULL;
 static double                (*webkit_web_view_get_estimated_load_progress)(WebKitWebView*) = NULL;
 static int                   (*webkit_web_view_is_loading)(WebKitWebView*) = NULL;
 static const char*           (*webkit_web_view_get_uri)(WebKitWebView*) = NULL;
+static const char*           (*webkit_web_view_get_title)(WebKitWebView*) = NULL;
+
+/* Permission-request handling (EME needs an explicit allow). */
+typedef void WebKitPermissionRequest;
+static void                  (*webkit_permission_request_allow)(WebKitPermissionRequest*) = NULL;
+static void                  (*webkit_permission_request_deny)(WebKitPermissionRequest*) = NULL;
 
 /* GObject signals */
 typedef void (*GCallback)(void);
@@ -174,6 +189,44 @@ static void on_load_failed(WebKitWebView *v, int event, char *uri, void *err, vo
 static void on_web_process_terminated(WebKitWebView *v, int reason, void *data) {
     (void)v; (void)data;
     printf("  [web-process-terminated] reason=%d\n", reason);
+}
+
+static void on_title_changed(WebKitWebView *v, void *pspec, void *data) {
+    (void)pspec; (void)data;
+    const char *t = webkit_web_view_get_title ? webkit_web_view_get_title(v) : NULL;
+    printf("  [title] %s\n", t ? t : "(null)");
+}
+
+/* WebKit's default permission-request handler denies everything except
+ * pointer lock, so without a handler requestMediaKeySystemAccess rejects
+ * with NotSupportedError. Allow that one request type; deny every other
+ * (camera, microphone, geolocation, notifications, ...). */
+typedef unsigned long GType;
+static GType       (*webkit_media_key_system_permission_request_get_type)(void) = NULL;
+static int         (*g_type_check_instance_is_a)(void *, GType) = NULL;
+static const char* (*g_type_name)(GType) = NULL;
+
+static int on_permission_request(WebKitWebView *v, WebKitPermissionRequest *req, void *data) {
+    (void)v; (void)data;
+    /* G_TYPE_FROM_INSTANCE inlined: GTypeInstance = { GTypeClass *g_class; },
+     * GTypeClass = { GType g_type; ... }. Only used for the log line. */
+    const char *tn = "?";
+    GType t = 0;
+    if (req) {
+        void *g_class = *(void**)req;
+        if (g_class) t = *(GType*)g_class;
+    }
+    if (g_type_name && t) tn = g_type_name(t);
+
+    int is_eme = req && webkit_media_key_system_permission_request_get_type && g_type_check_instance_is_a
+        && g_type_check_instance_is_a(req, webkit_media_key_system_permission_request_get_type());
+    printf("  [permission-request] %s -> %s\n", tn, is_eme ? "allow" : "deny");
+    if (is_eme) {
+        if (webkit_permission_request_allow) webkit_permission_request_allow(req);
+    } else if (webkit_permission_request_deny) {
+        webkit_permission_request_deny(req);
+    }
+    return 1;  /* TRUE: handled, so the default handler does not run */
 }
 
 #define RESOLVE(h, name) do { name = dlsym(h, #name); if (!name) printf("  dlsym MISS %s\n", #name); } while(0)
@@ -322,11 +375,21 @@ int main(int argc, char **argv) {
     RESOLVE(libwk,  webkit_web_view_backend_new);
     RESOLVE(libwk,  webkit_web_view_new_with_context);
     RESOLVE(libwk,  webkit_web_view_load_uri);
+    RESOLVE_OPT(libwk, webkit_web_view_get_settings);
+    RESOLVE_OPT(libwk, webkit_settings_set_enable_encrypted_media);
+    RESOLVE_OPT(libwk, webkit_settings_set_enable_mediasource);
+    RESOLVE_OPT(libwk, webkit_settings_set_enable_write_console_messages_to_stdout);
     RESOLVE_OPT(libwk, webkit_web_view_get_estimated_load_progress);
     RESOLVE_OPT(libwk, webkit_web_view_is_loading);
     RESOLVE_OPT(libwk, webkit_web_view_get_uri);
+    RESOLVE_OPT(libwk, webkit_web_view_get_title);
+    RESOLVE_OPT(libwk, webkit_permission_request_allow);
+    RESOLVE_OPT(libwk, webkit_permission_request_deny);
     g_signal_connect_data = (g_signal_connect_data_t)dlsym(gobj, "g_signal_connect_data");
     if (!g_signal_connect_data) printf("  dlsym MISS g_signal_connect_data\n");
+    g_type_name = (const char* (*)(GType))dlsym(gobj, "g_type_name");
+    g_type_check_instance_is_a = (int (*)(void*, GType))dlsym(gobj, "g_type_check_instance_is_a");
+    RESOLVE_OPT(libwk, webkit_media_key_system_permission_request_get_type);
 
     if (!(wl_display_connect && eglGetDisplay && eglInitialize
           && wpe_loader_init && wpe_fdo_initialize_for_egl_display
@@ -454,6 +517,19 @@ int main(int argc, char **argv) {
     g_view = view;
     print_meminfo("view-new");
 
+    /* Opt the view into EME + MSE. The ENABLE_ENCRYPTED_MEDIA build flag
+     * makes the code paths AVAILABLE; this setting lets a page CALL them. */
+    if (webkit_web_view_get_settings
+        && webkit_settings_set_enable_encrypted_media
+        && webkit_settings_set_enable_mediasource) {
+        WebKitSettings *settings = webkit_web_view_get_settings(view);
+        webkit_settings_set_enable_encrypted_media(settings, 1);
+        webkit_settings_set_enable_mediasource(settings, 1);
+        if (webkit_settings_set_enable_write_console_messages_to_stdout)
+            webkit_settings_set_enable_write_console_messages_to_stdout(settings, 1);
+        printf("  enabled EME + MSE + console-to-stdout on WebKitSettings=%p\n", settings);
+    }
+
     if (g_signal_connect_data) {
         g_signal_connect_data(view, "load-changed",
             (GCallback)on_load_changed, NULL, NULL, 0);
@@ -461,7 +537,11 @@ int main(int argc, char **argv) {
             (GCallback)on_load_failed, NULL, NULL, 0);
         g_signal_connect_data(view, "web-process-terminated",
             (GCallback)on_web_process_terminated, NULL, NULL, 0);
-        printf("  [signals] load-changed/load-failed/web-process-terminated connected\n");
+        g_signal_connect_data(view, "notify::title",
+            (GCallback)on_title_changed, NULL, NULL, 0);
+        g_signal_connect_data(view, "permission-request",
+            (GCallback)on_permission_request, NULL, NULL, 0);
+        printf("  [signals] load-changed/load-failed/web-process-terminated/notify::title/permission-request connected\n");
     }
 
     webkit_web_view_load_uri(view, test_url);

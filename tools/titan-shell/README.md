@@ -20,7 +20,10 @@ and its [runtime release](https://github.com/teepean/philips-titanos-tools/relea
 - `titan-shell-render.c` — M3.3 harness. Brings up a WPE WebView, loads a URL,
   and reports first-frame delivery via either `export_fdo_egl_image` (EGL path,
   Mali) or `export_shm_buffer` (SHM fallback, Mesa swrast). Supports both modes
-  via `TITAN_RENDER_SHM=1`.
+  via `TITAN_RENDER_SHM=1`. It also opts the view into EME and MSE, prints the
+  page's console output and title changes, and answers permission requests:
+  the media-key-system request is allowed (WebKit denies it by default, which
+  makes `requestMediaKeySystemAccess` reject) and every other kind is denied.
 - `titan-shell.c` — M3.1 skeleton. Opens the stock Titan `BRPXY` MQ/SHM
   surfaces, wires a first batch of `feapi_*` stubs. Ground truth for the IPC
   shape; useful as a starting point for a replacement Opera-equivalent.

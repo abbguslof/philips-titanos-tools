@@ -115,7 +115,7 @@ VERIFIED on the same TV (2026-12-21). Keys on this TV never go through Wayland o
 - **`input/titan-keymap.c`:** maps the remote's key symbols to libwpe keysyms.
 - **`input/nam-keydump.c`:** a probe that prints what appmgr sends.
 - **In the launcher:** `tools/titan-shell/titan-shell-render.c` uses both when `TITAN_RENDER_NAM_APP=<name>` is set in direct mode and dispatches keys with `wpe_view_backend_dispatch_keyboard_event`. EXIT gives the foreground back; a background or kill state ends the run.
-- **`phi-hook/titan-home.js`:** a script for the TV's own UI page ("PHI") that makes the remote's Home switch the shell's appmgr slot on. A second Home within 0.8 s switches the shell off and runs the stock Home. It stays stock when its kill-switch file exists or anything fails.
+- **`phi-hook/titan-home.js`:** a script for the TV's own UI page ("PHI") that makes the shell the home screen. It switches the shell's appmgr slot on for Home, for PHI's own requests to show its launcher (all of them end in one call, `RpcAppsWakeup` for `saphilauncher`/`homelauncher`), at power-on and after waking from standby when the TV comes up on the home or internet source. A second Home within 0.8 s switches the shell off and runs the stock home, which then stays until the next single Home. It stays stock during first-run setup, until the terms of use are accepted, when its kill-switch file exists, or when anything fails; a watchdog falls back to the stock home if the shell is gone and the TV's UI is back in front.
 
 What the TV showed:
 
@@ -140,6 +140,8 @@ What the TV showed:
 - **Keys the app never sees:** volume (the firmware handles it and draws its slider) and Home (the TV's UI handles it, hence the hook).
 - **Window order 4.** The TV UI's window sits at order 5 and is transparent while an app is in the foreground, so its overlays (volume slider, on-screen digits) show over a page at order 4. At order 7 the page covers them.
 - **Home with the shell already in front:** appmgr re-sends the foreground state. Double Home: appmgr sends the kill state and the stock home returns.
+- **Power-on:** with the hook installed, a cold boot shows the stock home while the TV's UI starts, then the shell's home page.
+- **Starting an app from the shell:** appmgr sends the shell the kill state; while the app is in front the TV's UI (`idtv`) reports state 2 and the shell's slot state 0.
 
 Installing the hook: copy `titan-home.js` next to the UI page copy's `index.html` (`/swdl/UI/page/`, which the stock boot script mounts over the firmware's page), give it the neighbours' SELinux label (`default_t`), add `<script src="titan-home.js"></script>` before `</body>`, and cold boot. Keep the original `index.html`. Kill switch: `/mtd_rwarea/apdat/titan-shell/home-hook.disabled`.
 

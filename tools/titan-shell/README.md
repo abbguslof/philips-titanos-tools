@@ -25,23 +25,27 @@ direct rendering is in `tools/wpebackend-titan`.
 | Widevine + MSE (Shaka "Angel One" VP9 576p) | plays; decoder in non-secure mode (`Secured = 0`) |
 | AAC audio | software decode to ALSA (`hw:0,1` through the firmware's dmix) |
 | Remote control | started by the app manager in a spare slot, the page gets arrows, OK, Back, digits and channel keys as DOM key events; the Home button opens it through a hook in the TV's UI page (see `tools/wpebackend-titan`) |
+| Home screen | with the hook installed the shell's home page comes up at power-on and on Home; double Home gives the stock home |
+| Starting the TV's apps | the home page asks the app manager to switch an app on (`test-pages/home-test.html`, Netflix tile); the app comes to the front and the shell is closed |
 | Video size and aspect ratio | a 3840x2160 file reports 3840x2160 and a 640x480 file 640x480 (WebKit patch 0012); 4:3 video is pillarboxed inside the page's rectangle |
 | 4K60 at 60 Mbit/s over Wi-Fi | bursts of dropped frames while the stock UI runs (CPU saturated); 0 drops at 20 Mbit/s |
 
-OPEN: a launcher page, what shows at power-on, secure (L1) decode path, HDR
-signalling, Dolby audio, an error instead of a hang for an unsupported stream.
+OPEN: a real launcher page, returning to the shell when an app exits, hosting
+the TV's own UI pages in the shell, secure (L1) decode path, HDR signalling,
+Dolby audio, an error instead of a hang for an unsupported stream.
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | `titan-shell-render.c`, `present.c`, `present.h` | the launcher `titan-render`; `present.c` is the older path that shows WPEBackend-fdo frames in a window of its own |
+| `namapps.c`, `namapps.h` | asks the TV's app manager for an app's state and to switch an app on, for the home page's app tiles |
 | `gst-titanvideosink.c` | GStreamer bin `titanvideosink`: vendor decoder + vendor video-plane sink behind WebKit's hole punch |
 | `mali-nodelay.c` | `LD_PRELOAD` shim that skips an unconditional 10 ms sleep in the vendor libmali's buffer swap |
 | `nvtcompat.c` | one stub symbol so the vendor GStreamer plugins load in GStreamer 1.22 |
 | `wl-shot.c` | screenshot of what the stock Weston composites (graphics layer only; not for protected content) |
-| `tools/` | run scripts (they `ssh tv`), kernel-log capture, a range-capable test server, the vendor plugin environment, and `demo1-shell.sh`, the script the TV's app manager starts for the shell's slot |
-| `test-pages/` | plain test pages: page animation, file playback, MSE audio+video, EME, JS benchmark, cross-site navigation, remote-control keys |
+| `tools/` | run scripts (they `ssh tv`), kernel-log capture, a range-capable test server, the vendor plugin environment, `demo1-shell.sh` (the script the TV's app manager starts for the shell's slot), `namprobe.c` (app states from the app manager), `cdp_eval.py`/`cdp_console.py` (read a DevTools target), `wshandshake.c` (one WebSocket opening handshake) |
+| `test-pages/` | plain test pages: page animation, file playback, MSE audio+video, EME, JS benchmark, cross-site navigation, remote-control keys, and `home-test.html`, a placeholder home page with app and test tiles |
 
 ## Why the video path is built this way
 
@@ -71,6 +75,10 @@ Each of these cost a debugging round on the TV:
 - **Stock windows.** The stock launcher's window lies between the page and the
   video plane. For tests `tools/hide_stock_windows.sh` makes it transparent
   for a set time with the firmware's own `nvt-wlc -a` and restores it.
+- **Clean environment.** The app manager passes the firmware's own GStreamer
+  settings to what it starts; with them WebKit loads the firmware's GStreamer
+  1.18 plugins and media fails (`element qtdemux not found`). `demo1-shell.sh`
+  starts the shell with `env -i`.
 - **Frozen plugin cache.** Run with `GST_REGISTRY_UPDATE=no` and rebuild the
   cache with `tools/rebuild_gst_registry.sh`: a cache rebuilt inside a WPE run
   once blacklisted the OpenGL plugin.
@@ -85,7 +93,7 @@ SYS=$BR/output/host/arm-buildroot-linux-gnueabihf/sysroot
 
 IN=../wpebackend-titan/input
 $CC -O2 -Wall -Wextra --sysroot=$SYS -I$IN -I$SYS/usr/include/wpe-1.0 -o titan-render \
-    titan-shell-render.c present.c $IN/namkeys.c $IN/titan-keymap.c \
+    titan-shell-render.c present.c namapps.c $IN/namkeys.c $IN/titan-keymap.c \
     -ldl -lpthread -lwayland-client -lwayland-egl -lEGL -lGLESv2
 $CC -O2 -Wall -Wextra -shared -fPIC -fno-builtin-printf -o libmali-nodelay.so mali-nodelay.c -ldl
 $CC -O2 -Wall -Wextra -shared -fPIC -o libnvtcompat.so nvtcompat.c
@@ -145,8 +153,9 @@ ffmpeg -i sync.mp4 -vn -c:a copy -movflags +empty_moov+default_base_moof -frag_d
 | `TITAN_RENDER_PSON=1` | keep WebKit's process swap on navigation (off by default in direct mode) |
 | `TITAN_RENDER_AUTOPLAY=0` | WebKit's default autoplay policy (the harness allows autoplay with sound) |
 | `TITAN_RENDER_PRESENT=1`, `TITAN_RENDER_ALPHA=1` | the older fdo path: show frames in a window of our own, keep page alpha |
-| `TITAN_RENDER_TIMEOUT_MS` | quit after this long |
-| `TITAN_RENDER_NAM_APP=<name>` | direct mode: register with the TV's app manager and take remote keys from it (the process must have been started by the app manager; `tools/demo1-shell.sh` is the run script for its slot) |
+| `TITAN_RENDER_TIMEOUT_MS` | quit after this long; `0` = no limit (the run then ends when the app manager sends background or kill) |
+| `TITAN_RENDER_NAM_APP=<name>` | direct mode: register with the TV's app manager and take remote keys from it (the process must have been started by the app manager; `tools/demo1-shell.sh` is the run script for its slot). Home while the shell is in front reloads the page given on the command line |
+| `TITAN_RENDER_APPS=<name,...>` | the TV apps (`nvt.app.ini` names) the home page may query and switch on through `window.webkit.messageHandlers.titan` (`"apps?"`, `"launch:<name>"`); only pages from the home page's origin are listened to |
 | `WEBKIT_GST_HOLEPUNCH_SINK=titanvideosink` | hardware video behind the page |
 | `TITAN_VIDEO_SINK_INNER`, `TITAN_VIDEO_DECODER` | inner sink and decoder of the bin (`fakevideosink` discards frames; `none` = no decoder) |
 | `TITAN_VIDEO_VIEW_SIZE`, `TITAN_VIDEO_PANEL_SIZE` | page size and video-plane size for the rectangle scaling |

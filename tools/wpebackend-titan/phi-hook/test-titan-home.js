@@ -17,10 +17,11 @@ function check(cond, msg) {
 
 function makePhi(opts) {
     opts = opts || {};
-    const calls = { on: [], off: [], exit: [], stock: [], fileCheck: [] };
+    const calls = { on: [], off: [], exit: [], stock: [], fileCheck: [], wakeup: [], subscribe: [], state: [] };
     let clock = 1000;
     const listeners = {};
-    const shim = { checkAndStartLauncher: (e) => calls.stock.push(e) };
+    const shim = { checkAndStartLauncher: (e) => calls.stock.push(e), isStarted: opts.shimStarted !== false };
+    const subs = {};
     const win = {
         VK_HOME: 'VK_HOME',
         Pages: { shim: 'base/shim' },
@@ -34,6 +35,8 @@ function makePhi(opts) {
         console: { log() {} },
     };
     const pendingOn = [];
+    const pendingTou = [];
+    const pendingKill = [];
     if (!opts.noSwitchOn) {
         win.RpcSystemSwitchOnProcess = (a) => {
             calls.on.push(a);
@@ -48,7 +51,36 @@ function makePhi(opts) {
     };
     win.RpcSystemCheckFileExist = (a) => {
         calls.fileCheck.push(a);
+        const file = a && a.params && a.params.filePath;
+        if (file === '/mnt/browser/tou/accepted_tou') {
+            if (opts.touPending) return new Promise(() => {});
+            if (opts.touLate) return new Promise((resolve) => pendingTou.push(() => resolve({ isFileExist: 1 })));
+            return Promise.resolve({ isFileExist: opts.tou === false ? 0 : 1 });
+        }
+        if (opts.killPending) return new Promise(() => {});
+        if (opts.killLate) return new Promise((resolve) => pendingKill.push(() => resolve({ isFileExist: opts.killSwitch ? 1 : 0 })));
         return Promise.resolve({ isFileExist: opts.killSwitch ? 1 : 0 });
+    };
+    // PHI's own launcher request; the result PHI's appsWakeupHandle reads.
+    win.RpcAppsWakeup = (a) => {
+        calls.wakeup.push(a);
+        return Promise.resolve({ result: 0, original: true });
+    };
+    if (opts.virgin) win.IS_VIRGIN = true;
+    if (opts.sourceType !== undefined) win.RpcSourceGet = () => Promise.resolve({ type: opts.sourceType });
+    if (opts.processState !== undefined || opts.processStates !== undefined) {
+        win.RpcSystemGetProcessState = (a) => {
+            calls.state.push(a);
+            const name = a && a.params && a.params.name;
+            const states = opts.processStates || {};
+            if (states[name] === 'reject') return Promise.reject(new Error('no answer'));
+            if (states[name] === 'none') return Promise.resolve(undefined);
+            return Promise.resolve({ state: name in states ? states[name] : opts.processState });
+        };
+    }
+    win.RpcSubscribe = (map) => {
+        calls.subscribe.push(Object.keys(map));
+        for (const k of Object.keys(map)) (subs[k] = subs[k] || []).push(map[k]);
     };
     // Fake timers on the fake clock: advance() runs what falls due.
     let timers = [];
@@ -88,7 +120,9 @@ function makePhi(opts) {
         return e;
     }
     return {
-        calls, listeners, fire, pendingOn,
+        calls, listeners, fire, pendingOn, pendingTou, pendingKill, shim, subs, win,
+        notify(method, data) { for (const fn of subs[method] || []) fn({ data: data || {} }); },
+        async settleAll() { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); },
         advance(ms) { clock += ms; runDue(); },
         settle() { return new Promise((r) => setImmediate(r)); },
     };
@@ -237,12 +271,307 @@ async function testWithoutTheRpcHomeIsStock() {
     check(!phi.fire('keydown', 'VK_HOME').swallowed, 'Home swallowed with no RpcSystemSwitchOnProcess');
 }
 
+const HOME_REQUEST = { params: { appId: '', appName: 'saphilauncher', option: 1, appType: 0, appRated: false, url: '' } };
+function request(name) {
+    return { params: { appId: '', appName: name, option: 1, appType: 0, appRated: false, url: '' } };
+}
+
+async function testPhiHomeRequestOpensTheShell() {
+    for (const name of ['saphilauncher', 'homelauncher']) {
+        const phi = makePhi();
+        await phi.settleAll();
+        const reply = await phi.win.RpcAppsWakeup(request(name));
+        await phi.settleAll();
+        check(phi.calls.wakeup.length === 0, name + ' request reached the stock launcher: ' + JSON.stringify(phi.calls.wakeup));
+        check(phi.calls.on.length === 1 && phi.calls.on[0].params.name === 'demo1', name + ' request did not switch the shell on');
+        check(phi.calls.exit.length === 1, name + ' request did not close PHI pages');
+        check(reply && reply.result === 0, name + ' request should answer {result: 0} for PHI\'s appsWakeupHandle, got ' + JSON.stringify(reply));
+    }
+}
+
+async function testOtherAppRequestsPassThrough() {
+    const phi = makePhi();
+    await phi.settleAll();
+    for (const name of ['Netflix', 'Preloadlauncher', 'searchonlauncher', 'YouTube']) {
+        const args = request(name);
+        const reply = await phi.win.RpcAppsWakeup(args);
+        check(phi.calls.wakeup.length && phi.calls.wakeup[phi.calls.wakeup.length - 1] === args, name + ' request was not passed on unchanged');
+        check(reply && reply.original === true, name + ' did not get the original reply');
+    }
+    check(phi.calls.on.length === 0, 'an app request switched the shell on');
+}
+
+async function testUnacceptedTermsKeepTheStockHome() {
+    // Without accepted terms the native side answers the launcher request with
+    // result 1 and PHI shows the terms: that flow must stay.
+    const phi = makePhi({ tou: false });
+    await phi.settleAll();
+    await phi.win.RpcAppsWakeup(HOME_REQUEST);
+    check(phi.calls.wakeup.length === 1, 'home request with unaccepted terms was diverted');
+    check(!phi.fire('keydown', 'VK_HOME').swallowed, 'Home was swallowed with unaccepted terms');
+    await phi.settleAll();
+    check(phi.calls.on.length === 0, 'shell switched on with unaccepted terms');
+}
+
+async function testUnknownTermsKeepTheStockHome() {
+    const phi = makePhi({ touPending: true });
+    await phi.settleAll();
+    await phi.win.RpcAppsWakeup(HOME_REQUEST);
+    check(phi.calls.wakeup.length === 1 && phi.calls.on.length === 0, 'home request diverted before the terms check answered');
+}
+
+async function testTermsAcceptedByPhiCount() {
+    // PHI sets window.touFile = 1 once it has seen the accepted-terms file.
+    const phi = makePhi({ touPending: true });
+    await phi.settleAll();
+    phi.win.touFile = 1;
+    await phi.win.RpcAppsWakeup(HOME_REQUEST);
+    await phi.settleAll();
+    check(phi.calls.wakeup.length === 0 && phi.calls.on.length === 1, 'window.touFile = 1 did not count as accepted terms');
+}
+
+async function testFirstRunKeepsTheStockHome() {
+    const phi = makePhi({ virgin: true });
+    await phi.settleAll();
+    await phi.win.RpcAppsWakeup(HOME_REQUEST);
+    check(phi.calls.wakeup.length === 1, 'home request during first-run setup was diverted');
+    check(!phi.fire('keydown', 'VK_HOME').swallowed, 'Home was swallowed during first-run setup');
+    await phi.settleAll();
+    check(phi.calls.on.length === 0, 'shell switched on during first-run setup');
+}
+
+async function testKillSwitchKeepsPhiRequestsStock() {
+    const phi = makePhi({ killSwitch: true });
+    await phi.settleAll();
+    await phi.win.RpcAppsWakeup(HOME_REQUEST);
+    check(phi.calls.wakeup.length === 1 && phi.calls.on.length === 0, 'home request diverted with the kill switch on');
+}
+
+async function testAfterDoubleHomePhiRequestsStayStock() {
+    const phi = makePhi();
+    await phi.settleAll();
+    phi.fire('keydown', 'VK_HOME');
+    phi.advance(120);
+    phi.fire('keyup', 'VK_HOME');
+    phi.advance(200);
+    phi.fire('keydown', 'VK_HOME');
+    await phi.settleAll();
+    check(phi.calls.stock.length === 1, 'double Home did not run the stock launcher');
+    // The stock launcher's own request, and later ones, go to the stock home.
+    await phi.win.RpcAppsWakeup(HOME_REQUEST);
+    check(phi.calls.wakeup.length === 1, 'home request after double Home was diverted');
+    // A later single Home ends stock mode.
+    phi.advance(3000);
+    phi.fire('keydown', 'VK_HOME');
+    await phi.settleAll();
+    check(phi.calls.on.length === 2, 'single Home after stock mode did not switch the shell on');
+    await phi.win.RpcAppsWakeup(HOME_REQUEST);
+    await phi.settleAll();
+    check(phi.calls.wakeup.length === 1 && phi.calls.on.length === 3, 'home request after leaving stock mode was not diverted');
+}
+
+async function testFailedSwitchOnForPhiRequestRunsTheOriginal() {
+    const phi = makePhi({ switchOnFails: true });
+    await phi.settleAll();
+    const reply = await phi.win.RpcAppsWakeup(HOME_REQUEST);
+    await phi.settleAll();
+    check(phi.calls.wakeup.length === 1 && phi.calls.wakeup[0] === HOME_REQUEST, 'failed switch-on did not send PHI\'s own request');
+    check(reply && reply.original === true, 'PHI did not get the stock reply after a failed switch-on');
+    check(phi.calls.exit.length === 0, 'PHI pages closed after a failed switch-on');
+}
+
+async function testPowerOnWithHomeSourceOpensTheShell() {
+    const phi = makePhi({ shimStarted: false, sourceType: 9 });
+    await phi.settleAll();
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 0, 'shell switched on before PHI had started');
+    phi.shim.isStarted = true;
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 1 && phi.calls.on[0].params.name === 'demo1', 'power-on with the home source did not open the shell');
+    check(phi.calls.exit.length === 1, 'power-on did not close PHI pages');
+    phi.advance(60000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 1, 'power-on switched the shell on more than once');
+}
+
+async function testPowerOnWithInternetSourceOpensTheShell() {
+    const phi = makePhi({ sourceType: 14 });
+    await phi.settleAll();
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 1, 'power-on with the internet source did not open the shell');
+}
+
+async function testPowerOnWithTvSourceStaysOnTv() {
+    for (const type of [6, 2, 5]) {
+        const phi = makePhi({ sourceType: type });
+        phi.advance(1000);
+        await phi.settleAll();
+        phi.advance(10000);
+        await phi.settleAll();
+        check(phi.calls.on.length === 0, 'power-on with source ' + type + ' opened the shell');
+    }
+}
+
+async function testPowerOnDuringFirstRunDoesNothing() {
+    for (const opts of [{ virgin: true, sourceType: 9 }, { shimStarted: false, sourceType: 9 }, { tou: false, sourceType: 9 }, { killSwitch: true, sourceType: 9 }]) {
+        const phi = makePhi(opts);
+        for (let i = 0; i < 200; i++) phi.advance(1000);
+        await phi.settleAll();
+        check(phi.calls.on.length === 0, 'power-on opened the shell with ' + JSON.stringify(opts));
+    }
+}
+
+async function testWakeFromStandbyOpensTheShell() {
+    const phi = makePhi({ sourceType: 9 });
+    await phi.settleAll();
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 1, 'power-on did not open the shell');
+    check(phi.calls.subscribe.some((keys) => keys.length === 1 && keys[0] === 'setup.system.fastboot.remind.UI'),
+        'the hook did not subscribe to the wake notification on its own: ' + JSON.stringify(phi.calls.subscribe));
+    // Double Home before standby: stock mode.
+    phi.advance(3000);
+    phi.fire('keydown', 'VK_HOME');
+    phi.advance(120);
+    phi.fire('keyup', 'VK_HOME');
+    phi.advance(200);
+    phi.fire('keydown', 'VK_HOME');
+    await phi.settleAll();
+    const before = phi.calls.on.length;
+    phi.notify('setup.system.fastboot.remind.UI', { bFactoryResetStarted: false });
+    await phi.settleAll();
+    check(phi.calls.on.length === before, 'wake opened the shell before PHI settled');
+    phi.advance(3000);
+    await phi.settleAll();
+    check(phi.calls.on.length === before + 1, 'wake from standby did not open the shell');
+}
+
+async function testWatchdogFallsBackWhenTheShellDies() {
+    // The shell is gone and the TV's own UI (idtv) is back in front: nothing
+    // else took the screen.
+    for (const state of [0, 4, null]) {
+        const phi = makePhi({ processStates: { demo1: state, idtv: 3 } });
+        await phi.settleAll();
+        phi.fire('keydown', 'VK_HOME');
+        await phi.settleAll();
+        check(phi.calls.on.length === 1, 'Home did not switch on');
+        phi.advance(9000);
+        await phi.settleAll();
+        check(phi.calls.stock.length === 0, 'watchdog fired early');
+        phi.advance(1000);
+        await phi.settleAll();
+        check(phi.calls.state.length >= 1 && phi.calls.state[0].params.name === 'demo1', 'watchdog did not ask for demo1\'s state');
+        check(phi.calls.stock.length === 1, 'no stock home after the shell was found in state ' + state);
+        check(phi.calls.off.length === 1, 'the dead shell was not switched off for state ' + state);
+    }
+}
+
+async function testWatchdogQuietWhileTheShellRuns() {
+    for (const state of [1, 2, 3]) {
+        const phi = makePhi({ processState: state });
+        await phi.settleAll();
+        phi.fire('keydown', 'VK_HOME');
+        await phi.settleAll();
+        phi.advance(10000);
+        await phi.settleAll();
+        phi.advance(60000);
+        await phi.settleAll();
+        check(phi.calls.stock.length === 0, 'watchdog went to stock with the shell in state ' + state);
+    }
+}
+
+async function testPowerOnWaitsForTheTermsAnswer() {
+    // PHI can report itself started before the terms check has answered.
+    const phi = makePhi({ sourceType: 9, touLate: true });
+    await phi.settleAll(); /* the kill switch has answered; only the terms are pending */
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 0, 'shell switched on before the terms were known');
+    phi.pendingTou.forEach((release) => release());
+    await phi.settleAll();
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 1, 'power-on gave up instead of waiting for the terms answer');
+}
+
+async function testPowerOnWaitsForTheKillSwitchAnswer() {
+    const phi = makePhi({ sourceType: 9, killLate: true, killSwitch: true });
+    await phi.settleAll();
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 0, 'shell switched on before the kill switch was known');
+    phi.pendingKill.forEach((release) => release());
+    await phi.settleAll();
+    for (let i = 0; i < 5; i++) { phi.advance(1000); await phi.settleAll(); }
+    check(phi.calls.on.length === 0, 'shell switched on at power-on with the kill switch on');
+}
+
+async function testPowerOnKeepsTheSourceType() {
+    for (const type of [9, 14]) {
+        const phi = makePhi({ sourceType: type });
+        await phi.settleAll();
+        phi.advance(1000);
+        await phi.settleAll();
+        check(phi.calls.exit.length === 1 && phi.calls.exit[0].type === type,
+            'power-on on source ' + type + ' should close PHI pages with that type, got ' + JSON.stringify(phi.calls.exit));
+    }
+}
+
+async function testPowerOnStaysStockWhenTheKillSwitchNeverAnswers() {
+    const phi = makePhi({ sourceType: 9, killPending: true });
+    await phi.settleAll();
+    for (let i = 0; i < 60; i++) { phi.advance(1000); await phi.settleAll(); }
+    check(phi.calls.on.length === 0, 'shell switched on at power-on although the kill switch never answered');
+}
+
+async function testPowerOnOpensTheShellWhenTheKillSwitchAnswersOffLate() {
+    const phi = makePhi({ sourceType: 9, killLate: true, killSwitch: false });
+    await phi.settleAll();
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 0, 'shell switched on before the kill switch was known');
+    phi.pendingKill.forEach((release) => release());
+    await phi.settleAll();
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 1, 'power-on gave up instead of waiting for the kill-switch answer');
+}
+
+async function testWatchdogLeavesAnAppStartedFromTheShell() {
+    // titan-render quits on BACKGROUND, so an app started from the shell within
+    // the watchdog window leaves demo1 in state 0 with idtv still behind.
+    for (const idtv of [2, 1, 'reject', null, 'none']) {
+        const phi = makePhi({ processStates: { demo1: 0, idtv } });
+        await phi.settleAll();
+        phi.fire('keydown', 'VK_HOME');
+        await phi.settleAll();
+        phi.advance(10000);
+        await phi.settleAll();
+        check(phi.calls.stock.length === 0, 'watchdog ran the stock home over an app (idtv state ' + idtv + ')');
+        check(phi.calls.off.length === 0, 'watchdog switched off with idtv state ' + idtv);
+        check(phi.calls.state.some((a) => a.params.name === 'idtv'), 'watchdog did not ask whether the TV UI is in front');
+    }
+}
+
 (async () => {
     for (const t of [testListensInCapturePhase, testHomeSwitchesTheShellOn, testOtherKeysPassThrough,
         testHeldHomeIsOnePress, testDoubleHomeGivesTheStockLauncher,
         testDoubleTapWithoutKeyupGivesTheStockLauncher, testSlowSecondPressIsANewPress,
         testLateSwitchOnReplyDoesNotCloseTheStockLauncher, testKillSwitchLeavesHomeStock,
-        testFailedSwitchOnFallsBackToStock, testWithoutTheRpcHomeIsStock]) {
+        testFailedSwitchOnFallsBackToStock, testWithoutTheRpcHomeIsStock,
+        testPhiHomeRequestOpensTheShell, testOtherAppRequestsPassThrough, testUnacceptedTermsKeepTheStockHome,
+        testUnknownTermsKeepTheStockHome, testTermsAcceptedByPhiCount, testFirstRunKeepsTheStockHome,
+        testKillSwitchKeepsPhiRequestsStock, testAfterDoubleHomePhiRequestsStayStock,
+        testFailedSwitchOnForPhiRequestRunsTheOriginal, testPowerOnWithHomeSourceOpensTheShell,
+        testPowerOnWithInternetSourceOpensTheShell, testPowerOnWithTvSourceStaysOnTv,
+        testPowerOnDuringFirstRunDoesNothing, testWakeFromStandbyOpensTheShell,
+        testWatchdogFallsBackWhenTheShellDies, testWatchdogQuietWhileTheShellRuns,
+        testPowerOnWaitsForTheTermsAnswer, testPowerOnWaitsForTheKillSwitchAnswer, testPowerOnKeepsTheSourceType,
+        testPowerOnStaysStockWhenTheKillSwitchNeverAnswers, testPowerOnOpensTheShellWhenTheKillSwitchAnswersOffLate,
+        testWatchdogLeavesAnAppStartedFromTheShell]) {
         try {
             await t();
         } catch (e) {

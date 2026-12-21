@@ -31,6 +31,7 @@
 #include "present.h"
 #include "namkeys.h"
 #include "titan-keymap.h"
+#include "namapps.h"
 
 /* Opaque types */
 typedef void GMainLoop;
@@ -156,6 +157,8 @@ static int g_frame_count = 0;
 static wpe_view_backend_exportable_fdo *g_exportable = NULL;
 static wpe_view_backend *g_wbackend = NULL;
 static WebKitWebView *g_view = NULL;
+static const char *g_home_url = NULL;   /* the page given on the command line */
+static int g_nam_foreground = 0;        /* appmgr has told us we are the foreground app */
 /* TITAN_RENDER_PRESENT=1: draw the exported frames into a window on the
  * panel (present.c) instead of only counting them. */
 static int g_present = 0;
@@ -419,9 +422,22 @@ static int on_nam_readable(int fd, int condition, void *data) {
             }
         } else if (ev.type == NAMKEYS_STATE) {
             printf("  [appmgr] state %u\n", ev.state);
-            if (ev.state == NAMKEYS_STATE_FOREGROUND && g_wbackend)
+            if (ev.state == NAMKEYS_STATE_FOREGROUND && g_wbackend) {
                 wpe_view_backend_add_activity_state(g_wbackend,
                     WPE_VIEW_ACTIVITY_STATE_VISIBLE | WPE_VIEW_ACTIVITY_STATE_FOCUSED);
+                /* appmgr re-sends FOREGROUND when the user presses Home while we are already
+                 * in front (the Home hook switches our slot on again): go to the home page. */
+                if (g_nam_foreground && g_view && g_home_url) {
+                    const char *now = webkit_web_view_get_uri ? webkit_web_view_get_uri(g_view) : NULL;
+                    if (!now || strcmp(now, g_home_url) != 0) {
+                        printf("  [appmgr] Home while in front: loading %s\n", g_home_url);
+                        webkit_web_view_load_uri(g_view, g_home_url);
+                    } else {
+                        printf("  [appmgr] Home while in front: already on the home page\n");
+                    }
+                }
+                g_nam_foreground = 1;
+            }
             else if ((ev.state == NAMKEYS_STATE_BACKGROUND || ev.state == NAMKEYS_STATE_KILL) && g_loop)
                 g_main_loop_quit(g_loop);
         } else {
@@ -440,6 +456,95 @@ static void on_shm_buffer(void *data, wpe_fdo_shm_exported_buffer *buf) {
         wpe_view_backend_exportable_fdo_dispatch_frame_complete(g_exportable);
     if (g_exportable && wpe_view_backend_exportable_fdo_egl_dispatch_release_shm_exported_buffer)
         wpe_view_backend_exportable_fdo_egl_dispatch_release_shm_exported_buffer(g_exportable, buf);
+}
+
+/* ---- page -> shell messages -------------------------------------------------
+ * The home page talks to the shell with
+ *     window.webkit.messageHandlers.titan.postMessage("apps?")
+ *     window.webkit.messageHandlers.titan.postMessage("launch:<app>")
+ * where <app> is an nvt.app.ini name from TITAN_RENDER_APPS. The shell answers by calling
+ * window.titanShell.onApps({name: state, ...}) or .onLaunch(name, resultCode) in the page.
+ * Only pages from the home page's own origin are listened to. */
+static char g_apps[256];                 /* ",netflix,youtube," from TITAN_RENDER_APPS */
+static void *(*webkit_javascript_result_get_js_value_p)(void*) = NULL;
+static int   (*jsc_value_is_string_p)(void*) = NULL;
+static char *(*jsc_value_to_string_p)(void*) = NULL;
+static void  (*webkit_web_view_run_javascript_p)(WebKitWebView*, const char*, void*, void*, void*) = NULL;
+static void  (*g_free_p)(void*) = NULL;
+
+/* Length of "scheme://host[:port]" in url, 0 if it has none. */
+static size_t origin_length(const char *url) {
+    const char *p = url ? strstr(url, "://") : NULL;
+    if (!p) return 0;
+    p += 3;
+    while (*p && *p != '/' && *p != '?' && *p != '#') p++;
+    return (size_t)(p - url);
+}
+
+static int page_is_home_origin(void) {
+    const char *now = (g_view && webkit_web_view_get_uri) ? webkit_web_view_get_uri(g_view) : NULL;
+    size_t n = origin_length(g_home_url);
+    return now && n && origin_length(now) == n && strncmp(now, g_home_url, n) == 0;
+}
+
+static int app_is_allowed(const char *app) {
+    char needle[48];
+    size_t n = strlen(app);
+    if (!n || n > 40) return 0;
+    for (size_t i = 0; i < n; i++)
+        if (!((app[i] >= 'a' && app[i] <= 'z') || (app[i] >= '0' && app[i] <= '9') || app[i] == '_' || app[i] == '.'))
+            return 0;
+    snprintf(needle, sizeof needle, ",%s,", app);
+    return strstr(g_apps, needle) != NULL;
+}
+
+static void run_in_page(const char *script) {
+    if (g_view && webkit_web_view_run_javascript_p)
+        webkit_web_view_run_javascript_p(g_view, script, NULL, NULL, NULL);
+}
+
+static void on_script_message(void *manager, void *js_result, void *data) {
+    (void)manager; (void)data;
+    if (!webkit_javascript_result_get_js_value_p || !jsc_value_is_string_p || !jsc_value_to_string_p) return;
+    void *value = webkit_javascript_result_get_js_value_p(js_result);
+    if (!value || !jsc_value_is_string_p(value)) return;
+    char *message = jsc_value_to_string_p(value);
+    if (!message) return;
+    char script[1024];
+    if (!page_is_home_origin()) {
+        printf("  [shell] message from a page outside the home origin ignored\n");
+    } else if (!strcmp(message, "apps?")) {
+        size_t used = (size_t)snprintf(script, sizeof script, "window.titanShell&&titanShell.onApps&&titanShell.onApps({");
+        const char *p = g_apps + 1;
+        int first = 1;
+        while (*p && used < sizeof script - 80) {
+            const char *end = strchr(p, ',');
+            if (!end) break;
+            char app[48];
+            snprintf(app, sizeof app, "%.*s", (int)(end - p), p);
+            uint32_t pid = 0, state = NAMAPPS_STATE_UNKNOWN;
+            if (*app && namapps_probe(app, &pid, &state) != 0) state = NAMAPPS_STATE_UNKNOWN;
+            if (*app) used += (size_t)snprintf(script + used, sizeof script - used, "%s\"%s\":%u", first ? "" : ",", app, state);
+            first = 0;
+            p = end + 1;
+        }
+        snprintf(script + used, sizeof script - used, "})");
+        run_in_page(script);
+    } else if (!strncmp(message, "launch:", 7)) {
+        const char *app = message + 7;
+        int rc = -1;
+        if (app_is_allowed(app)) {
+            rc = namapps_switch_on(app, "");
+            printf("  [shell] switch on %s -> %d\n", app, rc);
+            snprintf(script, sizeof script, "window.titanShell&&titanShell.onLaunch&&titanShell.onLaunch(\"%s\",%d)", app, rc);
+            run_in_page(script);
+        } else {
+            printf("  [shell] launch request for an app that is not in TITAN_RENDER_APPS ignored\n");
+        }
+    } else {
+        printf("  [shell] unknown message ignored\n");
+    }
+    if (g_free_p) g_free_p(message);
 }
 
 static int bail_on_timeout(void *data) {
@@ -827,8 +932,29 @@ int main(int argc, char **argv) {
         g_signal_connect_data(view, "permission-request",
             (GCallback)on_permission_request, NULL, NULL, 0);
         printf("  [signals] load-changed/load-failed/web-process-terminated/notify::title/permission-request connected\n");
+
+        /* TITAN_RENDER_APPS=<name,name,...>: let the home page ask the app manager about these
+         * apps and switch them on (see on_script_message). */
+        const char *apps_env = getenv("TITAN_RENDER_APPS");
+        void *(*get_manager)(WebKitWebView*) = (void *(*)(WebKitWebView*))dlsym(libwk, "webkit_web_view_get_user_content_manager");
+        int (*register_handler)(void*, const char*) = (int (*)(void*, const char*))dlsym(libwk, "webkit_user_content_manager_register_script_message_handler");
+        webkit_javascript_result_get_js_value_p = (void *(*)(void*))dlsym(libwk, "webkit_javascript_result_get_js_value");
+        jsc_value_is_string_p = (int (*)(void*))dlsym(libwk, "jsc_value_is_string");
+        jsc_value_to_string_p = (char *(*)(void*))dlsym(libwk, "jsc_value_to_string");
+        webkit_web_view_run_javascript_p = (void (*)(WebKitWebView*, const char*, void*, void*, void*))dlsym(libwk, "webkit_web_view_run_javascript");
+        g_free_p = (void (*)(void*))dlsym(glib, "g_free");
+        if (apps_env && *apps_env && strlen(apps_env) < sizeof g_apps - 3 && get_manager && register_handler
+            && namapps_init("/mtd_apexe/board/lib/nlib/libnam.so", "/mtd_apexe/board/lib/nlib/libnpc.so") == 0) {
+            snprintf(g_apps, sizeof g_apps, ",%s,", apps_env);
+            void *manager = get_manager(view);
+            if (manager && register_handler(manager, "titan")) {
+                g_signal_connect_data(manager, "script-message-received::titan", (GCallback)on_script_message, NULL, NULL, 0);
+                printf("  [shell] the home page may switch on: %s\n", apps_env);
+            }
+        }
     }
 
+    g_home_url = test_url;
     webkit_web_view_load_uri(view, test_url);
     printf("  load_uri(%s)\n", test_url);
 
@@ -839,11 +965,14 @@ int main(int argc, char **argv) {
     }
 
     /* allow TIMEOUT_MS env override, default 20s */
+    /* TITAN_RENDER_TIMEOUT_MS=0: no time limit (the run ends when appmgr sends BACKGROUND or
+     * KILL, or on a signal). */
     unsigned timeout_ms = 20000;
     const char *env_t = getenv("TITAN_RENDER_TIMEOUT_MS");
     if (env_t && atoi(env_t) > 0) timeout_ms = atoi(env_t);
+    int no_timeout = env_t && !strcmp(env_t, "0");
     g_loop = g_main_loop_new(NULL, 0);
-    g_timeout_add(timeout_ms, bail_on_timeout, g_loop);
+    if (!no_timeout) g_timeout_add(timeout_ms, bail_on_timeout, g_loop);
 
     /* The remote: register with appmgr as an IPCKEY app (its nvt.app.ini entry). */
     const char *nam_app = getenv("TITAN_RENDER_NAM_APP");
@@ -864,7 +993,8 @@ int main(int argc, char **argv) {
         }
     }
 
-    printf("\n[loop] run %u ms...\n", timeout_ms);
+    if (no_timeout) printf("\n[loop] run without a time limit...\n");
+    else printf("\n[loop] run %u ms...\n", timeout_ms);
     g_main_loop_run(g_loop);
     g_main_loop_unref(g_loop);
     if (nam_on) {

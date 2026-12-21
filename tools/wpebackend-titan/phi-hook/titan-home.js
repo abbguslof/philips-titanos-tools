@@ -1,4 +1,4 @@
-/* titan-home.js: the remote's Home button opens the titan shell.
+/* titan-home.js: the titan shell is the TV's home screen.
  *
  * PHI (the TV's own UI, mframework/webui/PHI/page) runs from the copy the
  * stock run_custom_impl.sh bind-mounts from /swdl/UI/page. This file goes next
@@ -9,20 +9,39 @@
  *
  * The shell is appmgr app "demo1" (nvt.app.ini, property IPCKEY). This hook
  * only asks appmgr to bring it to the foreground, with the call PHI itself uses
- * to switch processes on:
- *   Home        RpcSystemSwitchOnProcess({params:{name:"demo1"}}), then
- *               Scheduler.exit({type:14, exitAlexa:true}), what PHI does after
- *               it starts an app, so its own pages close.
- *   Home twice  (a second press within 800 ms) RpcSystemSwitchOffProcess for the
- *               shell, then PHI's stock Home (shim.checkAndStartLauncher).
+ * to switch processes on, RpcSystemSwitchOnProcess({params:{name:"demo1"}}),
+ * then Scheduler.exit({type:14, exitAlexa:true}), what PHI does after it starts
+ * an app, so its own pages close. It does that:
+ *   - on Home;
+ *   - when PHI asks for the stock home itself: RpcAppsWakeup with appName
+ *     "saphilauncher" or "homelauncher" (the Home key's stock path, back from
+ *     apps and the internet source, the network page, remote pairing, demos...);
+ *   - at power-on, once PHI has started, if the TV comes up on the home source
+ *     (SmartTV 9) or the internet source (14);
+ *   - a moment after waking from standby (setup.system.fastboot.remind.UI), on
+ *     the same sources.
+ * Home twice (a second press within 800 ms) switches the shell off and runs
+ * PHI's stock Home (shim.checkAndStartLauncher). The stock home then stays,
+ * including for PHI's own requests, until the next single Home or a wake.
  * Held Home repeats its keydown (~480 ms, then every ~105 ms, often with no
  * keyup), so a keydown without a keyup counts as a second press only if no
  * further keydown follows within 250 ms.
  *
- * Home stays stock when the kill-switch file exists
- * (/mtd_rwarea/apdat/titan-shell/home-hook.disabled, checked through
- * RpcSystemCheckFileExist), when PHI lacks the RPC, or when switching on fails.
- * Nothing here throws into PHI.
+ * Home and PHI's home requests stay stock:
+ *   - when the kill-switch file exists
+ *     (/mtd_rwarea/apdat/titan-shell/home-hook.disabled, checked through
+ *     RpcSystemCheckFileExist);
+ *   - during first-run setup (IS_VIRGIN);
+ *   - until the terms of use are known to be accepted
+ *     (/mnt/browser/tou/accepted_tou, or PHI's window.touFile = 1): without
+ *     them the native side answers the launcher request so that PHI shows the
+ *     terms, and that flow must run;
+ *   - when PHI lacks the RPC, or switching on fails.
+ * A watchdog asks appmgr 10 s after a switch-on whether the shell runs
+ * (RpcSystemGetProcessState state 1-3). titan-render quits when another app
+ * comes to the front, so a shell that is gone counts as failed only when the
+ * TV's own UI (idtv, state 3) is back in front; then the watchdog switches it
+ * off and runs the stock home. Nothing here throws into PHI.
  *
  * The listeners capture on window, so they run before PHI's own capture
  * listener on document.body (win-manager.js dispatchKey) and the shim's
@@ -31,13 +50,28 @@
 (function () {
     'use strict';
     var APP = 'demo1';
+    var TV_UI = 'idtv';      /* appmgr's name for the TV's own UI (framework-daemon) */
     var KILL_FILE = '/mtd_rwarea/apdat/titan-shell/home-hook.disabled';
+    var TOU_FILE = '/mnt/browser/tou/accepted_tou';
+    var HOME_APPS = { saphilauncher: true, homelauncher: true };
+    var HOME_SOURCES = { 9: true, 14: true }; /* SmartTV (home), Internet */
+    var WAKE_NOTIFICATION = 'setup.system.fastboot.remind.UI';
     var DOUBLE_MS = 800;     /* a second press within this of the first gives stock Home */
     var SETTLE_MS = 250;     /* a keydown without keyup is a second tap if nothing follows */
     var REPEAT_GAP_MS = 400; /* keydowns closer than this, without keyup, are a held key */
+    var START_POLL_MS = 1000;   /* power-on: how often to look whether PHI has started */
+    var START_POLLS = 180;      /* ... and for how long */
+    var TERMS_WAIT_POLLS = 30;  /* power-on and wake wait this many polls for the terms and kill-switch answers */
+    var TERMS_UNKNOWN = 'terms not checked yet';
+    var WAKE_DELAY_MS = 3000;   /* wake: let PHI and the native side settle first */
+    var WATCHDOG_MS = 10000;    /* after a switch-on: is the shell running? */
 
     var w = window;
-    var disabled = false;
+    var disabled = false;    /* kill switch */
+    var killKnown = false;   /* the kill-switch check has answered */
+    var stockMode = false;   /* double Home or a failed shell chose the stock home */
+    var touAccepted = null;  /* null until the terms check answers */
+    var gen = 0;             /* bumped by every decision; stale replies check it */
     var press = null;
 
     function log(msg) {
@@ -74,16 +108,44 @@
         return 0;
     }
 
-    function refreshKillSwitch() {
+    function fileExists(path, then) {
         var check = fn('RpcSystemCheckFileExist');
         if (!check) return;
         try {
-            Promise.resolve(check({ params: { filePath: KILL_FILE } })).then(function (res) {
-                var on = !!(res && (res.isFileExist === 1 || res.isFileExist === true));
-                if (on !== disabled) log('kill switch ' + (on ? 'on: Home is stock' : 'off'));
-                disabled = on;
+            Promise.resolve(check({ params: { filePath: path } })).then(function (res) {
+                then(!!(res && (res.isFileExist === 1 || res.isFileExist === true)));
             }, function () { /* keep the last answer */ });
         } catch (e) { /* ignore */ }
+    }
+
+    function refreshKillSwitch() {
+        fileExists(KILL_FILE, function (on) {
+            if (on !== disabled) log('kill switch ' + (on ? 'on: home is stock' : 'off'));
+            disabled = on;
+            killKnown = true;
+        });
+    }
+
+    function refreshTerms() {
+        fileExists(TOU_FILE, function (accepted) { touAccepted = accepted; });
+    }
+
+    function termsAccepted() {
+        try { if (w.touFile === 1) return true; } catch (e) { /* ignore */ }
+        return touAccepted === true;
+    }
+
+    function firstRun() {
+        try { return !!w.IS_VIRGIN; } catch (e) { return false; }
+    }
+
+    /* Why the shell may not replace the home now, or '' if it may. */
+    function stockReason() {
+        if (disabled) return 'kill switch';
+        if (!fn('RpcSystemSwitchOnProcess')) return 'no RpcSystemSwitchOnProcess';
+        if (firstRun()) return 'first-run setup';
+        if (!termsAccepted()) return touAccepted === null ? TERMS_UNKNOWN : 'terms not accepted';
+        return '';
     }
 
     function getShim() {
@@ -97,7 +159,7 @@
     }
 
     function stockHome(why) {
-        log('stock Home (' + why + ')');
+        log('stock home (' + why + ')');
         var shim = getShim();
         if (!shim || typeof shim.checkAndStartLauncher !== 'function') return;
         try {
@@ -106,33 +168,74 @@
                 type: 'keydown', keyCode: w.VK_HOME || 'VK_HOME', __titanHome: true,
                 preventDefault: noop, stopPropagation: noop, stopImmediatePropagation: noop
             });
-        } catch (e) { log('stock Home failed: ' + e); }
+        } catch (e) { log('stock home failed: ' + e); }
     }
 
-    function toStock(p, why) {
-        p.stock = true;
+    /* Leave the shell for the stock home until the next single Home or a wake.
+     * The stock launcher's own RpcAppsWakeup then passes through. */
+    function enterStock(why, thenHome) {
+        stockMode = true;
+        gen++;
         var off = fn('RpcSystemSwitchOffProcess');
         if (off) {
             try { Promise.resolve(off({ params: { name: APP } })).then(null, function () {}); } catch (e) { /* ignore */ }
         }
-        stockHome(why);
+        if (thenHome) thenHome(why);
     }
 
-    function switchOn(p) {
+    function startWatchdog(my) {
+        setTimeout(function () {
+            if (my !== gen || stockMode) return;
+            var get = fn('RpcSystemGetProcessState');
+            if (!get) return;
+            Promise.resolve().then(function () {
+                return get({ params: { name: APP } });
+            }).then(function (res) {
+                if (my !== gen || stockMode) return;
+                var state = res && res.state;
+                if (state === 1 || state === 2 || state === 3) return; /* running, in front or not */
+                /* Not running. titan-render also quits when another app comes to
+                 * the front, so act only if the TV's own UI is back in front. */
+                return Promise.resolve(get({ params: { name: TV_UI } })).then(function (tv) {
+                    if (my !== gen || stockMode) return;
+                    if (!tv || tv.state !== 3) return; /* another app has the screen, or no answer */
+                    log('watchdog: ' + APP + ' is in state ' + state + ' and ' + TV_UI + ' is in front ' +
+                        WATCHDOG_MS + ' ms after switch-on');
+                    enterStock('watchdog', stockHome);
+                });
+            }).then(null, function () { /* no answer: leave it */ });
+        }, WATCHDOG_MS);
+    }
+
+    /* Bring the shell to the front. Resolves 'on', 'stale' (a newer decision
+     * came first) or 'failed' (after onFail ran). */
+    function showShell(why, onFail, exitType) {
+        var my = ++gen;
         var on = fn('RpcSystemSwitchOnProcess');
-        Promise.resolve().then(function () {
+        return Promise.resolve().then(function () {
             return on({ params: { name: APP } });
         }).then(function (res) {
             var code = resultCode(res);
             if (code !== 0) throw new Error('result ' + code);
-            if (p.stock) return; /* a second press already chose the stock launcher */
+            if (my !== gen) return 'stale';
             var S = sched();
-            try { if (S && typeof S.exit === 'function') S.exit({ type: 14, exitAlexa: true }); } catch (e) { log('Scheduler.exit: ' + e); }
-            log(APP + ' switched on');
+            try { if (S && typeof S.exit === 'function') S.exit({ type: exitType || 14, exitAlexa: true }); } catch (e) { log('Scheduler.exit: ' + e); }
+            log(APP + ' switched on (' + why + ')');
+            startWatchdog(my);
+            return 'on';
         }).then(null, function (err) {
-            log('switching ' + APP + ' on failed: ' + err);
-            if (!p.stock) toStock(p, 'switch-on failed');
+            if (my !== gen) return 'stale';
+            log('switching ' + APP + ' on failed (' + why + '): ' + err);
+            try { onFail(); } catch (e) { log('fallback failed: ' + e); }
+            return 'failed';
         });
+    }
+
+    /* ---- Home key ---- */
+
+    function toStock(p, why) {
+        p.stock = true;
+        enterStock(why, stockHome);
     }
 
     function onKeyDown(e) {
@@ -140,11 +243,20 @@
         var p = press;
         var fresh = !p || (t - p.at >= DOUBLE_MS && t - p.last > REPEAT_GAP_MS);
         if (fresh) {
-            if (disabled || !fn('RpcSystemSwitchOnProcess')) return; /* stock Home */
+            var reason = stockReason();
+            if (reason) { /* stock Home */
+                log('Home is stock: ' + reason);
+                press = null;
+                refreshKillSwitch();
+                refreshTerms();
+                return;
+            }
             press = p = { at: t, last: t, downs: 1, up: false, stock: false, decided: false, settle: null };
             swallow(e);
+            stockMode = false;
             refreshKillSwitch();
-            switchOn(p);
+            refreshTerms();
+            showShell('Home', function () { if (!p.stock) toStock(p, 'switch-on failed'); });
             return;
         }
         swallow(e); /* part of a press we own */
@@ -192,10 +304,104 @@
         }
     }
 
+    /* ---- PHI's own home requests ---- */
+
+    function wrapWakeup() {
+        var original = fn('RpcAppsWakeup');
+        if (!original) return;
+        w.RpcAppsWakeup = function (args) {
+            var self = this, argv = arguments;
+            function stock() { return original.apply(self, argv); }
+            try {
+                var name = args && args.params && args.params.appName;
+                if (!HOME_APPS.hasOwnProperty(name)) return stock();
+                if (stockMode) return stock();
+                var reason = stockReason();
+                if (reason) {
+                    log('PHI home request (' + name + ') stays stock: ' + reason);
+                    refreshTerms();
+                    return stock();
+                }
+                log('PHI home request (' + name + '): opening ' + APP);
+                refreshKillSwitch();
+                var reply = null;
+                return showShell('PHI ' + name, function () {
+                    reply = stock();
+                }).then(function (outcome) {
+                    return outcome === 'failed' ? reply : { result: 0 };
+                });
+            } catch (e) {
+                log('home request handler error: ' + e);
+                return stock();
+            }
+        };
+    }
+
+    /* ---- power-on and wake ---- */
+
+    function homeIfOnHomeSource(why, waited) {
+        var reason = stockReason();
+        waited = waited || 0;
+        if ((reason === TERMS_UNKNOWN || !killKnown) && waited < TERMS_WAIT_POLLS) {
+            /* the terms or kill-switch check has not answered yet: ask again and wait */
+            if (reason === TERMS_UNKNOWN) refreshTerms();
+            if (!killKnown) refreshKillSwitch();
+            setTimeout(function () { homeIfOnHomeSource(why, waited + 1); }, START_POLL_MS);
+            return;
+        }
+        if (!reason && !killKnown) reason = 'kill switch not known';
+        if (reason || stockMode) {
+            log(why + ': home stays stock: ' + (reason || 'stock mode'));
+            return;
+        }
+        var get = fn('RpcSourceGet');
+        if (!get) return;
+        Promise.resolve().then(function () {
+            return get();
+        }).then(function (res) {
+            var type = res && res.type;
+            if (!HOME_SOURCES[type]) {
+                log(why + ': source ' + type + ' is not home, staying');
+                return;
+            }
+            if (stockReason() || stockMode) return;
+            showShell(why, function () { enterStock(why + ' fallback', stockHome); }, type);
+        }, function () { /* no source: leave it */ });
+    }
+
+    function whenPhiStarted(then) {
+        var polls = 0;
+        (function poll() {
+            var shim = getShim();
+            if (shim && shim.isStarted === true) { then(); return; }
+            if (++polls < START_POLLS) setTimeout(poll, START_POLL_MS);
+            else log('PHI did not start within ' + (START_POLLS * START_POLL_MS / 1000) + ' s; power-on stays stock');
+        }());
+    }
+
+    function onWake() {
+        try {
+            log('wake from standby');
+            stockMode = false;
+            refreshKillSwitch();
+            refreshTerms();
+            setTimeout(function () { homeIfOnHomeSource('wake'); }, WAKE_DELAY_MS);
+        } catch (e) { log('wake handler error: ' + e); }
+    }
+
     try {
         w.addEventListener('keydown', onKey, true);
         w.addEventListener('keyup', onKey, true);
+        wrapWakeup();
         refreshKillSwitch();
-        log('loaded: Home opens ' + APP);
+        refreshTerms();
+        var subscribe = fn('RpcSubscribe');
+        if (subscribe) {
+            var map = {};
+            map[WAKE_NOTIFICATION] = onWake;
+            subscribe(map);
+        }
+        setTimeout(function () { whenPhiStarted(function () { homeIfOnHomeSource('power-on'); }); }, START_POLL_MS);
+        log('loaded: ' + APP + ' is the home screen');
     } catch (e) { /* PHI keeps working without us */ }
 }());

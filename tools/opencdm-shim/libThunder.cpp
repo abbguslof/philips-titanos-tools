@@ -13,6 +13,7 @@
 #include "https_post.h"
 #include "widevine_cdm.h"
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdarg>
@@ -55,10 +56,11 @@ const int kNeedsDeviceCertificate = 101;  /* widevine::Cdm::Status */
 
 struct OpenCDMSystemImpl {
     std::string keySystem;
+    uint64_t    id = 0;  /* never reused, unlike the object's address */
 };
 
 struct OpenCDMSessionImpl {
-    const void*             system = nullptr;  /* identity only, never dereferenced */
+    uint64_t                system_id = 0;  /* OpenCDMSystemImpl::id it was made for */
     LicenseType             type = Temporary;
     std::string             initDataType;
     std::vector<uint8_t>    initData;
@@ -422,8 +424,10 @@ OpenCDMSystem* opencdm_create_system(const char* keySystem) {
         return nullptr;
     }
     load_widevine_once();
+    static std::atomic<uint64_t> next_id{1};
     auto* sys = new OpenCDMSystemImpl();
     sys->keySystem = keySystem;
+    sys->id = next_id.fetch_add(1);
     return reinterpret_cast<OpenCDMSystem*>(sys);
 }
 
@@ -466,7 +470,7 @@ OpenCDMError opencdm_construct_session(OpenCDMSystem* system,
     if (!wv_available()) return ERROR_FAIL;
 
     auto* s = new OpenCDMSessionImpl();
-    s->system       = system;
+    s->system_id    = reinterpret_cast<OpenCDMSystemImpl*>(system)->id;
     s->type         = licenseType;
     s->initDataType = (initDataType && *initDataType) ? initDataType : "cenc";
     if (initData && initDataLength) s->initData.assign(initData, initData + initDataLength);
@@ -523,11 +527,12 @@ OpenCDMSession* opencdm_get_system_session(OpenCDMSystem* system,
     shim_log("get_system_session(sys=%p, keyIDLen=%u, timeoutMs=%u)", system, keyIDLength, timeoutMs);
     if (!system || !keyID || !keyIDLength) return nullptr;
     std::string kid(reinterpret_cast<const char*>(keyID), keyIDLength);
+    const uint64_t system_id = reinterpret_cast<OpenCDMSystemImpl*>(system)->id;
 
     OpenCDMSessionImpl* found = nullptr;
     auto find = [&]() {
         for (auto& kv : g_sessions) {
-            if (kv.second->system == system && kv.second->keys.count(kid)) {
+            if (kv.second->system_id == system_id && kv.second->keys.count(kid)) {
                 found = kv.second;
                 return true;
             }

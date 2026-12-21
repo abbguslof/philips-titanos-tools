@@ -140,8 +140,10 @@ bool https_post(const std::string& url, const std::string& body,
         return false;
     }
 
+    /* The firmware's bundle on its read-only partition; the copy under
+     * /etc/ssl is older and sits in a world-writable directory. */
     const char* ca = getenv("THUNDER_CA_BUNDLE");
-    if (!ca || !*ca) ca = "/etc/ssl/cacert.pem";
+    if (!ca || !*ca) ca = "/mtd_apexe/board/bin/cacert.pem";
 
     char        errbuf[kErrorBufferSize] = "";
     std::string type_header = std::string("Content-Type: ") + content_type;

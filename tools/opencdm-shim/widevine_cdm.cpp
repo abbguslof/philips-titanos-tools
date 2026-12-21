@@ -13,6 +13,7 @@
 
 #include "widevine_cdm.h"
 
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstdarg>
@@ -150,6 +151,7 @@ static bool stg_read(void* /*self*/, const stdstr_t* name, stdstr_t* out) {
     size_t got = 0;
     while (got < n) {
         ssize_t r = ::read(fd, buf + got, n - got);
+        if (r < 0 && errno == EINTR) continue;
         if (r <= 0) break;
         got += static_cast<size_t>(r);
     }
@@ -181,6 +183,7 @@ static bool stg_write(void* /*self*/, const stdstr_t* name, const stdstr_t* data
     size_t done = 0;
     while (ok && done < data->length) {
         ssize_t w = ::write(fd, data->dataplus + done, data->length - done);
+        if (w < 0 && errno == EINTR) continue;
         if (w <= 0) ok = false;
         else done += static_cast<size_t>(w);
     }

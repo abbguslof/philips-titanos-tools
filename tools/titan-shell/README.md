@@ -113,6 +113,30 @@ Classic `gdbserver --attach :2345` + host gdb will crash with
 in a private mount namespace. `setns-wrap` sidesteps this by running gdb
 *inside* the inferior's mount namespace.
 
+## Video (M3.4) smoke
+
+VP8/WebM plays via WPE's GStreamer backend on the multimedia-on tarball
+(deployed as of this PR). Minimal recipe:
+
+```sh
+# Host side: generate a 2-second VP8 clip and serve it over HTTP
+ffmpeg -y -f lavfi -i "testsrc=size=480x270:rate=24:duration=8" \
+  -c:v libvpx -crf 32 -b:v 300k test.webm
+python3 -m http.server --bind 0.0.0.0 8099 &
+```
+
+Point the harness at a page that pulls `test.webm` in a `<video autoplay muted
+playsinline>` element and watch the frame counter climb: the static page
+produces ~6 frames in 15 s, the same page with a playing VP8 video produces
+~230 frames.
+
+### Known codec gap
+
+`libgstlibav.so` fails to load in the current tarball due to an `av_timecode_make_smpte_tc_string2` symbol mismatch between `gst-libav` and
+`libavutil`. Means **no H.264 / H.265 / AAC** via the libav path. VP8 / VP9
+work via `libgstvpx` which is unaffected. The sibling Buildroot recipe PR
+should pin matching `gst-libav` + `ffmpeg` versions.
+
 ## Notes
 
 - The WebKit sandbox is not available on this build (no bwrap / seccomp

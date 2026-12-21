@@ -425,19 +425,59 @@ The SHM + Mesa swrast variant replaces `LD_LIBRARY_PATH` with
 `LIBGL_DRIVERS_PATH=<pkg>/usr/lib/dri`, and sets `TITAN_RENDER_SHM=1` so the
 harness chooses the SHM path internally.
 
-## 9. What comes next
+## 9. M3.4 verification (video via GStreamer)
 
-- M3.4 (video): the multimedia-on Buildroot WPE tarball (GStreamer 1.22.9 plus
-  base/good/bad/libav/gl/wayland plugins, built with
-  `ENABLE_VIDEO/WEB_AUDIO/MEDIA_SOURCE/MEDIA_STREAM/USE_GSTREAMER_GL=ON`) is
-  live on the author's unit. `<video>` tag loads will drive the next milestone.
+A VP8/WebM `<video>` tag loads and plays via the WPE GStreamer backend on this
+unit. Test clip generated as `testsrc=480x270@24fps` for 8 s with
+`ffmpeg -c:v libvpx` (192 video frames), served over HTTP from the host, the
+same harness consumes it:
+
+```
+[load-changed] event=0 (STARTED)  frames=0
+[FRAME 1] fdo_egl_image: 1280 x 720  EGLImage=0x9b5940
+[load-changed] event=2 (COMMITTED)  frames=1
+[load-changed] event=3 (FINISHED)  frames=6
+[state] progress=1.000 is_loading=0 uri=http://<host>:8099/test.html
+[done] total frames (EGL/wl/dmabuf/shm combined): 232
+```
+
+232 composited `fdo_egl_image` frames in ~18 s with the same page structure
+that produces 6 frames when the `<video>` element is absent. GStreamer picks
+up `/usr/lib/gstreamer-1.0/libgstplayback.so`, `libgstisomp4.so` / `libgstmatroska.so`,
+`libgstvpx.so`, `libgstvideoconvertscale.so` in the bind-mounted `/usr/lib`.
+The `EGL:dispatch_queue bailing out due to an error (32)` line is a known
+WebProcess shutdown artifact.
+
+### 9.1 Known codec gap: `libgstlibav.so` fails to load
+
+```
+GStreamer-WARNING: Failed to load plugin
+  '<pkg>/usr/lib/gstreamer-1.0/libgstlibav.so':
+  <pkg>/usr/lib/libavfilter.so.7: undefined symbol:
+  av_timecode_make_smpte_tc_string2, version LIBAVUTIL_56
+```
+
+The `gst-libav` plugin in the current Buildroot WPE tarball is built against a
+newer `libavutil` than the bundled `libav` libraries ship. Means **no H.264,
+no H.265, no AAC decode** via the libav plugin path. VP8 and VP9 in WebM work
+via `libgstvpx` (a separate plugin, not affected). A future Buildroot rebuild
+that pins matching `gst-libav` + `ffmpeg` versions will close the gap.
+
+Practical workaround for production content: encode VP8/VP9 WebM or use
+MSE-fed streaming in a browser-managed container; once M4 (EME) lands,
+Widevine CENC payloads typically carry H.264/H.265 which will need the libav
+fix.
+
+## 10. What comes next
+
 - M4 (EME/CDM): WPE 2.42 ships `CDMFactoryThunder` behind
   `ENABLE_THUNDER=ON`. This TV has no Thunder, but it has a stock Widevine CDM
   16.3/16.4 TA that responds to `TEEC_InvokeCommand`. An OpenCDM shim that
   presents a Thunder-compatible API while routing opcodes to the TA is drafted
   separately.
+- `gst-libav` rebuild for H.264 / H.265 / AAC coverage.
 
-## 10. Credits
+## 11. Credits
 
 The debug cycle that located the activity-state off-by-one took three
 collaborating Claude Code sessions: one owning the live hardware

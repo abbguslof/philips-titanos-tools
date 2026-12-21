@@ -26,7 +26,8 @@ direct rendering is in `tools/wpebackend-titan`.
 | AAC audio | software decode to ALSA (`hw:0,1` through the firmware's dmix) |
 | Remote control | started by the app manager in a spare slot, the page gets arrows, OK, Back, digits and channel keys as DOM key events; the Home button opens it through a hook in the TV's UI page (see `tools/wpebackend-titan`) |
 | Home screen | with the hook installed the shell's home page comes up at power-on, on Home and after leaving an app started from it (about 2 s of the stock home first); double Home gives the stock home |
-| The TV's own UI page in the shell | `TITAN_RENDER_PHI_HOST=1` loads it with the host functions it expects (`phi-host/`): it starts with no script errors and its window-state requests reach the shell; without a back-end connection it opens no page and draws nothing |
+| The TV's own UI page in the shell | `TITAN_RENDER_PHI_HOST=1` loads it with the host functions it expects (`phi-host/`): it starts with no script errors, its window-state requests reach the shell, and remote keys reach it with the stock key codes (Back as 8, arrows 37-40, OK 13, colours 403-406, digits); without a back-end connection it opens no page and draws nothing. `MODE=phi` in the slot's `demo1.conf` runs it from the app manager |
+| Remote buttons | arrows, OK, Back, digits (123 mode), channel up/down and TV / EXIT reach the shell; Source, Search, quick Settings, TV Guide, Info, Options, Subtitle, play/pause, volume and the app buttons stay with the firmware and the TV's UI. TV / EXIT is the firmware's "exit the app and watch TV" key |
 | Starting the TV's apps | the home page asks the app manager to switch an app on (`test-pages/home-test.html`, Netflix tile); the app comes to the front and the shell is closed |
 | Video size and aspect ratio | a 3840x2160 file reports 3840x2160 and a 640x480 file 640x480 (WebKit patch 0012); 4:3 video is pillarboxed inside the page's rectangle |
 | 4K60 at 60 Mbit/s over Wi-Fi | bursts of dropped frames while the stock UI runs (CPU saturated); 0 drops at 20 Mbit/s |
@@ -164,6 +165,7 @@ ffmpeg -i sync.mp4 -vn -c:a copy -movflags +empty_moov+default_base_moof -frag_d
 | `TITAN_RENDER_TIMEOUT_MS` | quit after this long; `0` = no limit (the run then ends when the app manager sends background or kill) |
 | `TITAN_RENDER_NAM_APP=<name>` | direct mode: register with the TV's app manager and take remote keys from it (the process must have been started by the app manager; `tools/demo1-shell.sh` is the run script for its slot). Home while the shell is in front reloads the page given on the command line |
 | `TITAN_RENDER_PHI_HOST=1` | host the TV's own UI page: inject `TITAN_RENDER_PHI_SHIM` (default `/swdl/telnet/phi-host-shim.js`) at document start, handle its platform messages (`phiHost`), allow file-URL access, transparent background. `TITAN_RENDER_PHI_SHOW`/`_FOCUS` set the initial window state |
+| `TITAN_RENDER_KEYLOG=1` | host mode: log every key the page receives, with the focused element (listen-only test aid) |
 | `TITAN_RENDER_APPS=<name,...>` | the TV apps (`nvt.app.ini` names) the home page may query and switch on through `window.webkit.messageHandlers.titan` (`"apps?"`, `"launch:<name>"`); only pages from the home page's origin are listened to |
 | `WEBKIT_GST_HOLEPUNCH_SINK=titanvideosink` | hardware video behind the page |
 | `TITAN_VIDEO_SINK_INNER`, `TITAN_VIDEO_DECODER` | inner sink and decoder of the bin (`fakevideosink` discards frames; `none` = no decoder) |

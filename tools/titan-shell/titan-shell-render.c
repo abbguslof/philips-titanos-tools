@@ -424,6 +424,11 @@ static int on_nam_readable(int fd, int condition, void *data) {
                 namkeys_request_state(NAMKEYS_STATE_BACKGROUND);
                 continue;
             }
+            if (g_phi_host && key.keysym == 0x1008ff26 /* WPE_KEY_Back */) {
+                /* The TV's UI page expects Back as keyCode 8 (VK_BACK), as the stock browser sends it. */
+                key.keysym = 0xff08;            /* WPE_KEY_BackSpace */
+                key.hardware_key_code = 14 + 8; /* KEY_BACKSPACE, XKB */
+            }
             if (key.keysym && g_wbackend && wpe_view_backend_dispatch_keyboard_event) {
                 struct titan_wpe_keyboard_event k = { ev.time_ms, key.keysym, key.hardware_key_code, ev.pressed, 0 };
                 wpe_view_backend_dispatch_keyboard_event(g_wbackend, &k);
@@ -670,6 +675,12 @@ static void js_append_quoted(char *dst, size_t cap, size_t *used, const char *s)
 
 static void phi_host_push_state(void) {
     if (!g_phi_host || !g_view) return;
+    /* TITAN_RENDER_KEYLOG=1: log every key the page receives (test aid; listens only). */
+    const char *keylog = getenv("TITAN_RENDER_KEYLOG");
+    if (keylog && atoi(keylog))
+        run_in_page("if(!window.__titanKeyLog){window.__titanKeyLog=1;['keydown','keyup'].forEach(function(t){"
+                    "addEventListener(t,function(e){var a=document.activeElement;console.log('[KEYLOG] '+t+' '+e.key+' '+e.keyCode+"
+                    "' focus='+(a?(a.id||a.className||a.tagName):'none'))},true)})}");
     char script[2048];
     size_t u = 0;
     u += (size_t)snprintf(script + u, sizeof script - u,

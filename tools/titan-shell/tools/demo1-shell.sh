@@ -2,7 +2,7 @@
 # Started on the TV by the app manager for its [demo1] slot (nvt.app.ini): the WPE shell in
 # direct mode with hardware video and remote-control input (TITAN_RENDER_NAM_APP).
 # The page, run time and window order come from $R/var/demo1.conf: lines URL=<page>,
-# TIMEOUT_MS=<ms> (0 = no limit), ORDER=<1-9> and APPS=<names>.
+# TIMEOUT_MS=<ms> (0 = no limit), ORDER=<1-9>, APPS=<names> and MODE=phi.
 R=/mtd_rwarea/apdat/titan-shell
 # Log, web cache and page storage (localStorage) go to flash, not to /tmp: /tmp is a RAM drive on this TV and the shell runs
 # without a time limit. One previous log is kept.
@@ -17,6 +17,13 @@ ORDER=$(sed -n 's/^ORDER=//p' $R/var/demo1.conf 2>/dev/null | head -n 1)
 # APPS=<name,name,...>: the TV's own apps (nvt.app.ini names) the home page may switch on.
 APPS=$(sed -n 's/^APPS=//p' $R/var/demo1.conf 2>/dev/null | head -n 1)
 case "$APPS" in *[!a-z0-9_.,]*) APPS= ;; esac
+# MODE=phi: host the TV's own UI page (TITAN_RENDER_PHI_HOST) instead of a home page of ours.
+MODE=$(sed -n 's/^MODE=//p' $R/var/demo1.conf 2>/dev/null | head -n 1)
+PHI_ENV=
+if [ "$MODE" = phi ]; then
+  [ -n "$URL" ] || URL=file:///mtd_apexe/board/mframework/webui/PHI/page/index.html
+  PHI_ENV="TITAN_RENDER_PHI_HOST=1 TITAN_RENDER_PHI_SHIM=/swdl/telnet/phi-host-shim.js TITAN_RENDER_KEYLOG=1"
+fi
 [ -n "$URL" ] || URL=about:blank
 case "$TIMEOUT_MS" in ''|*[!0-9]*) TIMEOUT_MS=60000 ;; esac
 # Window order: the stock UI's window sits at 5. Below it (4) the stock overlays (volume bar,
@@ -40,5 +47,5 @@ exec env -i PATH=/bin:/usr/bin:/sbin:/usr/sbin HOME=/root \
   ALSA_CONFIG_PATH=/mtd_apexe/board/etc/alsa.conf \
   WEBKIT_GST_HOLEPUNCH_SINK=titanvideosink TITAN_VIDEO_VIEW_SIZE=1920x1080 \
   TITAN_RENDER_DIRECT=1 TITAN_RENDER_ORDER=$ORDER WPE_TITAN_STATS=0 \
-  TITAN_RENDER_NAM_APP=COM.NOVATEK.DEMO1 TITAN_RENDER_TIMEOUT_MS=$TIMEOUT_MS TITAN_RENDER_APPS=$APPS \
+  TITAN_RENDER_NAM_APP=COM.NOVATEK.DEMO1 TITAN_RENDER_TIMEOUT_MS=$TIMEOUT_MS TITAN_RENDER_APPS=$APPS $PHI_ENV \
   /swdl/telnet/titan-render "$URL"

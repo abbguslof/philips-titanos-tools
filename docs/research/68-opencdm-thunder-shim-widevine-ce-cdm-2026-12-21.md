@@ -7,7 +7,7 @@ kernel `6.1.124-gd063554eebf5-ab6`, userspace 32-bit armhf glibc 2.36
 authorized research. No keys, certificates, or device identifiers are
 reproduced here (ADR 0001/0004/0007).
 
-Status: **PARTIAL — standalone shim verified**. `libThunder.so` (the
+Status: **PARTIAL — standalone shim verified**. `libocdm.so.0` (the
 OpenCDM / Thunder C API expected by WPE WebKit 2.42.5) is implemented and
 emits a real 1139-byte signed Widevine provisioning request from the stock
 CE CDM 16.3/16.4 through the OpenCDM entry points. The WPE WebKit rebuild
@@ -71,7 +71,11 @@ are declared at global C scope (WPE does `using ThunderKeyStatus =
 ::KeyStatus;` etc. — these names must resolve at translation-unit scope).
 
 Build-side: `thunder.pc` for WPE's `FindThunder.cmake` + a version-scripted
-`libThunder.so` that exports only the OpenCDM surface.
+`libocdm.so.0` that exports only the OpenCDM surface. WPE's
+`Source/cmake/FindThunder.cmake` looks for the library via
+`find_library(THUNDER_LIBRARY NAMES ocdm)` (the library name is `ocdm`;
+`thunder` is only the pkg-config module name — matches upstream
+Thunder / OpenCDM naming). The shim's ELF SONAME is `libocdm.so.0`.
 
 ## 3. Widevine CDM vtable layout (peer-verified from both 16.3 and 16.4)
 
@@ -195,7 +199,7 @@ prepends to mark the message as `IndividualizationRequest` per WPE's
 
 ## 7. Known gaps / TODO
 
-- **WPE rebuild with THUNDER on.** Headers + `libThunder.so` + `thunder.pc`
+- **WPE rebuild with THUNDER on.** Headers + `libocdm.so.0` + `thunder.pc`
   must be staged into Buildroot sysroot, then `WPEWEBKIT_CONF_OPTS +=
   -DENABLE_ENCRYPTED_MEDIA=ON -DENABLE_THUNDER=ON`. Companion [PR #32](https://github.com/abbguslof/philips-titanos-tools/pull/32)
   will carry an EME-variant defconfig.

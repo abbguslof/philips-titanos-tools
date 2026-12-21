@@ -49,8 +49,10 @@
  * A watchdog asks appmgr 10 s after a switch-on whether the shell runs
  * (RpcSystemGetProcessState state 1-3). titan-render quits when another app
  * comes to the front, so a shell that is gone counts as failed only when the
- * TV's own UI (idtv, state 3) is back in front; then the watchdog switches it
- * off and runs the stock home. Nothing here throws into PHI.
+ * TV's own UI (idtv, state 3) is back in front on the home source (9 or 14),
+ * with no app marker, and PHI has had no global key since the switch-on (Guide,
+ * Source, the app buttons...; Home and volume don't count). Then the watchdog
+ * switches it off and runs the stock home. Nothing here throws into PHI.
  *
  * The listeners capture on window, so they run before PHI's own capture
  * listener on document.body (win-manager.js dispatchKey) and the shim's
@@ -87,6 +89,8 @@
     var shellHome = false;   /* the shell is the home (we switched it on, no stock choice since) */
     var appWatch = null;     /* {since, appSeen, expired} while the marker exists */
     var polling = false;
+    var lastFeatureKeyAt = -1; /* when PHI last got a global key that opens a feature */
+    var NO_FEATURE_KEYS = { VK_HOME: true, VK_VOLUME_UP: true, VK_VOLUME_DOWN: true, VK_MUTE: true };
     var press = null;
 
     function log(msg) {
@@ -200,7 +204,7 @@
         if (thenHome) thenHome(why);
     }
 
-    function startWatchdog(my) {
+    function startWatchdog(my, since) {
         setTimeout(function () {
             if (my !== gen || stockMode) return;
             var get = fn('RpcSystemGetProcessState');
@@ -219,9 +223,23 @@
                     return exists(MARKER_FILE).then(function (marked) {
                         if (my !== gen || stockMode) return;
                         if (marked !== false) return; /* the shell started an app: the app watch decides */
-                        log('watchdog: ' + APP + ' is in state ' + state + ' and ' + TV_UI + ' is in front ' +
-                            WATCHDOG_MS + ' ms after switch-on');
-                        enterStock('watchdog', stockHome);
+                        if (lastFeatureKeyAt >= since) { /* the user went to a PHI feature (Guide, Source, an app...) */
+                            log('watchdog: ' + APP + ' gone after a global key; leaving it');
+                            return;
+                        }
+                        var getSource = fn('RpcSourceGet');
+                        if (!getSource) return;
+                        return Promise.resolve(getSource()).then(function (res) {
+                            if (my !== gen || stockMode) return;
+                            var type = res && res.type;
+                            if (!HOME_SOURCES[type]) { /* live TV, HDMI...: the user is somewhere on purpose */
+                                log('watchdog: ' + APP + ' gone, source ' + type + ' is not home; leaving it');
+                                return;
+                            }
+                            log('watchdog: ' + APP + ' is in state ' + state + ' and ' + TV_UI + ' is in front ' +
+                                WATCHDOG_MS + ' ms after switch-on');
+                            enterStock('watchdog', stockHome);
+                        });
                     });
                 });
             }).then(null, function () { /* no answer: leave it */ });
@@ -232,6 +250,7 @@
      * came first) or 'failed' (after onFail ran). */
     function showShell(why, onFail, exitType) {
         var my = ++gen;
+        var since = Date.now();
         var on = fn('RpcSystemSwitchOnProcess');
         return Promise.resolve().then(function () {
             return on({ params: { name: APP } });
@@ -243,7 +262,7 @@
             try { if (S && typeof S.exit === 'function') S.exit({ type: exitType || 14, exitAlexa: true }); } catch (e) { log('Scheduler.exit: ' + e); }
             log(APP + ' switched on (' + why + ')');
             shellHome = true;
-            startWatchdog(my);
+            startWatchdog(my, since);
             startAppWatch();
             return 'on';
         }).then(null, function (err) {
@@ -499,6 +518,18 @@
         }());
     }
 
+    /* PHI's global keys (realrc.key.press, a second subscriber next to the
+     * shim's): one that opens a PHI feature stands the watchdog down. */
+    function onGlobalKey(e) {
+        try {
+            var d = e && e.data && e.data.data;
+            var name = d && d.KeyCode;
+            if (typeof name !== 'string' || !/^VK_/i.test(name)) return;
+            if (NO_FEATURE_KEYS[name.toUpperCase()]) return;
+            lastFeatureKeyAt = Date.now();
+        } catch (x) { /* ignore */ }
+    }
+
     function onWake() {
         try {
             log('wake from standby');
@@ -520,6 +551,7 @@
             var map = {};
             map[WAKE_NOTIFICATION] = onWake;
             subscribe(map);
+            subscribe({ 'realrc.key.press': onGlobalKey });
         }
         setTimeout(function () { whenPhiStarted(function () { homeIfOnHomeSource('power-on'); }); }, START_POLL_MS);
         log('loaded: ' + APP + ' is the home screen');

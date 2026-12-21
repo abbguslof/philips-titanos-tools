@@ -468,7 +468,7 @@ async function testWatchdogFallsBackWhenTheShellDies() {
     // The shell is gone and the TV's own UI (idtv) is back in front: nothing
     // else took the screen.
     for (const state of [0, 4, null]) {
-        const phi = makePhi({ processStates: { demo1: state, idtv: 3 } });
+        const phi = makePhi({ processStates: { demo1: state, idtv: 3 }, sourceType: 14, shimStarted: false });
         await phi.settleAll();
         phi.fire('keydown', 'VK_HOME');
         await phi.settleAll();
@@ -693,6 +693,82 @@ async function testPollingStopsWhenTheShellIsLeft() {
     check(phi.calls.stock.length === 0, 'EXIT after the watchdog window ran the stock home');
 }
 
+// ---- the watchdog and PHI's own features ----
+async function homeThenWithin10s(phi) {
+    // Home opens the shell; then, before the watchdog's 10 s, something ends it
+    await phi.settleAll();
+    phi.fire('keydown', 'VK_HOME');
+    await phi.settleAll();
+    check(phi.calls.on.length === 1, 'Home did not open the shell');
+    phi.advance(3000);
+    await phi.settleAll();
+}
+function globalKey(phi, name) { phi.notify('realrc.key.press', { data: { KeyCode: name, blockKeyOnLocalUI: '' } }); }
+
+async function testWatchdogLeavesTheGuide() {
+    // TV Guide: PHI shows the guide over live TV (source 26) and the shell is ended
+    const phi = makePhi({ processStates: { demo1: 3, idtv: 2 }, sourceType: 14, shimStarted: false });
+    await homeThenWithin10s(phi);
+    globalKey(phi, 'VK_GUIDE');
+    phi.world.sourceType = 26;
+    phi.world.processStates.demo1 = 0;
+    phi.world.processStates.idtv = 3;
+    phi.advance(8000);
+    await phi.settleAll();
+    check(phi.calls.stock.length === 0, 'watchdog closed the TV Guide with the stock home');
+}
+
+async function testWatchdogLeavesANonHomeSource() {
+    // without any key report: the source alone (live TV, HDMI) stands the watchdog down
+    for (const type of [26, 6, 3]) {
+        const phi = makePhi({ processStates: { demo1: 3, idtv: 2 }, sourceType: 14, shimStarted: false });
+        await homeThenWithin10s(phi);
+        phi.world.sourceType = type;
+        phi.world.processStates.demo1 = 0;
+        phi.world.processStates.idtv = 3;
+        phi.advance(8000);
+        await phi.settleAll();
+        check(phi.calls.stock.length === 0, 'watchdog ran the stock home over source ' + type);
+    }
+}
+
+async function testWatchdogLeavesSourceToHdmi() {
+    const phi = makePhi({ processStates: { demo1: 3, idtv: 2 }, sourceType: 14, shimStarted: false });
+    await homeThenWithin10s(phi);
+    globalKey(phi, 'VK_SOURCES');
+    phi.world.sourceType = 2;
+    phi.world.processStates.demo1 = 0;
+    phi.world.processStates.idtv = 3;
+    phi.advance(8000);
+    await phi.settleAll();
+    check(phi.calls.stock.length === 0, 'watchdog ran the stock home after Source to HDMI');
+}
+
+async function testWatchdogLeavesAnAppButton() {
+    // an app button whose app runs inside the TV UI: idtv stays in front, the source stays home
+    const phi = makePhi({ processStates: { demo1: 3, idtv: 2 }, sourceType: 14, shimStarted: false });
+    await homeThenWithin10s(phi);
+    globalKey(phi, 'VK_NETFLIX');
+    phi.world.processStates.demo1 = 0;
+    phi.world.processStates.idtv = 3;
+    phi.advance(8000);
+    await phi.settleAll();
+    check(phi.calls.stock.length === 0, 'watchdog ran the stock home after an app button');
+}
+
+async function testVolumeDoesNotStandTheWatchdogDown() {
+    for (const name of ['VK_VOLUME_UP', 'VK_VOLUME_DOWN', 'VK_MUTE', 'VK_HOME']) {
+        const phi = makePhi({ processStates: { demo1: 3, idtv: 2 }, sourceType: 14, shimStarted: false });
+        await homeThenWithin10s(phi);
+        globalKey(phi, name);
+        phi.world.processStates.demo1 = 0; /* the shell died */
+        phi.world.processStates.idtv = 3;
+        phi.advance(8000);
+        await phi.settleAll();
+        check(phi.calls.stock.length === 1, name + ' stood the watchdog down for a dead shell');
+    }
+}
+
 (async () => {
     for (const t of [testListensInCapturePhase, testHomeSwitchesTheShellOn, testOtherKeysPassThrough,
         testHeldHomeIsOnePress, testDoubleHomeGivesTheStockLauncher,
@@ -711,7 +787,9 @@ async function testPollingStopsWhenTheShellIsLeft() {
         testWatchdogLeavesAnAppStartedFromTheShell,
         testBackFromAnAppStartedFromTheShell, testNoReturnWithoutAnAppInFront, testStaleMarkerExpires,
         testNoReturnOverAnotherSource, testDoubleHomeEndsTheAppWatch, testHomeDuringTheAppWins,
-        testWatchdogLeavesAMarkedLaunch, testPollingStopsWhenTheShellIsLeft]) {
+        testWatchdogLeavesAMarkedLaunch, testPollingStopsWhenTheShellIsLeft,
+        testWatchdogLeavesTheGuide, testWatchdogLeavesANonHomeSource, testWatchdogLeavesSourceToHdmi,
+        testWatchdogLeavesAnAppButton, testVolumeDoesNotStandTheWatchdogDown]) {
         try {
             await t();
         } catch (e) {

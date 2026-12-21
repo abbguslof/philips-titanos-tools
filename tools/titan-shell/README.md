@@ -9,7 +9,7 @@ firmware V056.010.035.001). This is a research harness, not a product: it has
 no remote-control input, and it does not replace the stock launcher.
 
 It needs the WPE runtime from `tools/wpe-build` (branch `tpn256e-wpe-buildroot`,
-WebKit patches 0006-0011) and, for Widevine, the OpenCDM shim from
+WebKit patches 0006-0012) and, for Widevine, the OpenCDM shim from
 `tools/opencdm-shim` (branch `tpn256e-opencdm-shim-m4`). The page backend for
 direct rendering is in `tools/wpebackend-titan`.
 
@@ -23,11 +23,11 @@ direct rendering is in `tools/wpebackend-titan`.
 | Media Source Extensions, separate audio and video | 30 fps, 0 dropped, audio in step by a flash-and-beep check |
 | Widevine + MSE (Shaka "Angel One" VP9 576p) | plays; decoder in non-secure mode (`Secured = 0`) |
 | AAC audio | software decode to ALSA (`hw:0,1` through the firmware's dmix) |
+| Video size and aspect ratio | a 3840x2160 file reports 3840x2160 and a 640x480 file 640x480 (WebKit patch 0012); 4:3 video is pillarboxed inside the page's rectangle |
 | 4K60 at 60 Mbit/s over Wi-Fi | bursts of dropped frames while the stock UI runs (CPU saturated); 0 drops at 20 Mbit/s |
 
 OPEN: remote-control input, secure (L1) decode path, HDR signalling, Dolby
-audio, reporting the real video size to the page, an error instead of a hang
-for an unsupported stream.
+audio, an error instead of a hang for an unsupported stream.
 
 ## Files
 
@@ -59,6 +59,10 @@ Each of these cost a debugging round on the TV:
   on this model), not the 1920x1080 UI size.
 - **AV1 name.** The vendor decoder calls AV1 `video/av1`; the bin translates
   from GStreamer's `video/x-av1`.
+- **Aspect ratio.** WebKit's hole-punch rectangle is the element's box, not
+  the fitted video, and the vendor sink stretches to whatever it is given. The
+  bin reads width, height and pixel aspect ratio from its input caps and
+  centres the video inside the rectangle (`TITAN_VIDEO_FIT=fill` stretches).
 - **No disk cache.** `WPE_SHELL_DISABLE_MEDIA_DISK_CACHE=1`, or WebKit downloads
   a whole progressive file into `/tmp` (RAM on this TV) and stays paused until
   it has finished.
@@ -141,4 +145,5 @@ ffmpeg -i sync.mp4 -vn -c:a copy -movflags +empty_moov+default_base_moof -frag_d
 | `WEBKIT_GST_HOLEPUNCH_SINK=titanvideosink` | hardware video behind the page |
 | `TITAN_VIDEO_SINK_INNER`, `TITAN_VIDEO_DECODER` | inner sink and decoder of the bin (`fakevideosink` discards frames; `none` = no decoder) |
 | `TITAN_VIDEO_VIEW_SIZE`, `TITAN_VIDEO_PANEL_SIZE` | page size and video-plane size for the rectangle scaling |
+| `TITAN_VIDEO_FIT` | `contain` (default) keeps the aspect ratio inside the rectangle; `fill` stretches |
 | `MALI_NODELAY=0` | turn the swap-sleep shim off (try this first if tearing appears) |

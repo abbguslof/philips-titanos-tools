@@ -24,6 +24,9 @@
  *   TITAN_VIDEO_VIEW_SIZE    WxH of the web view the rectangles refer to (default 1920x1080)
  *   TITAN_VIDEO_PANEL_SIZE   WxH of the video plane's coordinate space (default 3840x2160:
  *                            the plane is addressed in panel pixels, whatever the UI size)
+ *   TITAN_VIDEO_FIT          "contain" (default): keep the video's aspect ratio inside the
+ *                            rectangle WebKit gives, centred, like CSS object-fit: contain;
+ *                            "fill": stretch to the rectangle
  */
 #include <gst/gst.h>
 #include <stdio.h>
@@ -45,6 +48,10 @@ typedef struct {
     gboolean have_rectangle;
     gint view_width, view_height;
     gint panel_width, panel_height;
+    /* Display aspect ratio of the stream (width x pixel aspect : height), from the input
+     * caps; 0 until known.  WebKit's rectangle is the element's box, not the fitted video. */
+    gint aspect_width, aspect_height;
+    gboolean fit_contain;
     /* What nvtvideosink's "rect-clip" pointer property points at: two rectangles of four
      * guint32 each.  Layout read from libgstnvtsink.so (reset_geometry_crop and the
      * rect-geometry getter); kept in the object because the property takes a pointer. */
@@ -112,6 +119,7 @@ static void titan_video_sink_apply_rectangle(TitanVideoSink *self) {
     GST_OBJECT_LOCK(self);
     gboolean have = self->have_rectangle;
     gint view_x = self->x, view_y = self->y, view_w = self->width, view_h = self->height;
+    gint aspect_w = self->aspect_width, aspect_h = self->aspect_height;
     GST_OBJECT_UNLOCK(self);
     if (!have)
         return;
@@ -121,6 +129,19 @@ static void titan_video_sink_apply_rectangle(TitanVideoSink *self) {
     gint y = (gint)((gint64)view_y * self->panel_height / self->view_height);
     gint width = (gint)((gint64)view_w * self->panel_width / self->view_width);
     gint height = (gint)((gint64)view_h * self->panel_height / self->view_height);
+
+    /* Fit the video's aspect ratio into the box, centred (pillarbox or letterbox). */
+    if (self->fit_contain && aspect_w > 0 && aspect_h > 0 && width > 0 && height > 0) {
+        if ((gint64)width * aspect_h > (gint64)height * aspect_w) {
+            gint fitted = (gint)((gint64)height * aspect_w / aspect_h) & ~1;
+            x += (width - fitted) / 2;
+            width = fitted;
+        } else {
+            gint fitted = (gint)((gint64)width * aspect_h / aspect_w) & ~1;
+            y += (height - fitted) / 2;
+            height = fitted;
+        }
+    }
 
     GObjectClass *inner_class = G_OBJECT_GET_CLASS(self->inner);
     GParamSpec *rectangle = g_object_class_find_property(inner_class, "rectangle");
@@ -326,6 +347,20 @@ static gboolean titan_video_sink_pad_event(GstPad *pad, GstObject *parent, GstEv
         GstCaps *caps = NULL;
         gst_event_parse_caps(event, &caps);
         GST_INFO_OBJECT(self, "input %" GST_PTR_FORMAT, caps);
+        const GstStructure *structure = gst_caps_get_structure(caps, 0);
+        gint video_width = 0, video_height = 0, par_n = 1, par_d = 1;
+        gst_structure_get_int(structure, "width", &video_width);
+        gst_structure_get_int(structure, "height", &video_height);
+        if (!gst_structure_get_fraction(structure, "pixel-aspect-ratio", &par_n, &par_d) || par_n <= 0 || par_d <= 0)
+            par_n = par_d = 1;
+        if (video_width > 0 && video_height > 0 && video_width <= 16384 && video_height <= 16384 && par_n <= 4096 && par_d <= 4096) {
+            GST_OBJECT_LOCK(self);
+            self->aspect_width = video_width * par_n;
+            self->aspect_height = video_height * par_d;
+            GST_OBJECT_UNLOCK(self);
+            GST_INFO_OBJECT(self, "video %dx%d, pixel aspect %d/%d", video_width, video_height, par_n, par_d);
+            titan_video_sink_apply_rectangle(self);
+        }
         GstCaps *vendor = titan_video_sink_to_vendor_caps(caps);
         if (vendor) {
             GstEvent *renamed = gst_event_new_caps(vendor);
@@ -352,6 +387,8 @@ static void titan_video_sink_init(TitanVideoSink *self) {
     self->view_height = 1080;
     self->panel_width = 3840;
     self->panel_height = 2160;
+    const char *fit = g_getenv("TITAN_VIDEO_FIT");
+    self->fit_contain = !(fit && !strcmp(fit, "fill"));
     size_from_env("TITAN_VIDEO_VIEW_SIZE", &self->view_width, &self->view_height);
     size_from_env("TITAN_VIDEO_PANEL_SIZE", &self->panel_width, &self->panel_height);
 

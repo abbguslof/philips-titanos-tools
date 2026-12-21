@@ -4,10 +4,10 @@
 # The page, run time and window order come from $R/var/demo1.conf: lines URL=<page>,
 # TIMEOUT_MS=<ms> (0 = no limit), ORDER=<1-9> and APPS=<names>.
 R=/mtd_rwarea/apdat/titan-shell
-# Log and web cache go to flash, not to /tmp: /tmp is a RAM drive on this TV and the shell runs
+# Log, web cache and page storage (localStorage) go to flash, not to /tmp: /tmp is a RAM drive on this TV and the shell runs
 # without a time limit. One previous log is kept.
 LOG=$R/var/log/demo1-shell.log
-mkdir -p $R/var/log $R/var/cache 2>/dev/null
+mkdir -p $R/var/log $R/var/cache $R/var/data 2>/dev/null
 [ -f "$LOG" ] && mv "$LOG" "$LOG.1" 2>/dev/null
 if ( : >>"$LOG" ) 2>/dev/null; then exec >>"$LOG" 2>&1; else exec >/dev/console 2>&1; fi
 echo "=== demo1 shell pid $$ $(cat /proc/self/attr/current 2>/dev/null) $(date +%T)"
@@ -28,7 +28,7 @@ case "$ORDER" in [1-9]) ;; *) ORDER=4 ;; esac
 exec env -i PATH=/bin:/usr/bin:/sbin:/usr/sbin HOME=/root \
   LD_LIBRARY_PATH=$R/nvt/prefer:$R/mali_shim:/mtd_apexe/board/com.nvt.opera/lib:/mtd_apexe/board/lib:$R/usr/lib:/mtd_apexe/board/lib/nlib \
   LD_PRELOAD=/mtd_apexe/board/lib/libs/libasound.so.2.0.0:$R/mali_shim/libmali-nodelay.so:$R/nvt/libnvtcompat.so \
-  XDG_RUNTIME_DIR=/tmp XDG_DATA_HOME=/share WAYLAND_DISPLAY=wayland-0 XDG_CACHE_HOME=$R/var/cache \
+  XDG_RUNTIME_DIR=/tmp XDG_DATA_HOME=$R/var/data XDG_DATA_DIRS=$R/share WAYLAND_DISPLAY=wayland-0 XDG_CACHE_HOME=$R/var/cache \
   MALI_EGL_PLATFORM=wayland MALI_WAYLAND_ORDER=5 MALI_WAYLAND_WIDTH=1920 MALI_WAYLAND_HEIGHT=1080 \
   MALI_FBDEV_WIDTH=1920 MALI_FBDEV_HEIGHT=1080 FRAMEBUFFER=/dev/fb0 \
   WAYLAND_OUTPUT_SIZE=1920x1080 OPERA_EGL_SCREEN_SIZE=1920x1080 \

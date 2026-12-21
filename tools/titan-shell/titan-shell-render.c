@@ -131,6 +131,9 @@ static WebKitSettings*       (*webkit_web_view_get_settings)(WebKitWebView*) = N
 static void                  (*webkit_settings_set_enable_encrypted_media)(WebKitSettings*, int) = NULL;
 static void                  (*webkit_settings_set_enable_mediasource)(WebKitSettings*, int) = NULL;
 static void                  (*webkit_settings_set_enable_write_console_messages_to_stdout)(WebKitSettings*, int) = NULL;
+static void                  (*webkit_settings_set_allow_file_access_from_file_urls)(WebKitSettings*, int) = NULL;
+static void                  (*webkit_settings_set_allow_universal_access_from_file_urls)(WebKitSettings*, int) = NULL;
+static void                  (*webkit_web_view_set_background_color)(WebKitWebView*, void*) = NULL;
 static double                (*webkit_web_view_get_estimated_load_progress)(WebKitWebView*) = NULL;
 static int                   (*webkit_web_view_is_loading)(WebKitWebView*) = NULL;
 static const char*           (*webkit_web_view_get_uri)(WebKitWebView*) = NULL;
@@ -196,9 +199,14 @@ static int visibility_toggle_cb(void *data) {
     return 1;
 }
 
+static int g_phi_host;
+static void phi_host_push_state(void);
+
 static void on_load_changed(WebKitWebView *v, int event, void *data) {
     (void)v; (void)data;
     printf("  [load-changed] event=%d (%s)  frames=%d\n", event, load_event_name(event), g_frame_count);
+    if (g_phi_host && (event == 2 /* COMMITTED */ || event == 3 /* FINISHED */))
+        phi_host_push_state();
     /* M3.3 debugging aid, off unless asked for: it hides the view for three
      * seconds out of every six, which also pauses muted autoplay video. */
     const char *tick = getenv("TITAN_RENDER_VIS_TICK");
@@ -472,6 +480,22 @@ static char *(*jsc_value_to_string_p)(void*) = NULL;
 static void  (*webkit_web_view_run_javascript_p)(WebKitWebView*, const char*, void*, void*, void*) = NULL;
 static void  (*g_free_p)(void*) = NULL;
 
+/* TITAN_RENDER_PHI_HOST=1: host the TV's PHI UI page. Off by default; all
+ * existing TITAN_RENDER_* behaviour is unchanged when it is off.
+ * Env: TITAN_RENDER_PHI_SHIM (default /swdl/telnet/phi-host-shim.js),
+ *      TITAN_RENDER_PHI_SHOW=0|1 (default 1), TITAN_RENDER_PHI_FOCUS=0|1 (default 1),
+ *      TITAN_RENDER_PHI_MAIN_URL and TITAN_RENDER_PHI_CURRENT_URL
+ *      (defaults: onlinelauncher). */
+static int g_phi_host = 0;
+static int g_phi_show = 1;
+static int g_phi_focus = 1;
+static char g_phi_main_url[512] = "onlinelauncher";
+static char g_phi_current_url[512] = "onlinelauncher";
+static void *(*webkit_user_content_manager_new)(void) = NULL;
+static void *(*webkit_user_script_new)(const char*, int, int, const char* const*, const char* const*) = NULL;
+static void  (*webkit_user_content_manager_add_script)(void*, void*) = NULL;
+static int   (*webkit_user_content_manager_register_script_message_handler)(void*, const char*) = NULL;
+
 /* Length of "scheme://host[:port]" in url, 0 if it has none. */
 static size_t origin_length(const char *url) {
     const char *p = url ? strstr(url, "://") : NULL;
@@ -547,6 +571,178 @@ static void on_script_message(void *manager, void *js_result, void *data) {
     if (g_free_p) g_free_p(message);
 }
 
+
+/* ---- PHI host mode ---------------------------------------------------------
+ * The shim (phi-host-shim.js, injected at document start) talks through
+ * window.webkit.messageHandlers.phiHost. Native->page uses
+ * window.__phiHostDeliver(jsonString) and window.__phiHostSetState(obj). */
+static char *read_text_file(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
+    long n = ftell(f);
+    if (n < 0 || n > (1 << 20)) { fclose(f); return NULL; }
+    rewind(f);
+    char *buf = (char*)malloc((size_t)n + 1);
+    if (!buf) { fclose(f); return NULL; }
+    size_t got = fread(buf, 1, (size_t)n, f);
+    fclose(f);
+    buf[got] = '\0';
+    return buf;
+}
+
+/* Extract a JSON string value for key (no external JSON library). */
+static int json_get_string(const char *json, const char *key, char *out, size_t outcap) {
+    if (!json || !key || !out || outcap == 0) return 0;
+    char pat[96];
+    snprintf(pat, sizeof pat, "\"%s\"", key);
+    const char *p = json;
+    while ((p = strstr(p, pat)) != NULL) {
+        const char *q = p + strlen(pat);
+        while (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r') q++;
+        if (*q == ':') { p = q + 1; break; }
+        p += strlen(pat);
+    }
+    if (!p) return 0;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p != '"') return 0;
+    p++;
+    size_t j = 0;
+    while (*p && *p != '"' && j + 1 < outcap) {
+        if (*p == '\\') {
+            p++;
+            switch (*p) {
+                case '"': out[j++] = '"'; break;
+                case '\\': out[j++] = '\\'; break;
+                case '/': out[j++] = '/'; break;
+                case 'b': out[j++] = '\b'; break;
+                case 'f': out[j++] = '\f'; break;
+                case 'n': out[j++] = '\n'; break;
+                case 'r': out[j++] = '\r'; break;
+                case 't': out[j++] = '\t'; break;
+                case 'u': {
+                    unsigned v = 0;
+                    for (int k = 1; k <= 4; k++) {
+                        char c = p[k];
+                        v <<= 4;
+                        if (c >= '0' && c <= '9') v |= (unsigned)(c - '0');
+                        else if (c >= 'a' && c <= 'f') v |= (unsigned)(c - 'a' + 10);
+                        else if (c >= 'A' && c <= 'F') v |= (unsigned)(c - 'A' + 10);
+                    }
+                    if (v < 0x80) out[j++] = (char)v;
+                    else if (v < 0x800) {
+                        if (j + 2 < outcap) { out[j++] = (char)(0xc0 | (v >> 6)); out[j++] = (char)(0x80 | (v & 0x3f)); }
+                    } else {
+                        if (j + 3 < outcap) { out[j++] = (char)(0xe0 | (v >> 12)); out[j++] = (char)(0x80 | ((v >> 6) & 0x3f)); out[j++] = (char)(0x80 | (v & 0x3f)); }
+                    }
+                    p += 4;
+                    break;
+                }
+                default: if (*p) out[j++] = *p; break;
+            }
+            if (*p) p++;
+        } else {
+            out[j++] = *p++;
+        }
+    }
+    out[j] = '\0';
+    return *p == '"';
+}
+
+static void js_append_quoted(char *dst, size_t cap, size_t *used, const char *s) {
+    if (*used + 1 < cap) dst[(*used)++] = '"';
+    for (const unsigned char *p = (const unsigned char*)(s ? s : ""); *p; p++) {
+        char tmp[8];
+        const char *add = NULL;
+        if (*p == '"') add = "\\\"";
+        else if (*p == '\\') add = "\\\\";
+        else if (*p == '\n') add = "\\n";
+        else if (*p == '\r') add = "\\r";
+        else if (*p == '\t') add = "\\t";
+        else if (*p < 0x20) { snprintf(tmp, sizeof tmp, "\\u%04x", *p); add = tmp; }
+        else { tmp[0] = (char)*p; tmp[1] = '\0'; add = tmp; }
+        size_t n = strlen(add);
+        if (*used + n + 1 < cap) { memcpy(dst + *used, add, n); *used += n; }
+    }
+    if (*used + 1 < cap) dst[(*used)++] = '"';
+    dst[*used] = '\0';
+}
+
+static void phi_host_push_state(void) {
+    if (!g_phi_host || !g_view) return;
+    char script[2048];
+    size_t u = 0;
+    u += (size_t)snprintf(script + u, sizeof script - u,
+        "window.__phiHostSetState&&window.__phiHostSetState({webuiShowHide:%s,\"mainWindowUrl\":",
+        g_phi_show ? "true" : "false");
+    js_append_quoted(script, sizeof script, &u, g_phi_main_url);
+    u += (size_t)snprintf(script + u, sizeof script - u, ",\"currentUrl\":");
+    js_append_quoted(script, sizeof script, &u, g_phi_current_url);
+    snprintf(script + u, sizeof script - u, "})");
+    run_in_page(script);
+}
+
+static void phi_host_apply_activity(void) {
+    if (!g_phi_host || !g_wbackend) return;
+    if (g_phi_focus) wpe_view_backend_add_activity_state(g_wbackend, WPE_VIEW_ACTIVITY_STATE_FOCUSED);
+    else if (wpe_view_backend_remove_activity_state)
+        wpe_view_backend_remove_activity_state(g_wbackend, WPE_VIEW_ACTIVITY_STATE_FOCUSED);
+}
+
+static void phi_host_set_state(int show, int focus, const char *why) {
+    g_phi_show = show ? 1 : 0;
+    g_phi_focus = focus ? 1 : 0;
+    printf("  [phi] state show=%d focus=%d (%s)\n", g_phi_show, g_phi_focus, why);
+    phi_host_apply_activity();
+    phi_host_push_state();
+}
+
+static void on_phi_host_message(void *manager, void *js_result, void *data) {
+    (void)manager; (void)data;
+    if (!webkit_javascript_result_get_js_value_p || !jsc_value_is_string_p || !jsc_value_to_string_p) return;
+    void *value = webkit_javascript_result_get_js_value_p(js_result);
+    if (!value || !jsc_value_is_string_p(value)) return;
+    char *outer = jsc_value_to_string_p(value);
+    if (!outer) return;
+    char kind[64] = "", inner[4096] = "";
+    json_get_string(outer, "kind", kind, sizeof kind);
+    if (!strcmp(kind, "platformMessage")) {
+        if (json_get_string(outer, "message", inner, sizeof inner)) {
+            char cmd[128] = "", status[64] = "";
+            json_get_string(inner, "cmd", cmd, sizeof cmd);
+            json_get_string(inner, "status", status, sizeof status);
+            printf("  [phi] platform %s%s%s\n", cmd[0] ? cmd : "(no cmd)",
+                   status[0] ? " status=" : "", status);
+            if (!strcmp(cmd, "setFocus")) {
+                phi_host_set_state(1, 1, "setFocus");
+            } else if (!strcmp(cmd, "webuiInfoNotify")) {
+                if (!strcmp(status, "hide")) phi_host_set_state(0, 0, "webuiInfoNotify hide");
+                else if (!strcmp(status, "showFocus")) phi_host_set_state(1, 1, "webuiInfoNotify showFocus");
+                else if (!strcmp(status, "showUnfocus")) phi_host_set_state(1, 0, "webuiInfoNotify showUnfocus");
+            } else if (!strcmp(cmd, "displayNonFocusUi")) {
+                if (!strcmp(status, "true")) phi_host_set_state(1, 0, "displayNonFocusUi true");
+                else if (!strcmp(status, "false")) phi_host_set_state(0, 0, "displayNonFocusUi false");
+            } else if (!strcmp(cmd, "getMemoryInfo") || !strcmp(cmd, "getNetSpeetTest")) {
+                printf("  [phi] query %s (no reply implemented yet)\n", cmd);
+            }
+        } else {
+            printf("  [phi] platform message without message field\n");
+        }
+    } else if (!strcmp(kind, "Jsplugin_set_mouse_show_hide")) {
+        char val[32] = "";
+        json_get_string(outer, "value", val, sizeof val);
+        printf("  [phi] mouse_show_hide=%s\n", val);
+    } else if (!strcmp(kind, "Sunrise.onAction")) {
+        char action[64] = "", sval[256] = "";
+        json_get_string(outer, "action", action, sizeof action);
+        json_get_string(outer, "value", sval, sizeof sval);
+        printf("  [phi] Sunrise.onAction(%s, %s)\n", action, sval);
+    } else {
+        printf("  [phi] message kind=%s\n", kind[0] ? kind : "?");
+    }
+    if (g_free_p) g_free_p(outer);
+}
+
 static int bail_on_timeout(void *data) {
     printf("  [loop] timeout, frames seen = %d, compositor frame callbacks = %u, quit\n", g_frame_count, g_presented_count);
     if (g_view) {
@@ -578,6 +774,22 @@ int main(int argc, char **argv) {
     const char *test_url = argc > 1 ? argv[1] : "file:///tmp/titan-test.html";
     printf("=== titan-shell-render M3.2 smoke ===\n");
     print_meminfo("start");
+
+    const char *phi_env = getenv("TITAN_RENDER_PHI_HOST");
+    g_phi_host = phi_env && *phi_env && atoi(phi_env) != 0;
+    if (g_phi_host) {
+        const char *e = getenv("TITAN_RENDER_PHI_SHOW");
+        if (e && *e) g_phi_show = atoi(e) != 0;
+        e = getenv("TITAN_RENDER_PHI_FOCUS");
+        if (e && *e) g_phi_focus = atoi(e) != 0;
+        e = getenv("TITAN_RENDER_PHI_MAIN_URL");
+        if (e && *e) snprintf(g_phi_main_url, sizeof g_phi_main_url, "%s", e);
+        e = getenv("TITAN_RENDER_PHI_CURRENT_URL");
+        if (e && *e) snprintf(g_phi_current_url, sizeof g_phi_current_url, "%s", e);
+        else snprintf(g_phi_current_url, sizeof g_phi_current_url, "%s", g_phi_main_url);
+        printf("  [phi] host mode on (initial show=%d focus=%d main=%s current=%s)\n",
+               g_phi_show, g_phi_focus, g_phi_main_url, g_phi_current_url);
+    }
 
     if (unshare(CLONE_NEWNS) != 0) {
         fprintf(stderr, "unshare failed: %s\n", strerror(errno));
@@ -657,6 +869,9 @@ int main(int argc, char **argv) {
     RESOLVE_OPT(libwk, webkit_settings_set_enable_encrypted_media);
     RESOLVE_OPT(libwk, webkit_settings_set_enable_mediasource);
     RESOLVE_OPT(libwk, webkit_settings_set_enable_write_console_messages_to_stdout);
+    RESOLVE_OPT(libwk, webkit_settings_set_allow_file_access_from_file_urls);
+    RESOLVE_OPT(libwk, webkit_settings_set_allow_universal_access_from_file_urls);
+    RESOLVE_OPT(libwk, webkit_web_view_set_background_color);
     RESOLVE_OPT(libwk, webkit_web_view_get_estimated_load_progress);
     RESOLVE_OPT(libwk, webkit_web_view_is_loading);
     RESOLVE_OPT(libwk, webkit_web_view_get_uri);
@@ -664,6 +879,10 @@ int main(int argc, char **argv) {
     RESOLVE_OPT(libwk, webkit_web_view_add_frame_displayed_callback);
     RESOLVE_OPT(libwk, webkit_permission_request_allow);
     RESOLVE_OPT(libwk, webkit_permission_request_deny);
+    RESOLVE_OPT(libwk, webkit_user_content_manager_new);
+    RESOLVE_OPT(libwk, webkit_user_script_new);
+    RESOLVE_OPT(libwk, webkit_user_content_manager_add_script);
+    RESOLVE_OPT(libwk, webkit_user_content_manager_register_script_message_handler);
     g_signal_connect_data = (g_signal_connect_data_t)dlsym(gobj, "g_signal_connect_data");
     if (!g_signal_connect_data) printf("  dlsym MISS g_signal_connect_data\n");
     g_type_name = (const char* (*)(GType))dlsym(gobj, "g_type_name");
@@ -876,6 +1095,46 @@ int main(int argc, char **argv) {
     WebKitWebViewBackend *vbackend = webkit_web_view_backend_new(wbackend, NULL, NULL);
     printf("  webkit_web_view_backend_new = %p\n", vbackend);
 
+    void *phi_ucm = NULL;
+    if (g_phi_host) {
+        if (!webkit_user_content_manager_new || !webkit_user_script_new
+            || !webkit_user_content_manager_add_script
+            || !webkit_user_content_manager_register_script_message_handler
+            || !g_signal_connect_data) {
+            printf("FATAL: PHI host symbols missing\n");
+            return 9;
+        }
+        const char *shim_path = getenv("TITAN_RENDER_PHI_SHIM");
+        if (!shim_path || !*shim_path) shim_path = "/swdl/telnet/phi-host-shim.js";
+        char *shim_src = read_text_file(shim_path);
+        if (!shim_src) {
+            printf("FATAL: cannot read PHI shim %s\n", shim_path);
+            return 9;
+        }
+        phi_ucm = webkit_user_content_manager_new();
+        if (!phi_ucm) {
+            printf("FATAL: webkit_user_content_manager_new failed\n");
+            free(shim_src);
+            return 9;
+        }
+        g_signal_connect_data(phi_ucm, "script-message-received::phiHost",
+                              (GCallback)on_phi_host_message, NULL, NULL, 0);
+        if (!webkit_user_content_manager_register_script_message_handler(phi_ucm, "phiHost")) {
+            printf("FATAL: could not register phiHost message handler\n");
+            free(shim_src);
+            return 9;
+        }
+        void *user_script = webkit_user_script_new(shim_src, 1 /* TOP_FRAME */,
+                                                   0 /* AT_DOCUMENT_START */, NULL, NULL);
+        free(shim_src);
+        if (!user_script) {
+            printf("FATAL: webkit_user_script_new failed\n");
+            return 9;
+        }
+        webkit_user_content_manager_add_script(phi_ucm, user_script);
+        printf("  [phi] user script %s injected at document start (ucm=%p)\n", shim_path, phi_ucm);
+    }
+
     /* Autoplay with sound: a TV app starts playback without a key press (the stock browser
      * runs with --autoplay-policy=no-user-gesture-required). TITAN_RENDER_AUTOPLAY=0 keeps
      * WebKit's default (autoplay only without sound). */
@@ -888,17 +1147,30 @@ int main(int argc, char **argv) {
         void *(*policies_new)(const char*, ...) = (void *(*)(const char*, ...))dlsym(libwk, "webkit_website_policies_new_with_policies");
         if (object_new && view_get_type && policies_new) {
             void *policies = policies_new("autoplay", 0 /* WEBKIT_AUTOPLAY_ALLOW */, (char*)NULL);
-            view = object_new(view_get_type(), "backend", vbackend, "web-context", ctx,
-                              "website-policies", policies, (char*)NULL);
+            if (phi_ucm)
+                view = object_new(view_get_type(), "backend", vbackend, "web-context", ctx,
+                                  "website-policies", policies,
+                                  "user-content-manager", phi_ucm, (char*)NULL);
+            else
+                view = object_new(view_get_type(), "backend", vbackend, "web-context", ctx,
+                                  "website-policies", policies, (char*)NULL);
         } else {
             printf("  [autoplay] symbols missing, keeping WebKit's default policy\n");
             autoplay = 0;
         }
     }
+    if (!view && phi_ucm) {
+        void *(*object_new)(GType, const char*, ...) = (void *(*)(GType, const char*, ...))dlsym(gobj, "g_object_new");
+        GType (*view_get_type)(void) = (GType (*)(void))dlsym(libwk, "webkit_web_view_get_type");
+        if (object_new && view_get_type)
+            view = object_new(view_get_type(), "backend", vbackend, "web-context", ctx,
+                              "user-content-manager", phi_ucm, (char*)NULL);
+    }
     if (!view) view = webkit_web_view_new_with_context(vbackend, ctx);
     printf("  [autoplay] %s\n", autoplay ? "allowed with sound" : "WebKit default (without sound only)");
     printf("  webkit_web_view_new_with_context = %p\n", view);
     g_view = view;
+    if (g_phi_host) phi_host_apply_activity();
     print_meminfo("view-new");
     if (direct_mode) {
         if (webkit_web_view_add_frame_displayed_callback)
@@ -918,6 +1190,27 @@ int main(int argc, char **argv) {
         if (webkit_settings_set_enable_write_console_messages_to_stdout)
             webkit_settings_set_enable_write_console_messages_to_stdout(settings, 1);
         printf("  enabled EME + MSE + console-to-stdout on WebKitSettings=%p\n", settings);
+    }
+
+    if (g_phi_host) {
+        WebKitSettings *settings = webkit_web_view_get_settings ? webkit_web_view_get_settings(view) : NULL;
+        if (settings) {
+            if (webkit_settings_set_allow_file_access_from_file_urls) {
+                webkit_settings_set_allow_file_access_from_file_urls(settings, 1);
+                printf("  [phi] enabled allow-file-access-from-file-urls\n");
+            }
+            if (webkit_settings_set_allow_universal_access_from_file_urls) {
+                webkit_settings_set_allow_universal_access_from_file_urls(settings, 1);
+                printf("  [phi] enabled allow-universal-access-from-file-urls\n");
+            }
+        }
+        if (webkit_web_view_set_background_color) {
+            double transparent[4] = {0.0, 0.0, 0.0, 0.0};
+            webkit_web_view_set_background_color(view, transparent);
+            printf("  [phi] transparent background set\n");
+        } else {
+            printf("  [phi] webkit_web_view_set_background_color missing\n");
+        }
     }
 
     if (g_signal_connect_data) {

@@ -1,0 +1,52 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>PHI host probe</title>
+<style>body{margin:0;height:100vh;background:#123;color:#eee;font:28px sans-serif;padding:40px}</style></head>
+<body>
+<h1>PHI host probe</h1><pre id="log"></pre>
+<script>
+(function(){
+  function out(){ console.log.apply(console, ['[PROBE]'].concat([].slice.call(arguments))); }
+  function delay(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  window.addEventListener('load', async function(){
+    try {
+      out('VK', VK_0, VK_9, VK_BACK, VK_ENTER, VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN,
+          VK_RED, VK_GREEN, VK_YELLOW, VK_BLUE, VK_PAUSE, VK_PLAY, VK_STOP, VK_REWIND,
+          VK_FAST_FWD, VK_RECORD, VK_SPACE);
+      out('hosts', typeof omi_platform.sendPlatformMessage, typeof omi_platform.addPlatformEventListener,
+          typeof getWebuiShowHide, typeof getMainWindowUrl, typeof getCurrentUrl,
+          typeof Jsplugin_set_mouse_show_hide, typeof Sunrise, typeof Sunrise.onAction,
+          typeof SpeechSynthesisUtterance, typeof speechSynthesis.speak);
+      out('initial', getWebuiShowHide(), getMainWindowUrl(), getCurrentUrl());
+      var events = [];
+      omi_platform.addPlatformEventListener(function(e){ events.push(e); out('event', e); });
+      function send(o){ omi_platform.sendPlatformMessage(JSON.stringify(o)); out('sent', JSON.stringify(o)); }
+      send({cmd:'webuiInfoNotify', status:'showFocus'}); await delay(250);
+      out('after showFocus', getWebuiShowHide());
+      send({cmd:'webuiInfoNotify', status:'showUnfocus'}); await delay(250);
+      out('after showUnfocus', getWebuiShowHide());
+      send({cmd:'webuiInfoNotify', status:'hide'}); await delay(250);
+      out('after hide', getWebuiShowHide());
+      send({cmd:'setFocus', from:'probe'}); await delay(250);
+      out('after setFocus', getWebuiShowHide());
+      send({cmd:'displayNonFocusUi', status:'true'}); await delay(250);
+      out('after nonFocus true', getWebuiShowHide());
+      send({cmd:'displayNonFocusUi', status:'false'}); await delay(250);
+      out('after nonFocus false', getWebuiShowHide());
+      Jsplugin_set_mouse_show_hide(1); Jsplugin_set_mouse_show_hide(0);
+      Sunrise.onAction(133, 'SunriseAlarmUnload');
+      var speechDone = false;
+      var u = new SpeechSynthesisUtterance('probe text');
+      u.onend = function(){ speechDone = true; out('speech onend'); };
+      speechSynthesis.speak(u);
+      await delay(500);
+      out('speechDone', speechDone);
+      try { localStorage.setItem('phi_host_probe', String(Date.now())); out('storage', localStorage.getItem('phi_host_probe')); } catch(e){ out('storage error', e); }
+      window.__phiHostDeliver(JSON.stringify({action:'show loading bar'}));
+      await delay(100);
+      out('events', events.length);
+      out('done');
+    } catch(e) { out('FAILED', e && e.stack ? e.stack : e); }
+  });
+})();
+</script>
+</body></html>

@@ -22,6 +22,12 @@ function makePhi(opts) {
     const listeners = {};
     const shim = { checkAndStartLauncher: (e) => calls.stock.push(e), isStarted: opts.shimStarted !== false };
     const subs = {};
+    const MARKER = '/tmp/titan-shell.launched-app';
+    const world = {
+        processStates: Object.assign({}, opts.processStates || {}),
+        files: new Set(opts.files || []),
+        sourceType: opts.sourceType,
+    };
     const win = {
         VK_HOME: 'VK_HOME',
         Pages: { shim: 'base/shim' },
@@ -42,7 +48,15 @@ function makePhi(opts) {
             calls.on.push(a);
             if (opts.holdSwitchOn)
                 return new Promise((resolve) => pendingOn.push(resolve));
-            return opts.switchOnFails ? Promise.reject(new Error('no')) : Promise.resolve(opts.switchOnResult || 0);
+            if (opts.switchOnFails) return Promise.reject(new Error('no'));
+            const result = opts.switchOnResult || 0;
+            if (opts.shellModel && result === 0 && a.params.name === 'demo1') {
+                // the shell starts: deletes the marker, is in front, the TV UI behind
+                world.files.delete(MARKER);
+                world.processStates.demo1 = 3;
+                world.processStates.idtv = 2;
+            }
+            return Promise.resolve(result);
         };
     }
     win.RpcSystemSwitchOffProcess = (a) => {
@@ -57,6 +71,7 @@ function makePhi(opts) {
             if (opts.touLate) return new Promise((resolve) => pendingTou.push(() => resolve({ isFileExist: 1 })));
             return Promise.resolve({ isFileExist: opts.tou === false ? 0 : 1 });
         }
+        if (file !== '/mtd_rwarea/apdat/titan-shell/home-hook.disabled') return Promise.resolve({ isFileExist: world.files.has(file) ? 1 : 0 });
         if (opts.killPending) return new Promise(() => {});
         if (opts.killLate) return new Promise((resolve) => pendingKill.push(() => resolve({ isFileExist: opts.killSwitch ? 1 : 0 })));
         return Promise.resolve({ isFileExist: opts.killSwitch ? 1 : 0 });
@@ -67,12 +82,12 @@ function makePhi(opts) {
         return Promise.resolve({ result: 0, original: true });
     };
     if (opts.virgin) win.IS_VIRGIN = true;
-    if (opts.sourceType !== undefined) win.RpcSourceGet = () => Promise.resolve({ type: opts.sourceType });
+    if (opts.sourceType !== undefined) win.RpcSourceGet = () => Promise.resolve({ type: world.sourceType });
     if (opts.processState !== undefined || opts.processStates !== undefined) {
         win.RpcSystemGetProcessState = (a) => {
             calls.state.push(a);
             const name = a && a.params && a.params.name;
-            const states = opts.processStates || {};
+            const states = world.processStates;
             if (states[name] === 'reject') return Promise.reject(new Error('no answer'));
             if (states[name] === 'none') return Promise.resolve(undefined);
             return Promise.resolve({ state: name in states ? states[name] : opts.processState });
@@ -120,7 +135,7 @@ function makePhi(opts) {
         return e;
     }
     return {
-        calls, listeners, fire, pendingOn, pendingTou, pendingKill, shim, subs, win,
+        calls, listeners, fire, pendingOn, pendingTou, pendingKill, shim, subs, win, world, MARKER,
         notify(method, data) { for (const fn of subs[method] || []) fn({ data: data || {} }); },
         async settleAll() { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); },
         advance(ms) { clock += ms; runDue(); },
@@ -556,6 +571,128 @@ async function testWatchdogLeavesAnAppStartedFromTheShell() {
     }
 }
 
+// ---- back from an app the shell started ----
+function launchFromShell(phi) {
+    // the shell writes the marker, switches the app on, appmgr kills the shell
+    phi.world.files.add(phi.MARKER);
+    phi.world.processStates.demo1 = 0;
+    phi.world.processStates.idtv = 2;
+}
+async function homeAtPowerOn() {
+    // as on the TV now: the shell is the home from power-on
+    const phi = makePhi({ sourceType: 9, shellModel: true, processStates: { demo1: 3, idtv: 2 } });
+    await phi.settleAll();
+    phi.advance(1000);
+    await phi.settleAll();
+    check(phi.calls.on.length === 1, 'power-on did not open the shell');
+    return phi;
+}
+async function poll(phi, n) { for (let i = 0; i < n; i++) { phi.advance(2000); await phi.settleAll(); } }
+
+async function testBackFromAnAppStartedFromTheShell() {
+    const phi = await homeAtPowerOn();
+    launchFromShell(phi);
+    await poll(phi, 5);
+    check(phi.calls.on.length === 1, 'shell switched on while the app was in front');
+    phi.world.processStates.idtv = 3; /* the app exits; the TV shows its stock home */
+    await poll(phi, 2);
+    check(phi.calls.on.length === 2 && phi.calls.on[1].params.name === 'demo1', 'leaving the app did not bring the shell back');
+    check(phi.calls.stock.length === 0, 'stock home ran on the way back from the app');
+    await poll(phi, 10);
+    check(phi.calls.on.length === 2, 'the shell was switched on again after it came back');
+}
+
+async function testNoReturnWithoutAnAppInFront() {
+    // a marker left by a shell that died before the app started
+    const phi = await homeAtPowerOn();
+    phi.world.files.add(phi.MARKER);
+    phi.world.processStates.demo1 = 0;
+    phi.world.processStates.idtv = 3;
+    await poll(phi, 40);
+    check(phi.calls.on.length === 1, 'shell switched on from a marker no app ever followed');
+}
+
+async function testStaleMarkerExpires() {
+    // the marker stays but no app takes the front within a minute; a later
+    // app, without a new marker, must not bring the shell back
+    const phi = await homeAtPowerOn();
+    phi.world.files.add(phi.MARKER); /* the shell is still up */
+    await poll(phi, 35);
+    phi.world.processStates.demo1 = 0; /* much later an app comes to the front */
+    await poll(phi, 3);
+    phi.world.processStates.idtv = 3;
+    await poll(phi, 3);
+    check(phi.calls.on.length === 1, 'an expired marker brought the shell back');
+}
+
+async function testNoReturnOverAnotherSource() {
+    const phi = await homeAtPowerOn();
+    launchFromShell(phi);
+    await poll(phi, 3);
+    phi.world.sourceType = 3; /* the user picked HDMI from inside the app */
+    phi.world.processStates.idtv = 3;
+    await poll(phi, 5);
+    check(phi.calls.on.length === 1, 'shell switched on over the HDMI source');
+}
+
+async function testDoubleHomeEndsTheAppWatch() {
+    const phi = await homeAtPowerOn();
+    launchFromShell(phi);
+    await poll(phi, 3);
+    phi.advance(3000);
+    phi.fire('keydown', 'VK_HOME');
+    phi.advance(120);
+    phi.fire('keyup', 'VK_HOME');
+    phi.advance(200);
+    phi.fire('keydown', 'VK_HOME');
+    await phi.settleAll();
+    check(phi.calls.stock.length === 1, 'double Home did not give the stock home');
+    const before = phi.calls.on.length;
+    phi.world.files.add(phi.MARKER); /* the shell was started and killed again by appmgr */
+    phi.world.processStates.demo1 = 0;
+    phi.world.processStates.idtv = 3;
+    await poll(phi, 5);
+    check(phi.calls.on.length === before, 'the app watch overrode the user\'s double Home');
+}
+
+async function testHomeDuringTheAppWins() {
+    const phi = await homeAtPowerOn();
+    launchFromShell(phi);
+    await poll(phi, 3);
+    phi.advance(3000);
+    phi.fire('keydown', 'VK_HOME'); /* the user goes home from inside the app */
+    await phi.settleAll();
+    check(phi.calls.on.length === 2, 'Home inside the app did not open the shell');
+    await poll(phi, 10);
+    check(phi.calls.on.length === 2, 'the app watch switched the shell on a third time');
+}
+
+async function testWatchdogLeavesAMarkedLaunch() {
+    // an app started and closed again within the watchdog's 10 s
+    const phi = await homeAtPowerOn();
+    launchFromShell(phi);
+    phi.advance(2000);
+    await phi.settleAll();
+    phi.world.processStates.idtv = 3;
+    phi.advance(8000);
+    await phi.settleAll();
+    check(phi.calls.stock.length === 0, 'watchdog ran the stock home after a marked app launch');
+}
+
+async function testPollingStopsWhenTheShellIsLeft() {
+    // EXIT: the shell leaves without a marker and the TV UI comes to the front
+    const phi = await homeAtPowerOn();
+    await poll(phi, 6); /* past the watchdog, which saw the shell running */
+    phi.world.processStates.demo1 = 0;
+    phi.world.processStates.idtv = 3;
+    await poll(phi, 3);
+    const n = phi.calls.fileCheck.length + phi.calls.state.length;
+    await poll(phi, 20);
+    check(phi.calls.fileCheck.length + phi.calls.state.length === n, 'the hook kept polling after the shell was left');
+    check(phi.calls.on.length === 1, 'the shell came back after EXIT');
+    check(phi.calls.stock.length === 0, 'EXIT after the watchdog window ran the stock home');
+}
+
 (async () => {
     for (const t of [testListensInCapturePhase, testHomeSwitchesTheShellOn, testOtherKeysPassThrough,
         testHeldHomeIsOnePress, testDoubleHomeGivesTheStockLauncher,
@@ -571,7 +708,10 @@ async function testWatchdogLeavesAnAppStartedFromTheShell() {
         testWatchdogFallsBackWhenTheShellDies, testWatchdogQuietWhileTheShellRuns,
         testPowerOnWaitsForTheTermsAnswer, testPowerOnWaitsForTheKillSwitchAnswer, testPowerOnKeepsTheSourceType,
         testPowerOnStaysStockWhenTheKillSwitchNeverAnswers, testPowerOnOpensTheShellWhenTheKillSwitchAnswersOffLate,
-        testWatchdogLeavesAnAppStartedFromTheShell]) {
+        testWatchdogLeavesAnAppStartedFromTheShell,
+        testBackFromAnAppStartedFromTheShell, testNoReturnWithoutAnAppInFront, testStaleMarkerExpires,
+        testNoReturnOverAnotherSource, testDoubleHomeEndsTheAppWatch, testHomeDuringTheAppWins,
+        testWatchdogLeavesAMarkedLaunch, testPollingStopsWhenTheShellIsLeft]) {
         try {
             await t();
         } catch (e) {

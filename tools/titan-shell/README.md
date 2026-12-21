@@ -25,14 +25,15 @@ direct rendering is in `tools/wpebackend-titan`.
 | Widevine + MSE (Shaka "Angel One" VP9 576p) | plays; decoder in non-secure mode (`Secured = 0`) |
 | AAC audio | software decode to ALSA (`hw:0,1` through the firmware's dmix) |
 | Remote control | started by the app manager in a spare slot, the page gets arrows, OK, Back, digits and channel keys as DOM key events; the Home button opens it through a hook in the TV's UI page (see `tools/wpebackend-titan`) |
-| Home screen | with the hook installed the shell's home page comes up at power-on and on Home; double Home gives the stock home |
+| Home screen | with the hook installed the shell's home page comes up at power-on, on Home and after leaving an app started from it (about 2 s of the stock home first); double Home gives the stock home |
+| The TV's own UI page in the shell | `TITAN_RENDER_PHI_HOST=1` loads it with the host functions it expects (`phi-host/`): it starts with no script errors and its window-state requests reach the shell; without a back-end connection it opens no page and draws nothing |
 | Starting the TV's apps | the home page asks the app manager to switch an app on (`test-pages/home-test.html`, Netflix tile); the app comes to the front and the shell is closed |
 | Video size and aspect ratio | a 3840x2160 file reports 3840x2160 and a 640x480 file 640x480 (WebKit patch 0012); 4:3 video is pillarboxed inside the page's rectangle |
 | 4K60 at 60 Mbit/s over Wi-Fi | bursts of dropped frames while the stock UI runs (CPU saturated); 0 drops at 20 Mbit/s |
 
-OPEN: a real launcher page, returning to the shell when an app exits, hosting
-the TV's own UI pages in the shell, secure (L1) decode path, HDR signalling,
-Dolby audio, an error instead of a hang for an unsupported stream.
+OPEN: a real launcher page, the TV's own UI page with its back end and the
+remote, secure (L1) decode path, HDR signalling, Dolby audio, an error instead
+of a hang for an unsupported stream.
 
 ## Files
 
@@ -40,6 +41,8 @@ Dolby audio, an error instead of a hang for an unsupported stream.
 |---|---|
 | `titan-shell-render.c`, `present.c`, `present.h` | the launcher `titan-render`; `present.c` is the older path that shows WPEBackend-fdo frames in a window of its own |
 | `namapps.c`, `namapps.h` | asks the TV's app manager for an app's state and to switch an app on, for the home page's app tiles |
+| `phi-host/` | page-side code that gives the TV's own UI page the host functions it expects (key constants, platform message channel, helper functions, speech stub), its tests, and a probe page |
+| `runtime/share/mime/globs2` | a minimal file-type table for the runtime (`XDG_DATA_DIRS`): without one WebKit cannot open local HTML files |
 | `gst-titanvideosink.c` | GStreamer bin `titanvideosink`: vendor decoder + vendor video-plane sink behind WebKit's hole punch |
 | `mali-nodelay.c` | `LD_PRELOAD` shim that skips an unconditional 10 ms sleep in the vendor libmali's buffer swap |
 | `nvtcompat.c` | one stub symbol so the vendor GStreamer plugins load in GStreamer 1.22 |
@@ -79,6 +82,11 @@ Each of these cost a debugging round on the TV:
   settings to what it starts; with them WebKit loads the firmware's GStreamer
   1.18 plugins and media fails (`element qtdemux not found`). `demo1-shell.sh`
   starts the shell with `env -i`.
+- **File-type table.** The runtime has no MIME database, so WebKit refused
+  local HTML (`Frame load interrupted`); `runtime/share/mime/globs2` with
+  `XDG_DATA_DIRS` fixes it.
+- **Page storage on flash.** `XDG_DATA_HOME` must point at an existing,
+  persistent folder; localStorage then lives in `wpe/localstorage/` there.
 - **Frozen plugin cache.** Run with `GST_REGISTRY_UPDATE=no` and rebuild the
   cache with `tools/rebuild_gst_registry.sh`: a cache rebuilt inside a WPE run
   once blacklisted the OpenGL plugin.
@@ -155,6 +163,7 @@ ffmpeg -i sync.mp4 -vn -c:a copy -movflags +empty_moov+default_base_moof -frag_d
 | `TITAN_RENDER_PRESENT=1`, `TITAN_RENDER_ALPHA=1` | the older fdo path: show frames in a window of our own, keep page alpha |
 | `TITAN_RENDER_TIMEOUT_MS` | quit after this long; `0` = no limit (the run then ends when the app manager sends background or kill) |
 | `TITAN_RENDER_NAM_APP=<name>` | direct mode: register with the TV's app manager and take remote keys from it (the process must have been started by the app manager; `tools/demo1-shell.sh` is the run script for its slot). Home while the shell is in front reloads the page given on the command line |
+| `TITAN_RENDER_PHI_HOST=1` | host the TV's own UI page: inject `TITAN_RENDER_PHI_SHIM` (default `/swdl/telnet/phi-host-shim.js`) at document start, handle its platform messages (`phiHost`), allow file-URL access, transparent background. `TITAN_RENDER_PHI_SHOW`/`_FOCUS` set the initial window state |
 | `TITAN_RENDER_APPS=<name,...>` | the TV apps (`nvt.app.ini` names) the home page may query and switch on through `window.webkit.messageHandlers.titan` (`"apps?"`, `"launch:<name>"`); only pages from the home page's origin are listened to |
 | `WEBKIT_GST_HOLEPUNCH_SINK=titanvideosink` | hardware video behind the page |
 | `TITAN_VIDEO_SINK_INNER`, `TITAN_VIDEO_DECODER` | inner sink and decoder of the bin (`fakevideosink` discards frames; `none` = no decoder) |

@@ -15,7 +15,7 @@ stream (Shaka's Angel One, VP9/WebM, 144p) was licensed through Shaka's
 test proxy, all five keys reported `usable` to JavaScript, and the encrypted
 video was decrypted by `Cdm::decrypt` and decoded by GStreamer's `vp9dec`.
 Section 9 has the run and what it does not cover (audio, H.264, the secure
-video path, HTTPS inside WPE). Sections 1 to 8 are the standalone bring-up
+video path). Sections 1 to 8 are the standalone bring-up
 that preceded it.
 
 ## 1. Verdict
@@ -241,9 +241,23 @@ failure, and none of them was in the shim:
 
 A fourth is a build gap rather than an API one: the Buildroot recipe has no
 `glib-networking` (`BR2_PACKAGE_LIBSOUP_SSL` unset), so this WPE cannot load
-any `https://` URL. Every licence server is HTTPS. For this run the page
-posted its licence request to a LAN relay that forwarded it to the test
-proxy; the same relay passed the media through.
+any `https://` URL. Every licence server is HTTPS. For the first runs the
+page posted its licence request to a LAN relay that forwarded it to the
+test proxy; the same relay passed the media through.
+
+The gap was then closed in the runtime on the TV: glib-networking 2.70.1
+with GnuTLS 3.8.3 (plus nettle, libunistring and p11-kit) built in the same
+Buildroot tree, and the playback repeated with the page talking to the
+licence proxy and the media host directly over HTTPS. Two details were
+needed. The firmware ships its own `libgnutls.so.30` in a directory that
+precedes the runtime on the harness's library path, so the GIO module got
+an RPATH pointing at the runtime's copy. And GnuTLS's default trust store
+was set to the Mozilla bundle the firmware keeps on its read-only
+partition (`/mtd_apexe/board/bin/cacert.pem`, data from February 2026);
+the copy under `/etc/ssl` is from 2023 and sits in a world-writable
+directory. With that in place a valid site loads, and test hosts with an
+expired, a wrong-host and a self-signed certificate are each refused with
+"Unacceptable TLS certificate".
 
 ### 9.2 Provisioning inside the shim
 
@@ -349,8 +363,8 @@ it. What it did find and what changed as a result:
 
 ### 9.7 Not covered
 
-- **HTTPS inside WPE** (9.1). Needs `glib-networking` and a TLS library in
-  the Buildroot recipe, and the CA bundle path pointed at the TV's.
+- **HTTPS in the published recipe.** The runtime on the TV has it (9.1);
+  the Buildroot recipe and the released runtime tarball do not yet.
 - **Audio, H.264, HEVC.** Only VP9 video was played. The build's
   `gst-libav` does not load (note 67), so there is no H.264 decoder.
 - **The secure video path.** Content whose licence requires it cannot use a

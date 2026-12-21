@@ -39,6 +39,7 @@ Verified on the author's unit on 2026-12-21 through WPE WebKit 2.42.5 and
 | Licence from Shaka's Widevine test proxy → `update()` | works; 5 keys `usable` |
 | `Cdm::decrypt` of encrypted VP9/WebM, decoded by `vp9dec` | works; frames reach the WPE compositor |
 | CDM policy timer | armed and delivered |
+| Licence and media fetched by the page over HTTPS | works once the runtime has the TLS module (see below) |
 
 Not exercised yet: audio, `cbcs` content, licence renewal, persistent
 sessions (`load` answers "no such session", `remove` handles temporary
@@ -123,9 +124,14 @@ far as the shim:
    it and `requestMediaKeySystemAccess` then rejects with
    `NotSupportedError`. The shim log is misleading in that case: WebKit
    still probes and creates the CDM while tearing the denied request down.
-3. A TLS backend. The Buildroot recipe this was developed against has no
-   `glib-networking`, so pages cannot reach `https://` licence servers. The
-   run above went through a LAN relay for the licence POST and the media.
+3. A TLS backend. WPE's libsoup takes TLS from a GIO module, so the
+   Buildroot build needs `BR2_PACKAGE_LIBSOUP_SSL=y` (glib-networking with
+   GnuTLS); without it no `https://` URL loads, licence servers included.
+   Two things matter when that module is installed next to the firmware's
+   libraries. The firmware has its own `libgnutls.so.30` earlier on the
+   harness's library path, so the module needs an RPATH to the runtime's
+   copy. And GnuTLS's default trust store has to name a CA bundle the TV
+   has; the firmware's read-only one is `/mtd_apexe/board/bin/cacert.pem`.
 
 `eme-smoke.html` drives the flow step by step; its header documents the
 query parameters.
@@ -142,7 +148,7 @@ query parameters.
 | `THUNDER_WV_PROVISION_URL` | provisioning endpoint | the one built into the loaded CDM |
 | `THUNDER_CURL_PATH` | libcurl used for provisioning | `/mtd_apexe/board/lib/libcurl.so.4` |
 | `THUNDER_CURL_PRELOAD` | colon-separated libraries loaded before libcurl | the firmware's c-ares and OpenSSL 3 |
-| `THUNDER_CA_BUNDLE` | CA bundle for that request | `/etc/ssl/cacert.pem` |
+| `THUNDER_CA_BUNDLE` | CA bundle for that request | `/mtd_apexe/board/bin/cacert.pem` (read-only firmware copy) |
 | `THUNDER_SHIM_LOG` | set to anything but `0` for `[Thunder]`/`[wv]` logging to stderr | off |
 | `THUNDER_SHIM_LOG_FILE` | append the `[Thunder]` lines to this file instead | stderr |
 | `THUNDER_WV_LOGLEVEL` | the CDM's own log level, -1 (silent) to 4 (verbose) | 0 (errors) |

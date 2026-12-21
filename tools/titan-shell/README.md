@@ -32,6 +32,19 @@ direct rendering is in `tools/wpebackend-titan`.
 | Video size and aspect ratio | a 3840x2160 file reports 3840x2160 and a 640x480 file 640x480 (WebKit patch 0012); 4:3 video is pillarboxed inside the page's rectangle |
 | 4K60 at 60 Mbit/s over Wi-Fi | bursts of dropped frames while the stock UI runs (CPU saturated); 0 drops at 20 Mbit/s |
 
+### WPE WebKit 2.52.6 runtime (2026-12-22)
+
+The launcher also runs WPE WebKit 2.52.6, installed next to the 2.42.5 runtime in
+`/mtd_rwarea/apdat/titan-shell-252`. `TITAN_RENDER_RUNTIME` names the runtime tree
+to use; the engine library in it (1.1 or 1.0 API) is picked automatically.
+`tools/env-252.sh` is its environment, `tools/demo1-shell-252.sh` starts the home
+page on it, and `tools/demo1-slot.sh` is what the app manager's slot runs: 2.52.6,
+or 2.42.5 after three starts in a row that ended within 25 s.
+
+Checked hidden and muted: file playback, MSE, looping, HEVC 4K60 and H.264 4K30
+with 0 dropped frames, Widevine (VP9 576p), recovery from a network stall. The home
+page on 2.52.6 in its real slot, with the remote, is not tested yet.
+
 OPEN: a real launcher page, the TV's own UI page with its back end and the
 remote, secure (L1) decode path, HDR signalling, Dolby audio, an error instead
 of a hang for an unsupported stream.
@@ -47,6 +60,7 @@ of a hang for an unsupported stream.
 | `gst-titanvideosink.c` | GStreamer bin `titanvideosink`: vendor decoder + vendor video-plane sink behind WebKit's hole punch |
 | `mali-nodelay.c` | `LD_PRELOAD` shim that skips an unconditional 10 ms sleep in the vendor libmali's buffer swap |
 | `nvtcompat.c` | one stub symbol so the vendor GStreamer plugins load in GStreamer 1.22 |
+| `soup2-stub.c` | stand-in `libsoup-2.4.so.1` so the vendor video sink loads next to libsoup 3 (WPE 2.52 runtime only) |
 | `wl-shot.c` | screenshot of what the stock Weston composites (graphics layer only; not for protected content) |
 | `tools/` | run scripts (they `ssh tv`), kernel-log capture, a range-capable test server, the vendor plugin environment, `demo1-shell.sh` (the script the TV's app manager starts for the shell's slot), `namprobe.c` (app states from the app manager), `cdp_eval.py`/`cdp_console.py` (read a DevTools target), `wshandshake.c` (one WebSocket opening handshake) |
 | `test-pages/` | plain test pages: page animation, file playback, MSE audio+video, EME, JS benchmark, cross-site navigation, remote-control keys, and `home-test.html`, a placeholder home page with app and test tiles |

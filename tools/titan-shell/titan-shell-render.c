@@ -802,21 +802,30 @@ int main(int argc, char **argv) {
                g_phi_show, g_phi_focus, g_phi_main_url, g_phi_current_url);
     }
 
+    /* TITAN_RENDER_RUNTIME: the runtime tree (usr/lib, usr/libexec, usr/share) to run on. */
+    const char *runtime = getenv("TITAN_RENDER_RUNTIME");
+    if (!runtime || !*runtime) runtime = "/mtd_rwarea/apdat/titan-shell";
+    char rt_libexec[512], rt_lib[512], rt_share[512];
+    snprintf(rt_libexec, sizeof rt_libexec, "%s/usr/libexec", runtime);
+    snprintf(rt_lib, sizeof rt_lib, "%s/usr/lib", runtime);
+    snprintf(rt_share, sizeof rt_share, "%s/usr/share", runtime);
+    printf("[runtime] %s\n", runtime);
+
     if (unshare(CLONE_NEWNS) != 0) {
         fprintf(stderr, "unshare failed: %s\n", strerror(errno));
     } else {
         mount(NULL, "/", NULL, MS_SLAVE | MS_REC, NULL);
-        if (mount("/mtd_rwarea/apdat/titan-shell/usr/libexec", "/usr/libexec",
+        if (mount(rt_libexec, "/usr/libexec",
                   NULL, MS_BIND, NULL) != 0)
             fprintf(stderr, "bind libexec failed: %s\n", strerror(errno));
         /* Also overlay /usr/lib so child WPEWebProcess finds injected-bundle + share/ */
         if (mount("tmpfs", "/tmp/wpe-usrlib-src", "tmpfs", 0, NULL) == 0) {}
         /* simpler: bind-mount the whole tarball /usr/lib over /usr/lib. The child
          * process inherits this mount ns; our LD_LIBRARY_PATH still points to it. */
-        if (mount("/mtd_rwarea/apdat/titan-shell/usr/lib", "/usr/lib",
+        if (mount(rt_lib, "/usr/lib",
                   NULL, MS_BIND, NULL) != 0)
             fprintf(stderr, "bind /usr/lib failed: %s\n", strerror(errno));
-        if (mount("/mtd_rwarea/apdat/titan-shell/usr/share", "/usr/share",
+        if (mount(rt_share, "/usr/share",
                   NULL, MS_BIND, NULL) != 0)
             fprintf(stderr, "bind /usr/share failed: %s\n", strerror(errno));
         printf("[ns] bound tarball /usr/libexec, /usr/lib, /usr/share\n");
@@ -832,7 +841,13 @@ int main(int argc, char **argv) {
     void *libegl = dlopen("libEGL.so.1", RTLD_NOW | RTLD_GLOBAL);
     void *libwpe = dlopen("libwpe-1.0.so.1", RTLD_NOW | RTLD_GLOBAL);
     void *libfdo = dlopen("libWPEBackend-fdo-1.0.so.1", RTLD_NOW | RTLD_GLOBAL);
-    void *libwk  = dlopen("libWPEWebKit-1.0.so.3", RTLD_NOW | RTLD_GLOBAL);
+    /* 1.1 is WPE WebKit with libsoup3 (2.54 runtime), 1.0 the libsoup2 one (2.42 runtime). */
+    const char *wk_name = "libWPEWebKit-1.1.so.0";
+    char wk_path[600];
+    snprintf(wk_path, sizeof wk_path, "%s/%s", rt_lib, wk_name);
+    if (access(wk_path, R_OK) != 0) wk_name = "libWPEWebKit-1.0.so.3";
+    void *libwk  = dlopen(wk_name, RTLD_NOW | RTLD_GLOBAL);
+    printf("  engine: %s\n", wk_name);
     if (!(glib && gobj && wl_c && wl_s && libegl && libwpe && libfdo && libwk)) {
         printf("FATAL: lib missing: %s\n", dlerror()); return 1;
     }

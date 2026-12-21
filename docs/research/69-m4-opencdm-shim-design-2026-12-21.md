@@ -321,3 +321,32 @@ Implementation outline:
 - [ ] Inspect TV stock Widevine storage/provisioning files (`/mtd_rwarea/widevinecenc/`,
   `/mnt/browser/...`) and Widevine CDM 16.4 vtable slots for all methods used.
 - [x] Rebuild WPE third pass and package `wpe-armhf-runtime-eme.tar.gz`.
+
+## 8. HTTPS/TLS and CDMThunder follow-ups (verified 2026-12-21)
+
+- **HTTPS was missing** in the third-pass runtime: the Buildroot config lacked
+  `BR2_PACKAGE_LIBSOUP_SSL`, so there was no glib-networking and libsoup had no TLS
+  backend (no `usr/lib/gio/modules`). Both defconfigs now set
+  `BR2_PACKAGE_LIBSOUP_SSL=y` (glib-networking 2.70.1, GnuTLS 3.8.3, nettle 3.8.1,
+  libunistring 1.1, p11-kit 0.24.1). `make glib-networking` finished exit 0 in ~1 min.
+- GnuTLS default trust store patched to the firmware's read-only Mozilla CA bundle:
+  `--with-default-trust-store-file=/mtd_apexe/board/bin/cacert.pem`
+  (`patches/buildroot/0003-package-gnutls-trust-firmware-ca-bundle.patch`), since the
+  runtime carries no p11-kit trust module or ca-certificates.
+- Packaging trap: `/mtd_apexe/board/lib/libgnutls.so.30` precedes the runtime on the TV
+  library path. `package-runtime.sh` sets RPATH `$ORIGIN/../..` on
+  `usr/lib/gio/modules/libgiognutls.so` with `patchelf --force-rpath` so it loads the
+  runtime's GnuTLS. On-TV verified: EME smoke page fetched licence and media directly
+  over HTTPS and played; expired/wrong-host/self-signed hosts refused with
+  `Unacceptable TLS certificate`.
+- CDMThunder `load()` fix (Patch A, upstream-equivalent, in recipe
+  `patches/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch`):
+  `sessionFailure` passes a null message; `loadSession` failure branch called
+  `isEmpty()` on it, killing the WebProcess on
+  `createSession('persistent-license').load('x')`. After fix: rejects with
+  `NotSupportedError`, page stays alive.
+- Fourth-pass runtime: `wpe-build/wpe-armhf-runtime-eme-tls.tar.gz`, 74,720,978 B,
+  sha256 `90f4073e0cdd9de02ff7c6b312b33ae0509b48fe679eca6cebd4a308366e4455`; 226 ELFs,
+  max GLIBC 2.36. `libWPEWebKit-1.0.so.3.22.5` 84,920,456 B, sha256
+  `44183828c865151f64541c6ff847544afd012395338bda83d6303a7883654429` (includes the
+  CDMThunder `load()` fix). Encrypted playback over direct HTTPS passes.

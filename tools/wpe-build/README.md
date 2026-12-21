@@ -27,7 +27,20 @@ Files:
 - `br-wpe-armhf-gdb.config` — same plus target `gdb`/`gdbserver` 11.2.
 - `stage-opencdm-shim.sh` — stage OpenCDM headers/`libThunder.so`/`libocdm.so` symlink
   into Buildroot sysroot/target for `ENABLE_THUNDER=ON`.
-- `patches/buildroot/` — `package/tar/tar.mk` host ACL/xattr fix and
-  `package/wpewebkit/wpewebkit.mk` EME/Thunder option patch.
+- `patches/buildroot/` — `package/tar/tar.mk` host ACL/xattr fix,
+  `package/wpewebkit/wpewebkit.mk` EME/Thunder option patch, and
+  `package/gnutls/gnutls.mk` trust-store patch.
 - `patches/m4/` — host-m4 `config.hin` C23 `[[nodiscard]]` fix.
-- `patches/wpewebkit/` — `WebKitMacros.cmake` CMake 4 quoted-variable fix.
+- `patches/wpewebkit/` — `WebKitMacros.cmake` CMake 4 quoted-variable fix and
+  `CDMThunder.cpp` null-message fix for `MediaKeySession.load()`.
+
+HTTPS: both defconfigs set `BR2_PACKAGE_LIBSOUP_SSL=y`, which adds
+glib-networking, GnuTLS, nettle, libunistring and p11-kit. Without it WPE
+loads no `https://` URL at all. Two TV-specific points:
+
+- GnuTLS trusts `/mtd_apexe/board/bin/cacert.pem`, the Mozilla bundle on
+  the firmware's read-only partition (`patches/buildroot/0003`). The
+  runtime ships no p11-kit trust module and no ca-certificates package.
+- `package-runtime.sh` gives the GIO TLS module an RPATH to the runtime's
+  own `usr/lib`, because the firmware's `/mtd_apexe/board/lib` holds a
+  different `libgnutls.so.30` and comes first on the TV's library path.

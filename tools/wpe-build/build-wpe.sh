@@ -49,6 +49,13 @@ if ! grep -q -- '--without-posix-acls' "$SRC/package/tar/tar.mk"; then
     patch -d "$SRC" -p1 --forward < "$SCRIPT_DIR/patches/buildroot/0001-package-tar-disable-host-acl-xattrs.patch"
 fi
 
+# 1b. Buildroot tree patch: GnuTLS (pulled in by BR2_PACKAGE_LIBSOUP_SSL) must
+#     trust a CA bundle that exists on the TV, or every https:// load fails.
+if ! grep -q -- '/mtd_apexe/board/bin/cacert.pem' "$SRC/package/gnutls/gnutls.mk"; then
+    echo "== Patching package/gnutls/gnutls.mk"
+    patch -d "$SRC" -p1 --forward < "$SCRIPT_DIR/patches/buildroot/0003-package-gnutls-trust-firmware-ca-bundle.patch"
+fi
+
 if [ -n "$EME_SHIM" ]; then
     if ! grep -q -- '-DENABLE_THUNDER=ON' "$SRC/package/wpewebkit/wpewebkit.mk"; then
         echo "== Enabling ENABLE_ENCRYPTED_MEDIA + ENABLE_THUNDER for WPEWebKit"
@@ -63,6 +70,10 @@ cp -f "$SCRIPT_DIR/patches/m4/0001-config-hin-empty-nodiscard.patch" \
       "$SRC/package/m4/0003-config-hin-empty-nodiscard.patch"
 cp -f "$SCRIPT_DIR/patches/wpewebkit/0003-WebKitMacros-quote-cmake-vars.patch" \
       "$SRC/package/wpewebkit/0003-WebKitMacros-quote-cmake-vars.patch"
+#    - wpewebkit 2.42.5 CDMThunder.cpp: MediaKeySession.load() dereferenced a
+#      null failure message (fixed the same way on WebKit main).
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch" \
+      "$SRC/package/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch"
 
 # 3. Target configuration.
 make -C "$SRC" BR2_DEFCONFIG="$DEFCONFIG" defconfig

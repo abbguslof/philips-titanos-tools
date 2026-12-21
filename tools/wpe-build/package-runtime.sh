@@ -37,6 +37,17 @@ if bad:
     sys.exit(1)
 EOF
 
+# The firmware has its own libgnutls.so.30 in a directory that precedes this
+# runtime on the TV's library path. An RPATH (searched before LD_LIBRARY_PATH,
+# unlike RUNPATH) makes the GIO TLS module load the GnuTLS it was built with.
+GIO_TLS="$TARGET/usr/lib/gio/modules/libgiognutls.so"
+if [ -f "$GIO_TLS" ]; then
+    PATCHELF="$(dirname "$TARGET")/host/bin/patchelf"
+    [ -x "$PATCHELF" ] || PATCHELF=patchelf
+    echo "== Setting RPATH on $(basename "$GIO_TLS")"
+    "$PATCHELF" --force-rpath --set-rpath '$ORIGIN/../..' "$GIO_TLS"
+fi
+
 echo "== Creating $OUT (lib, usr/lib, usr/libexec)"
 tar -C "$TARGET" -czf "$OUT" lib usr/lib usr/libexec
 ls -l "$OUT"

@@ -28,6 +28,8 @@ No device-unique data (serial, MAC, keys, certificates) is included here.
 | `libWPEBackend-fdo-1.0.so.1.9.4` | sha256 `8f1ff82018fe75b19df189d8e38842defca150f98b64f46bea868b29d7be3205` |
 | EME/Thunder runtime tarball | `wpe-armhf-runtime-eme.tar.gz`, 68,582,008 B, sha256 `54c0baeb185386ca064b7b757b906484a8cc92a0d8dde1afcdbc92fa19292662` |
 | `libWPEWebKit-1.0.so.3.22.5` (EME build) | 84,920,360 B, sha256 `ad7439f747e58a5c8d6dead4cf4f522d69026f5b93eeac1f5020c086634c09f9`, NEEDED `libThunder.so.0` |
+| EME + HTTPS/TLS + CDMThunder runtime tarball | `wpe-armhf-runtime-eme-tls.tar.gz`, 74,720,978 B, sha256 `90f4073e0cdd9de02ff7c6b312b33ae0509b48fe679eca6cebd4a308366e4455` |
+| `libWPEWebKit-1.0.so.3.22.5` (TLS + CDMThunder) | 84,920,456 B, sha256 `44183828c865151f64541c6ff847544afd012395338bda83d6303a7883654429`, NEEDED `libThunder.so.0`; TLS via `libgiognutls.so` |
 | `libThunder.so.1.0.0` (OpenCDM shim) | 41,468 B, sha256 `3dc0db0f03f4b2e69657b0cd8c4b36cf95f42354e2fa9f97aed71c79d3a9049a`, SONAME `libThunder.so.0` |
 | Multimedia-off reference tarball | `wpe-armhf-runtime.tar.gz`, 44,056,750 B, sha256 `aa69e16c3453513476c316ded5f2c025c53ee3a08b9b8f8b823d75c7886cba31` (first Buildroot run; `libWPEWebKit` 46.8 MB) |
 
@@ -37,18 +39,20 @@ gzip/tar metadata and (if `br-wpe-armhf-gdb.config` is used) extra GDB
 dependencies under `usr/lib` (`libgmp`, `libncurses`, `libform`, `libmenu`,
 `libpanel`, `terminfo`).
 
-Prebuilt copies of all three runtime tarballs (EME/Thunder, media, and
-multimedia-off) are available as prerelease assets on the author's fork:
+Prebuilt copies of all four runtime tarballs (EME+HTTPS+CDMThunder, EME/Thunder,
+media, and multimedia-off) are available as prerelease assets on the author's
+fork:
 <https://github.com/teepean/philips-titanos-tools/releases/tag/wpe-webkit-2.42.5-runtime-2026-12-21>
-(69 MB EME/Thunder tarball, 68 MB media tarball, and 44 MB multimedia-off
-tarball; all are under GitHub's 100 MB per-file limit).
+(75 MB EME+TLS tarball, 69 MB EME/Thunder tarball, 68 MB media tarball, and
+44 MB multimedia-off tarball; all are under GitHub's 100 MB per-file limit).
 
 ## Requirements
 
 - x86_64 Linux build host. Verified on Arch/CachyOS with:
   - GCC 16.2.1 (host compiler), GNU Make 4.4.1, CMake 4.5.1,
   - Python 3, Perl, standard autotools/archive tools (`tar`, `xz`, `gzip`, `bzip2`,
-    `flex`, `bison`, `wget`/`curl`, `git`, `patch`, `readelf`),
+    `flex`, `bison`, `wget`/`curl`, `git`, `patch`, `readelf`), `patchelf` for
+    the GIO TLS module RPATH (Buildroot's `output/host/bin/patchelf` or host copy),
   - Ruby 3.4 + **erb gem** (Arch moved `erb` out of the Ruby stdlib into a gem;
     the build script locates it through `Gem::Specification` / `gem contents erb`).
 - Network access to GitHub (`buildroot/buildroot`) and Buildroot package mirrors
@@ -354,6 +358,47 @@ session_remove, session_status, session_update, system_set_server_certificate,
 system_supports_server_certificate)
 ```
 
+## HTTPS/TLS and CDMThunder fix (fourth rebuild, 2026-12-21)
+
+The third-pass runtime had no TLS backend: the Buildroot config lacked
+`BR2_PACKAGE_LIBSOUP_SSL`, so glib-networking was absent and libsoup could not
+load any `https://` URL. Both defconfigs now include `BR2_PACKAGE_LIBSOUP_SSL=y`,
+which adds glib-networking 2.70.1, GnuTLS 3.8.3, nettle 3.8.1, libunistring 1.1
+and p11-kit 0.24.1 (`usr/lib/gio/modules/libgiognutls.so` plus the libraries).
+
+TV-specific details:
+
+- **Trust store** (`patches/buildroot/0003-package-gnutls-trust-firmware-ca-bundle.patch`):
+  GnuTLS is built with
+  `--with-default-trust-store-file=/mtd_apexe/board/bin/cacert.pem`, the
+  firmware's read-only Mozilla CA bundle (February 2026). The runtime ships no
+  p11-kit trust module or `ca-certificates` package. `build-wpe.sh` applies this
+  patch as step 1b.
+- **GnuTLS shadowing** (`package-runtime.sh`): the firmware has its own
+  `libgnutls.so.30` in `/mtd_apexe/board/lib`, which precedes the runtime on the
+  TV's library path. The packaging script runs
+  `patchelf --force-rpath --set-rpath '$ORIGIN/../..'` on the GIO TLS module so
+  it loads the runtime's matching GnuTLS. Host `patchelf` (or Buildroot's
+  `output/host/bin/patchelf`) is needed when the module is present.
+- **CDMThunder `load()` fix**
+  (`patches/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch`):
+  `CDMInstanceSessionThunder::sessionFailure()` passes a null message, and
+  `loadSession`'s failure branch called `isEmpty()` on it. A page calling
+  `createSession('persistent-license').load('x')` killed the WebProcess;
+  after the fix it rejects with `NotSupportedError` and the page continues.
+  This is the upstream-equivalent fix (WebKit main has the same check);
+  `build-wpe.sh` copies it into `package/wpewebkit/`.
+Verified on the TV: the EME smoke page loaded its
+licence and media directly over HTTPS and played; valid hosts load while
+expired, wrong-host and self-signed test hosts are refused with
+`Unacceptable TLS certificate`. The shipped-artifact pass for this section is
+`wpe-armhf-runtime-eme-tls.tar.gz` (74,720,978 B, sha256
+`90f4073e0cdd9de02ff7c6b312b33ae0509b48fe679eca6cebd4a308366e4455`; 226 ELFs,
+max GLIBC 2.36). `libWPEWebKit-1.0.so.3.22.5` is 84,920,456 B, sha256
+`44183828c865151f64541c6ff847544afd012395338bda83d6303a7883654429`;
+`libgiognutls.so` has RPATH `$ORIGIN/../..`. The TLS libraries in `output/target`
+are unstripped (a full `make` target-finalize would strip them).
+
 ## Runtime layout on the TV
 
 The TV root is read-only; the runtime is extracted to
@@ -410,14 +455,14 @@ Runtime notes:
 
 ## Future build variants
 
-- **EME / Widevine**: implemented by the third pass above —
+- **EME / Widevine + HTTPS**: implemented by the third/fourth passes above —
   `ENABLE_ENCRYPTED_MEDIA=ON -DENABLE_THUNDER=ON` linked against the OpenCDM
   shim over the stock Widevine CDM (no Thunder framework is shipped on TV);
   design details in
-  [`docs/research/68-m4-opencdm-shim-design-2026-12-21.md`](../research/68-m4-opencdm-shim-design-2026-12-21.md).
+  [`docs/research/69-m4-opencdm-shim-design-2026-12-21.md`](../research/69-m4-opencdm-shim-design-2026-12-21.md).
 - **Panfrost**: Mesa 22.3.4 supports the TV's Mali-G52 r1 (`BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_PANFROST=y`
   plus the kernel-side work discussed in
-  [`docs/research/69-panfrost-option-research-2026-12-21.md`](../research/69-panfrost-option-research-2026-12-21.md)).
+  [`docs/research/70-panfrost-option-research-2026-12-21.md`](../research/70-panfrost-option-research-2026-12-21.md)).
 - **Binary distribution**: `.gitignore` ignores `*.gz`; the 68 MB
   `wpe-armhf-runtime-media.tar.gz` is under GitHub's 100 MB per-file limit and
   is uploaded as a GitHub release asset rather than committed to git (no

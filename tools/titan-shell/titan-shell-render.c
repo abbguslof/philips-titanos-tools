@@ -26,8 +26,11 @@
 #include <sched.h>
 #include <sys/mount.h>
 #include <errno.h>
+#include <stdbool.h>
 
 #include "present.h"
+#include "namkeys.h"
+#include "titan-keymap.h"
 
 /* Opaque types */
 typedef void GMainLoop;
@@ -86,6 +89,9 @@ static wpe_view_backend_exportable_fdo* (*wpe_view_backend_exportable_fdo_create
 static void        (*wpe_view_backend_initialize)(wpe_view_backend*) = NULL;
 static void        (*wpe_view_backend_dispatch_set_size)(wpe_view_backend*, uint32_t, uint32_t) = NULL;
 static void        (*wpe_view_backend_dispatch_frame_displayed)(wpe_view_backend*) = NULL;
+/* libwpe 1.14 include/wpe/input.h, struct wpe_input_keyboard_event (checked against the header). */
+struct titan_wpe_keyboard_event { uint32_t time; uint32_t key_code; uint32_t hardware_key_code; bool pressed; uint32_t modifiers; };
+static void        (*wpe_view_backend_dispatch_keyboard_event)(wpe_view_backend*, struct titan_wpe_keyboard_event*) = NULL;
 
 static wpe_view_backend_exportable_fdo* (*wpe_view_backend_exportable_fdo_egl_create)(
     void *client, void *userdata, uint32_t width, uint32_t height) = NULL;
@@ -391,6 +397,40 @@ static void on_frame_displayed(WebKitWebView *v, void *data) {
         printf("  [FRAME 1] direct: committed to Weston by the web process\n");
 }
 
+/* TITAN_RENDER_NAM_APP=<nvt.app.ini name>: the remote through appmgr (input/namkeys.c).
+ * Keys go to the page as WPE keyboard events; EXIT gives the foreground back;
+ * BACKGROUND or KILL from appmgr ends the run, so libmali's window goes away. */
+static int on_nam_readable(int fd, int condition, void *data) {
+    (void)fd; (void)data;
+    struct namkeys_event ev;
+    while (namkeys_read(&ev)) {
+        if (ev.type == NAMKEYS_KEY) {
+            struct titan_key key = { 0, 0, "?" };
+            titan_keymap_lookup(ev.key_symbol, &key);
+            printf("  [remote] %s %s (sym %#x) -> keysym %#x\n", key.name,
+                   ev.pressed ? "down" : "up", ev.key_symbol, key.keysym);
+            if (ev.pressed && ev.key_symbol == 0xF062 /* EXIT */) {
+                namkeys_request_state(NAMKEYS_STATE_BACKGROUND);
+                continue;
+            }
+            if (key.keysym && g_wbackend && wpe_view_backend_dispatch_keyboard_event) {
+                struct titan_wpe_keyboard_event k = { ev.time_ms, key.keysym, key.hardware_key_code, ev.pressed, 0 };
+                wpe_view_backend_dispatch_keyboard_event(g_wbackend, &k);
+            }
+        } else if (ev.type == NAMKEYS_STATE) {
+            printf("  [appmgr] state %u\n", ev.state);
+            if (ev.state == NAMKEYS_STATE_FOREGROUND && g_wbackend)
+                wpe_view_backend_add_activity_state(g_wbackend,
+                    WPE_VIEW_ACTIVITY_STATE_VISIBLE | WPE_VIEW_ACTIVITY_STATE_FOCUSED);
+            else if ((ev.state == NAMKEYS_STATE_BACKGROUND || ev.state == NAMKEYS_STATE_KILL) && g_loop)
+                g_main_loop_quit(g_loop);
+        } else {
+            printf("  [appmgr] command %#x\n", ev.command);
+        }
+    }
+    return (condition & (0x8 | 0x10)) ? 0 : 1; /* G_IO_ERR | G_IO_HUP */
+}
+
 static void on_shm_buffer(void *data, wpe_fdo_shm_exported_buffer *buf) {
     (void)data;
     g_frame_count++;
@@ -492,6 +532,7 @@ int main(int argc, char **argv) {
     RESOLVE_OPT(libwpe, wpe_view_backend_initialize);
     RESOLVE_OPT(libwpe, wpe_view_backend_dispatch_set_size);
     RESOLVE_OPT(libwpe, wpe_view_backend_dispatch_frame_displayed);
+    RESOLVE_OPT(libwpe, wpe_view_backend_dispatch_keyboard_event);
     RESOLVE(libfdo, wpe_fdo_initialize_for_egl_display);
     RESOLVE_OPT(libfdo, wpe_fdo_initialize_shm);
     RESOLVE_OPT(libfdo, wpe_view_backend_exportable_fdo_create);
@@ -803,9 +844,33 @@ int main(int argc, char **argv) {
     if (env_t && atoi(env_t) > 0) timeout_ms = atoi(env_t);
     g_loop = g_main_loop_new(NULL, 0);
     g_timeout_add(timeout_ms, bail_on_timeout, g_loop);
+
+    /* The remote: register with appmgr as an IPCKEY app (its nvt.app.ini entry). */
+    const char *nam_app = getenv("TITAN_RENDER_NAM_APP");
+    int nam_on = 0;
+    if (direct_mode && nam_app && *nam_app && g_unix_fd_add) {
+        const char *libnam = getenv("NAMKEYS_LIBNAM");
+        const char *libnpc = getenv("NAMKEYS_LIBNPC");
+        if (namkeys_start(nam_app, libnam ? libnam : "/mtd_apexe/board/lib/nlib/libnam.so",
+                          libnpc ? libnpc : "/mtd_apexe/board/lib/nlib/libnpc.so") == 0) {
+            nam_on = 1;
+            g_unix_fd_add(namkeys_fd(), 1 | 8 | 16 /* G_IO_IN | G_IO_ERR | G_IO_HUP */, on_nam_readable, NULL);
+            printf("\n[appmgr] registered as %s\n", nam_app);
+            const char *fg = getenv("TITAN_RENDER_NAM_FG");
+            if (fg && atoi(fg))
+                printf("  request FOREGROUND -> %d\n", namkeys_request_state(NAMKEYS_STATE_FOREGROUND));
+        } else {
+            printf("\n[appmgr] namkeys_start(%s) failed: no remote input\n", nam_app);
+        }
+    }
+
     printf("\n[loop] run %u ms...\n", timeout_ms);
     g_main_loop_run(g_loop);
     g_main_loop_unref(g_loop);
+    if (nam_on) {
+        namkeys_request_state(NAMKEYS_STATE_BACKGROUND);
+        namkeys_stop();
+    }
 
     print_meminfo("end");
     printf("\n[done] total frames (EGL/wl/dmabuf/shm combined): %d\n", g_frame_count);

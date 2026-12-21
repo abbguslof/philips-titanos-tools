@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Plain test page for remote-control input: shows each key event and moves a box with the arrows. -->
+<html><head><meta charset="utf-8"><title>key test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b263b; color: #e0e1dd; font: 40px sans-serif; overflow: hidden; }
+  h1 { font-size: 72px; margin: 50px 80px 10px; }
+  #last { font-size: 90px; font-weight: bold; color: #ffd166; margin: 20px 80px; min-height: 110px; }
+  #list { margin: 10px 80px; font-size: 32px; line-height: 44px; white-space: pre; color: #a9b4c2; }
+  #box { position: absolute; width: 120px; height: 120px; background: #ef476f; border-radius: 16px; left: 1400px; top: 500px; transition: left 0.12s, top 0.12s; }
+</style></head>
+<body>
+  <h1>Remote-control test</h1>
+  <div id="last">press a button</div>
+  <div id="list"></div>
+  <div id="box"></div>
+<script>
+  const last = document.getElementById("last"), list = document.getElementById("list"), box = document.getElementById("box");
+  let x = 1400, y = 500, count = 0; const lines = [];
+  function show(e) {
+    const text = e.type + "  key=" + e.key + "  code=" + e.code + "  keyCode=" + e.keyCode;
+    console.log("[KEY] " + text);
+    if (e.type !== "keydown") return;
+    count++;
+    last.textContent = e.key + (e.key === "Enter" ? "  (OK)" : "");
+    lines.unshift(count + ". " + text); lines.length = Math.min(lines.length, 8);
+    list.textContent = lines.join("\n");
+    const step = 120;
+    if (e.key === "ArrowLeft") x -= step; else if (e.key === "ArrowRight") x += step;
+    else if (e.key === "ArrowUp") y -= step; else if (e.key === "ArrowDown") y += step;
+    else if (e.key === "Enter") box.style.background = box.style.background === "rgb(6, 214, 160)" ? "#ef476f" : "#06d6a0";
+    x = Math.max(0, Math.min(innerWidth - 120, x)); y = Math.max(0, Math.min(innerHeight - 120, y));
+    box.style.left = x + "px"; box.style.top = y + "px";
+  }
+  addEventListener("keydown", show); addEventListener("keyup", show);
+  console.log("[KEY] page ready, viewport " + innerWidth + "x" + innerHeight);
+</script>
+</body></html>

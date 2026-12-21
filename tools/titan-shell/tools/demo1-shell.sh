@@ -1,0 +1,34 @@
+#!/bin/sh
+# Started on the TV by the app manager for its [demo1] slot (nvt.app.ini): the WPE shell in
+# direct mode with hardware video and remote-control input (TITAN_RENDER_NAM_APP).
+# The page, run time and window order come from $R/var/demo1.conf: lines URL=<page>,
+# TIMEOUT_MS=<ms> and ORDER=<1-9>.
+R=/mtd_rwarea/apdat/titan-shell
+LOG=/tmp/demo1-shell.log
+if ( : >>"$LOG" ) 2>/dev/null; then exec >>"$LOG" 2>&1; else exec >/dev/console 2>&1; fi
+echo "=== demo1 shell pid $$ $(cat /proc/self/attr/current 2>/dev/null) $(date +%T)"
+URL=$(sed -n 's/^URL=//p' $R/var/demo1.conf 2>/dev/null | head -n 1)
+TIMEOUT_MS=$(sed -n 's/^TIMEOUT_MS=//p' $R/var/demo1.conf 2>/dev/null | head -n 1)
+ORDER=$(sed -n 's/^ORDER=//p' $R/var/demo1.conf 2>/dev/null | head -n 1)
+[ -n "$URL" ] || URL=about:blank
+case "$TIMEOUT_MS" in ''|*[!0-9]*) TIMEOUT_MS=60000 ;; esac
+# Window order: the stock UI's window sits at 5. Below it (4) the stock overlays (volume bar,
+# on-screen keys) can show over our page; 7 puts our page above everything.
+case "$ORDER" in [1-9]) ;; *) ORDER=4 ;; esac
+exec env \
+  LD_LIBRARY_PATH=$R/nvt/prefer:$R/mali_shim:/mtd_apexe/board/com.nvt.opera/lib:/mtd_apexe/board/lib:$R/usr/lib:/mtd_apexe/board/lib/nlib \
+  LD_PRELOAD=/mtd_apexe/board/lib/libs/libasound.so.2.0.0:$R/mali_shim/libmali-nodelay.so:$R/nvt/libnvtcompat.so \
+  XDG_RUNTIME_DIR=/tmp XDG_DATA_HOME=/share WAYLAND_DISPLAY=wayland-0 XDG_CACHE_HOME=/tmp/titan-cache \
+  MALI_EGL_PLATFORM=wayland MALI_WAYLAND_ORDER=5 MALI_WAYLAND_WIDTH=1920 MALI_WAYLAND_HEIGHT=1080 \
+  MALI_FBDEV_WIDTH=1920 MALI_FBDEV_HEIGHT=1080 FRAMEBUFFER=/dev/fb0 \
+  WAYLAND_OUTPUT_SIZE=1920x1080 OPERA_EGL_SCREEN_SIZE=1920x1080 \
+  FONTCONFIG_FILE=/mtd_apexe/board/com.tpv.opera/browser_dir/Fontconfig/fonts.conf \
+  WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WPE_SHELL_DISABLE_MEDIA_DISK_CACHE=1 \
+  THUNDER_WV_STORAGE=/mtd_rwarea/thunder-widevine-store \
+  GST_PLUGIN_PATH_1_0=$R/nvt/plugins GST_OMX_CONFIG_DIR=$R/nvt \
+  GST_REGISTRY=$R/var/gst-registry-nvt.bin GST_REGISTRY_UPDATE=no \
+  ALSA_CONFIG_PATH=/mtd_apexe/board/etc/alsa.conf \
+  WEBKIT_GST_HOLEPUNCH_SINK=titanvideosink TITAN_VIDEO_VIEW_SIZE=1920x1080 \
+  TITAN_RENDER_DIRECT=1 TITAN_RENDER_ORDER=$ORDER WPE_TITAN_STATS=0 \
+  TITAN_RENDER_NAM_APP=COM.NOVATEK.DEMO1 TITAN_RENDER_TIMEOUT_MS=$TIMEOUT_MS \
+  /swdl/telnet/titan-render "$URL"

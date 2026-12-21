@@ -1,7 +1,7 @@
 # libWPEBackend-titan
 #   make         cross-compile build/libWPEBackend-titan.so for the TV (Buildroot 2023.02)
-#   make check   build libwpe 1.14.0 and the backend for this host, run the tests
-#                (needs meson, ninja and the host's GLib headers)
+#   make check   build libwpe 1.14.0 and the backend for this host, run the backend, input and
+#                Home-hook tests (needs meson, ninja, node and the host's GLib headers)
 # Buildroot output directory of the WPE build (see tools/wpe-build on the
 # tpn256e-wpe-buildroot branch), e.g. make BR=/path/to/buildroot-2023.02/output
 BR         ?= $(error set BR to the Buildroot output directory)
@@ -56,6 +56,7 @@ build-host/test-input: test/test-input.c $(INPUT_SRC) input/namkeys.h input/tita
 check: build-host/libWPEBackend-titan.so build-host/test-backend build-host/fake-libnam.so build-host/test-input
 	build-host/test-backend $(CURDIR)/build-host/libWPEBackend-titan.so
 	build-host/test-input $(CURDIR)/build-host/fake-libnam.so
+	node phi-hook/test-titan-home.js
 
 build build-host:
 	mkdir -p $@

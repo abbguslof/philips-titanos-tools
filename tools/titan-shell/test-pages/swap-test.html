@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Plain test page: animates for a few seconds, then navigates to another site so WebKit
+     swaps the web process (?to=<URL>&after=<ms>; default http://example.com/ after 5 s). -->
+<html><head><meta charset="utf-8"><title>swap test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #22223b; color: #f2e9e4; font: 60px sans-serif; overflow: hidden; }
+  #bar { position: absolute; top: 45%; left: 0; width: 200px; height: 80px; background: #c9ada7; animation: slide 2s linear infinite alternate; }
+  @keyframes slide { from { left: 0; } to { left: calc(100% - 200px); } }
+</style></head>
+<body><p style="margin:60px">process swap test</p><div id="bar"></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const to = params.get("to") || "http://example.com/", after = Number(params.get("after")) || 5000;
+  console.log("[SWAP] will navigate to " + to + " in " + after + " ms");
+  setTimeout(() => { console.log("[SWAP] navigating"); location.href = to; }, after);
+</script>
+</body></html>

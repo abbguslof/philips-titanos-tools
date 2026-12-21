@@ -1,0 +1,813 @@
+/* titan-shell-render — M3.3 EGL path.
+ *
+ * Progression: unshare mount ns → bind-mount tarball libexec/lib/share → dlopen stack →
+ * wl_display_connect(stock-weston) → eglGetDisplay → eglInitialize →
+ * wpe_loader_init → wpe_fdo_initialize_for_egl_display(egl) →
+ * wpe_view_backend_exportable_fdo_egl_create (with EGL client) →
+ * webkit_web_view_backend_new → webkit_web_view_new_with_context → load_uri →
+ * GMainLoop → report first EGL frame + memory.
+ *
+ * EGL mode (not SHM) because Mali/ImplEGL on the private compositor commits
+ * wl_buffer/dmabuf; SHM-only client NULL-calls export_buffer_resource and crashes.
+ *
+ * TITAN_RENDER_DIRECT=1: no fdo and no window here. libWPEBackend-titan.so
+ * (TITAN_RENDER_BACKEND) makes the web process draw straight to the stock
+ * Weston through libmali's own window, the way the stock browser does; this
+ * process hosts the view and counts the frames the web process commits.
+ */
+
+#define _GNU_SOURCE
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <unistd.h>
+#include <dlfcn.h>
+#include <sched.h>
+#include <sys/mount.h>
+#include <errno.h>
+
+#include "present.h"
+
+/* Opaque types */
+typedef void GMainLoop;
+typedef void GMainContext;
+typedef void WebKitWebContext;
+typedef void WebKitWebView;
+typedef void WebKitWebViewBackend;
+typedef void wpe_view_backend;
+typedef void wpe_view_backend_exportable_fdo;
+typedef void wpe_fdo_shm_exported_buffer;
+typedef void wpe_fdo_egl_exported_image;
+typedef void wl_display;
+typedef void wl_shm_buffer;
+
+/* EGL types — opaque pointers; we never touch internals */
+typedef void *EGLDisplay;
+typedef void *EGLImage;
+typedef int EGLint;
+typedef unsigned int EGLBoolean;
+typedef intptr_t EGLNativeDisplayType;
+#define EGL_NO_DISPLAY ((EGLDisplay)0)
+#define EGL_DEFAULT_DISPLAY ((EGLNativeDisplayType)0)
+
+/* Activity-state bits from libwpe/view-backend.h (enum wpe_view_activity_state).
+ * Earlier M3.2 code had these shifted by one — the view object instantiated
+ * fine but IsVisible was never actually set in WebKit, so DACG kept painting
+ * suspended and no frame was ever committed. Verified against libwpe 1.14.0. */
+#define WPE_VIEW_ACTIVITY_STATE_VISIBLE   (1U << 0)
+#define WPE_VIEW_ACTIVITY_STATE_FOCUSED   (1U << 1)
+#define WPE_VIEW_ACTIVITY_STATE_IN_WINDOW (1U << 2)
+
+/* Glib / WPE / WebKit function pointers */
+static GMainLoop*  (*g_main_loop_new)(GMainContext*, int) = NULL;
+static void        (*g_main_loop_run)(GMainLoop*) = NULL;
+static void        (*g_main_loop_quit)(GMainLoop*) = NULL;
+static void        (*g_main_loop_unref)(GMainLoop*) = NULL;
+static unsigned    (*g_timeout_add)(unsigned, int (*)(void*), void*) = NULL;
+static unsigned    (*g_unix_fd_add)(int fd, int condition, int (*)(int, int, void*), void*) = NULL;
+
+/* Wayland + EGL */
+static wl_display* (*wl_display_connect)(const char *name) = NULL;
+
+static EGLDisplay (*eglGetDisplay)(EGLNativeDisplayType) = NULL;
+static EGLBoolean (*eglInitialize)(EGLDisplay, EGLint *major, EGLint *minor) = NULL;
+static EGLint     (*eglGetError)(void) = NULL;
+static const char* (*eglQueryString)(EGLDisplay, EGLint name) = NULL;
+#define EGL_VERSION       0x3054
+#define EGL_VENDOR        0x3053
+#define EGL_EXTENSIONS    0x3055
+
+static int         (*wpe_loader_init)(const char *) = NULL;
+static int         (*wpe_fdo_initialize_for_egl_display)(EGLDisplay) = NULL;
+static int         (*wpe_fdo_initialize_shm)(void) = NULL;
+static wpe_view_backend_exportable_fdo* (*wpe_view_backend_exportable_fdo_create)(
+    void *client, void *userdata, uint32_t width, uint32_t height) = NULL;
+static void        (*wpe_view_backend_initialize)(wpe_view_backend*) = NULL;
+static void        (*wpe_view_backend_dispatch_set_size)(wpe_view_backend*, uint32_t, uint32_t) = NULL;
+static void        (*wpe_view_backend_dispatch_frame_displayed)(wpe_view_backend*) = NULL;
+
+static wpe_view_backend_exportable_fdo* (*wpe_view_backend_exportable_fdo_egl_create)(
+    void *client, void *userdata, uint32_t width, uint32_t height) = NULL;
+static wpe_view_backend* (*wpe_view_backend_exportable_fdo_get_view_backend)(
+    wpe_view_backend_exportable_fdo*) = NULL;
+/* frame_complete is the generic (non-EGL) symbol even when exportable is EGL. */
+static void (*wpe_view_backend_exportable_fdo_dispatch_frame_complete)(
+    wpe_view_backend_exportable_fdo*) = NULL;
+static void (*wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image)(
+    wpe_view_backend_exportable_fdo*, wpe_fdo_egl_exported_image*) = NULL;
+static void (*wpe_view_backend_exportable_fdo_egl_dispatch_release_shm_exported_buffer)(
+    wpe_view_backend_exportable_fdo*, wpe_fdo_shm_exported_buffer*) = NULL;
+static void (*wpe_view_backend_add_activity_state)(wpe_view_backend*, uint32_t) = NULL;
+static void (*wpe_view_backend_remove_activity_state)(wpe_view_backend*, uint32_t) = NULL;
+
+/* exported-image getters */
+static EGLImage (*wpe_fdo_egl_exported_image_get_egl_image)(wpe_fdo_egl_exported_image*) = NULL;
+static uint32_t (*wpe_fdo_egl_exported_image_get_width)(wpe_fdo_egl_exported_image*) = NULL;
+static uint32_t (*wpe_fdo_egl_exported_image_get_height)(wpe_fdo_egl_exported_image*) = NULL;
+
+static WebKitWebContext*     (*webkit_web_context_new)(void) = NULL;
+static WebKitWebViewBackend* (*webkit_web_view_backend_new)(wpe_view_backend*, void*, void*) = NULL;
+static WebKitWebView*        (*webkit_web_view_new_with_context)(WebKitWebViewBackend*, WebKitWebContext*) = NULL;
+static void                  (*webkit_web_view_load_uri)(WebKitWebView*, const char*) = NULL;
+
+/* TITAN_RENDER_DIRECT=1 */
+static wpe_view_backend*     (*wpe_view_backend_titan_create)(uint32_t, uint32_t) = NULL;
+static unsigned              (*webkit_web_view_add_frame_displayed_callback)(WebKitWebView*,
+    void (*)(WebKitWebView*, void*), void*, void (*)(void*)) = NULL;
+
+/* WebKitSettings — need these to enable EME at runtime even when the build has
+ * ENABLE_ENCRYPTED_MEDIA=ON + ENABLE_THUNDER=ON (the compile flag only makes
+ * the code path AVAILABLE; a page's view must still opt in). */
+typedef void WebKitSettings;
+static WebKitSettings*       (*webkit_web_view_get_settings)(WebKitWebView*) = NULL;
+static void                  (*webkit_settings_set_enable_encrypted_media)(WebKitSettings*, int) = NULL;
+static void                  (*webkit_settings_set_enable_mediasource)(WebKitSettings*, int) = NULL;
+static void                  (*webkit_settings_set_enable_write_console_messages_to_stdout)(WebKitSettings*, int) = NULL;
+static double                (*webkit_web_view_get_estimated_load_progress)(WebKitWebView*) = NULL;
+static int                   (*webkit_web_view_is_loading)(WebKitWebView*) = NULL;
+static const char*           (*webkit_web_view_get_uri)(WebKitWebView*) = NULL;
+static const char*           (*webkit_web_view_get_title)(WebKitWebView*) = NULL;
+
+/* Permission-request handling (EME needs an explicit allow). */
+typedef void WebKitPermissionRequest;
+static void                  (*webkit_permission_request_allow)(WebKitPermissionRequest*) = NULL;
+static void                  (*webkit_permission_request_deny)(WebKitPermissionRequest*) = NULL;
+
+/* GObject signals */
+typedef void (*GCallback)(void);
+typedef void (*GClosureNotify)(void *, void *);
+typedef unsigned long (*g_signal_connect_data_t)(void *instance, const char *signal,
+    GCallback cb, void *data, GClosureNotify destroy, int flags);
+static g_signal_connect_data_t g_signal_connect_data = NULL;
+
+/* GError opaque — we only read error->message at offset 8 (domain, code, message*) */
+struct GError_header { unsigned int domain; int code; char *message; };
+
+/* State */
+static GMainLoop *g_loop = NULL;
+static int g_frame_count = 0;
+static wpe_view_backend_exportable_fdo *g_exportable = NULL;
+static wpe_view_backend *g_wbackend = NULL;
+static WebKitWebView *g_view = NULL;
+/* TITAN_RENDER_PRESENT=1: draw the exported frames into a window on the
+ * panel (present.c) instead of only counting them. */
+static int g_present = 0;
+static wpe_fdo_egl_exported_image *g_pending_image = NULL; /* the image the compositor is showing */
+static wpe_fdo_egl_exported_image *g_queued_image = NULL;  /* exported while a commit was outstanding */
+static int g_commit_outstanding = 0;   /* committed, compositor has not reported it shown yet */
+static unsigned g_presented_count = 0; /* frame callbacks received from the compositor */
+
+static const char *load_event_name(int ev) {
+    switch (ev) {
+        case 0: return "STARTED";
+        case 1: return "REDIRECTED";
+        case 2: return "COMMITTED";
+        case 3: return "FINISHED";
+        default: return "?";
+    }
+}
+
+static int g_toggle_tick = 0;
+static int visibility_toggle_cb(void *data) {
+    (void)data;
+    if (!g_wbackend) return 1;
+    g_toggle_tick++;
+    /* Two distinct phases: on odd ticks, REMOVE visible (view goes hidden).
+     * On even ticks, ADD visible back. Two separate GLib iterations between
+     * them so main-thread IPC dispatches each as a real change. */
+    if (g_toggle_tick & 1) {
+        printf("  [vis-tick %d] remove VISIBLE only (make hidden)\n", g_toggle_tick);
+        if (wpe_view_backend_remove_activity_state)
+            wpe_view_backend_remove_activity_state(g_wbackend, WPE_VIEW_ACTIVITY_STATE_VISIBLE);
+    } else {
+        printf("  [vis-tick %d] add VISIBLE back\n", g_toggle_tick);
+        wpe_view_backend_add_activity_state(g_wbackend, WPE_VIEW_ACTIVITY_STATE_VISIBLE);
+    }
+    return 1;
+}
+
+static void on_load_changed(WebKitWebView *v, int event, void *data) {
+    (void)v; (void)data;
+    printf("  [load-changed] event=%d (%s)  frames=%d\n", event, load_event_name(event), g_frame_count);
+    /* M3.3 debugging aid, off unless asked for: it hides the view for three
+     * seconds out of every six, which also pauses muted autoplay video. */
+    const char *tick = getenv("TITAN_RENDER_VIS_TICK");
+    if (event == 3 /* FINISHED */ && g_timeout_add && g_wbackend && tick && atoi(tick)) {
+        g_timeout_add(3000, visibility_toggle_cb, NULL);
+        printf("  [vis-tick] periodic toggles every 3000 ms\n");
+    }
+}
+
+static void on_load_failed(WebKitWebView *v, int event, char *uri, void *err, void *data) {
+    (void)v; (void)data;
+    const char *msg = "?";
+    if (err) {
+        struct GError_header *ge = (struct GError_header*)err;
+        if (ge->message) msg = ge->message;
+    }
+    printf("  [load-failed] event=%d uri=%s err=%s\n", event, uri ? uri : "?", msg);
+}
+
+static void on_web_process_terminated(WebKitWebView *v, int reason, void *data) {
+    (void)v; (void)data;
+    printf("  [web-process-terminated] reason=%d\n", reason);
+}
+
+static void on_title_changed(WebKitWebView *v, void *pspec, void *data) {
+    (void)pspec; (void)data;
+    const char *t = webkit_web_view_get_title ? webkit_web_view_get_title(v) : NULL;
+    printf("  [title] %s\n", t ? t : "(null)");
+}
+
+/* WebKit's default permission-request handler denies everything except
+ * pointer lock, so without a handler requestMediaKeySystemAccess rejects
+ * with NotSupportedError. Allow that one request type; deny every other
+ * (camera, microphone, geolocation, notifications, ...). */
+typedef unsigned long GType;
+static GType       (*webkit_media_key_system_permission_request_get_type)(void) = NULL;
+static int         (*g_type_check_instance_is_a)(void *, GType) = NULL;
+static const char* (*g_type_name)(GType) = NULL;
+
+static int on_permission_request(WebKitWebView *v, WebKitPermissionRequest *req, void *data) {
+    (void)v; (void)data;
+    /* G_TYPE_FROM_INSTANCE inlined: GTypeInstance = { GTypeClass *g_class; },
+     * GTypeClass = { GType g_type; ... }. Only used for the log line. */
+    const char *tn = "?";
+    GType t = 0;
+    if (req) {
+        void *g_class = *(void**)req;
+        if (g_class) t = *(GType*)g_class;
+    }
+    if (g_type_name && t) tn = g_type_name(t);
+
+    int is_eme = req && webkit_media_key_system_permission_request_get_type && g_type_check_instance_is_a
+        && g_type_check_instance_is_a(req, webkit_media_key_system_permission_request_get_type());
+    printf("  [permission-request] %s -> %s\n", tn, is_eme ? "allow" : "deny");
+    if (is_eme) {
+        if (webkit_permission_request_allow) webkit_permission_request_allow(req);
+    } else if (webkit_permission_request_deny) {
+        webkit_permission_request_deny(req);
+    }
+    return 1;  /* TRUE: handled, so the default handler does not run */
+}
+
+#define RESOLVE(h, name) do { name = dlsym(h, #name); if (!name) printf("  dlsym MISS %s\n", #name); } while(0)
+#define RESOLVE_OPT(h, name) do { name = dlsym(h, #name); } while(0)
+
+/* WPEBackend-fdo EGL client struct (5 slots, include/wpe/view-backend-exportable-egl.h).
+ * Do NOT use the generic 7-slot wpe_view_backend_exportable_fdo_client layout here. */
+struct fdo_egl_client {
+    void (*export_egl_image)(void *data, EGLImage image);
+    void (*export_fdo_egl_image)(void *data, wpe_fdo_egl_exported_image *image);
+    void (*export_shm_buffer)(void *data, wpe_fdo_shm_exported_buffer *buf);
+    void (*_wpe_reserved0)(void);
+    void (*_wpe_reserved1)(void);
+};
+
+/* Presentation is over (compositor gone, or a frame could not be committed): go back
+ * to completing frames without showing them, so the page keeps running. */
+static void stop_presenting(const char *why) {
+    if (!g_present) return;
+    g_present = 0;
+    fprintf(stderr, "  [present] stopped: %s\n", why);
+    wpe_fdo_egl_exported_image *held[2] = { g_pending_image, g_queued_image };
+    int owed_frame_complete = g_queued_image != NULL;
+    g_pending_image = g_queued_image = NULL;
+    g_commit_outstanding = 0;
+    for (int i = 0; i < 2; i++)
+        if (held[i] && g_exportable && wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image)
+            wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image(g_exportable, held[i]);
+    /* A queued frame had not been completed yet; WPE is waiting for that. */
+    if (owed_frame_complete && g_exportable && wpe_view_backend_exportable_fdo_dispatch_frame_complete)
+        wpe_view_backend_exportable_fdo_dispatch_frame_complete(g_exportable);
+}
+
+/* Hands one image to the compositor and lets WPE start on its next frame.  The image
+ * stays ours until the next commit replaces it, so the GPU never samples a buffer WPE
+ * is drawing into. */
+static void commit_image(wpe_fdo_egl_exported_image *image) {
+    wpe_fdo_egl_exported_image *previous = g_pending_image;
+    g_pending_image = image;
+    g_commit_outstanding = 1;
+    int presented = present_image(wpe_fdo_egl_exported_image_get_egl_image(image));
+    if (wpe_view_backend_exportable_fdo_dispatch_frame_complete)
+        wpe_view_backend_exportable_fdo_dispatch_frame_complete(g_exportable);
+    if (previous && wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image)
+        wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image(g_exportable, previous);
+    if (presented != 0) stop_presenting("the frame could not be handed to the compositor");
+}
+
+static void on_fdo_egl_image(void *data, wpe_fdo_egl_exported_image *image) {
+    (void)data;
+    g_frame_count++;
+    if (g_frame_count == 1) {
+        uint32_t w = wpe_fdo_egl_exported_image_get_width ?
+            wpe_fdo_egl_exported_image_get_width(image) : 0;
+        uint32_t h = wpe_fdo_egl_exported_image_get_height ?
+            wpe_fdo_egl_exported_image_get_height(image) : 0;
+        EGLImage img = wpe_fdo_egl_exported_image_get_egl_image ?
+            wpe_fdo_egl_exported_image_get_egl_image(image) : NULL;
+        printf("  [FRAME 1] fdo_egl_image: %u x %u  EGLImage=%p\n", w, h, img);
+    }
+    if (g_present) {
+        /* Pipelined and paced by the panel: a frame is committed as soon as it arrives
+         * (WPE starts on the next one straight away) unless the previous commit has
+         * not been shown yet; then it waits, and with it WPE's frame-complete, until
+         * the compositor reports that frame (on_frame_presented).  WPE therefore never
+         * runs ahead of the panel by more than one frame, and stops when the window
+         * is not being shown.  The compositor's report may already be in the socket. */
+        if (g_commit_outstanding && present_dispatch() != 0) {
+            stop_presenting("the compositor connection closed");
+        } else if (g_commit_outstanding) {
+            /* Normally at most one, since WPE waits for frame-complete; a second one can
+             * arrive across a web-process swap, and the superseded image must go back. */
+            if (g_queued_image && wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image)
+                wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image(g_exportable, g_queued_image);
+            g_queued_image = image;
+            return;
+        } else {
+            commit_image(image);
+            return;
+        }
+    }
+    if (g_exportable && wpe_view_backend_exportable_fdo_dispatch_frame_complete)
+        wpe_view_backend_exportable_fdo_dispatch_frame_complete(g_exportable);
+    if (g_exportable && wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image)
+        wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image(g_exportable, image);
+}
+
+static void on_frame_presented(void) {
+    g_presented_count++;
+    g_commit_outstanding = 0;
+    if (g_present && g_queued_image) {
+        wpe_fdo_egl_exported_image *image = g_queued_image;
+        g_queued_image = NULL;
+        commit_image(image);
+    }
+}
+
+/* GLib reports a hung-up descriptor as ready for ever, so a dead compositor
+ * connection has to end both sources, not just be logged. */
+static int on_compositor_readable(int fd, int condition, void *data) {
+    (void)fd; (void)data;
+    if (!g_present) return 0;
+    if ((condition & (0x8 | 0x10)) /* G_IO_ERR | G_IO_HUP */ || present_dispatch() != 0) {
+        stop_presenting("the compositor connection closed");
+        return 0;
+    }
+    return 1;
+}
+static int on_compositor_tick(void *data) {
+    (void)data;
+    if (!g_present) return 0;
+    if (present_dispatch() != 0) {
+        stop_presenting("the compositor connection closed");
+        return 0;
+    }
+    return 1;
+}
+
+/* "WIDTHxHEIGHT" from the environment, or the given default. */
+static void size_from_env(const char *name, int *width, int *height) {
+    const char *value = getenv(name);
+    if (!value) return;
+    char *end = NULL;
+    long w = strtol(value, &end, 10);
+    if (end == value || *end != 'x') return;
+    const char *second = end + 1;
+    long h = strtol(second, &end, 10);
+    if (end == second || *end != '\0') return;
+    if (w < 16 || w > 4096 || h < 16 || h > 4096) return;
+    *width = (int)w;
+    *height = (int)h;
+}
+
+/* TITAN_RENDER_DIRECT=1: the backend reports each frame the web process
+ * committed to Weston. */
+static void on_frame_displayed(WebKitWebView *v, void *data) {
+    (void)v; (void)data;
+    if (++g_frame_count == 1)
+        printf("  [FRAME 1] direct: committed to Weston by the web process\n");
+}
+
+static void on_shm_buffer(void *data, wpe_fdo_shm_exported_buffer *buf) {
+    (void)data;
+    g_frame_count++;
+    if (g_frame_count == 1)
+        printf("  [FRAME 1] SHM fallback buf=%p\n", buf);
+    if (g_exportable && wpe_view_backend_exportable_fdo_dispatch_frame_complete)
+        wpe_view_backend_exportable_fdo_dispatch_frame_complete(g_exportable);
+    if (g_exportable && wpe_view_backend_exportable_fdo_egl_dispatch_release_shm_exported_buffer)
+        wpe_view_backend_exportable_fdo_egl_dispatch_release_shm_exported_buffer(g_exportable, buf);
+}
+
+static int bail_on_timeout(void *data) {
+    printf("  [loop] timeout, frames seen = %d, compositor frame callbacks = %u, quit\n", g_frame_count, g_presented_count);
+    if (g_view) {
+        double p = webkit_web_view_get_estimated_load_progress ?
+            webkit_web_view_get_estimated_load_progress(g_view) : -1.0;
+        int loading = webkit_web_view_is_loading ? webkit_web_view_is_loading(g_view) : -1;
+        const char *u = webkit_web_view_get_uri ? webkit_web_view_get_uri(g_view) : NULL;
+        printf("  [state] progress=%.3f is_loading=%d uri=%s\n", p, loading, u ? u : "(null)");
+    }
+    g_main_loop_quit((GMainLoop*)data);
+    return 0;
+}
+
+static void print_meminfo(const char *tag) {
+    FILE *f = fopen("/proc/self/status", "r");
+    if (!f) return;
+    char line[256];
+    long vm_rss_kb = 0, vm_size_kb = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "VmRSS: %ld kB", &vm_rss_kb) == 1) continue;
+        sscanf(line, "VmSize: %ld kB", &vm_size_kb);
+    }
+    fclose(f);
+    printf("  [%s] VmRSS = %ld KiB  VmSize = %ld KiB\n", tag, vm_rss_kb, vm_size_kb);
+}
+
+int main(int argc, char **argv) {
+    setbuf(stdout, NULL); setbuf(stderr, NULL);
+    const char *test_url = argc > 1 ? argv[1] : "file:///tmp/titan-test.html";
+    printf("=== titan-shell-render M3.2 smoke ===\n");
+    print_meminfo("start");
+
+    if (unshare(CLONE_NEWNS) != 0) {
+        fprintf(stderr, "unshare failed: %s\n", strerror(errno));
+    } else {
+        mount(NULL, "/", NULL, MS_SLAVE | MS_REC, NULL);
+        if (mount("/mtd_rwarea/apdat/titan-shell/usr/libexec", "/usr/libexec",
+                  NULL, MS_BIND, NULL) != 0)
+            fprintf(stderr, "bind libexec failed: %s\n", strerror(errno));
+        /* Also overlay /usr/lib so child WPEWebProcess finds injected-bundle + share/ */
+        if (mount("tmpfs", "/tmp/wpe-usrlib-src", "tmpfs", 0, NULL) == 0) {}
+        /* simpler: bind-mount the whole tarball /usr/lib over /usr/lib. The child
+         * process inherits this mount ns; our LD_LIBRARY_PATH still points to it. */
+        if (mount("/mtd_rwarea/apdat/titan-shell/usr/lib", "/usr/lib",
+                  NULL, MS_BIND, NULL) != 0)
+            fprintf(stderr, "bind /usr/lib failed: %s\n", strerror(errno));
+        if (mount("/mtd_rwarea/apdat/titan-shell/usr/share", "/usr/share",
+                  NULL, MS_BIND, NULL) != 0)
+            fprintf(stderr, "bind /usr/share failed: %s\n", strerror(errno));
+        printf("[ns] bound tarball /usr/libexec, /usr/lib, /usr/share\n");
+    }
+
+    printf("\n[dlopen]\n");
+    void *glib = dlopen("libglib-2.0.so.0", RTLD_NOW | RTLD_GLOBAL);
+    void *gobj = dlopen("libgobject-2.0.so.0", RTLD_NOW | RTLD_GLOBAL);
+    void *wl_c = dlopen("libwayland-client.so.0", RTLD_NOW | RTLD_GLOBAL);
+    void *wl_s = dlopen("libwayland-server.so.0", RTLD_NOW | RTLD_GLOBAL);
+    /* libEGL.so.1 MUST resolve via mali_shim/libEGL.so.1 symlink so libepoxy
+     * inside libWPEBackend-fdo picks the same impl as us. */
+    void *libegl = dlopen("libEGL.so.1", RTLD_NOW | RTLD_GLOBAL);
+    void *libwpe = dlopen("libwpe-1.0.so.1", RTLD_NOW | RTLD_GLOBAL);
+    void *libfdo = dlopen("libWPEBackend-fdo-1.0.so.1", RTLD_NOW | RTLD_GLOBAL);
+    void *libwk  = dlopen("libWPEWebKit-1.0.so.3", RTLD_NOW | RTLD_GLOBAL);
+    if (!(glib && gobj && wl_c && wl_s && libegl && libwpe && libfdo && libwk)) {
+        printf("FATAL: lib missing: %s\n", dlerror()); return 1;
+    }
+    /* Report what was actually loaded so we can confirm mali_shim wins. */
+    Dl_info di;
+    if (dladdr(dlsym(libegl, "eglGetDisplay"), &di))
+        printf("  libEGL.so.1 -> %s\n", di.dli_fname ? di.dli_fname : "(unknown)");
+    print_meminfo("libs");
+
+    printf("\n[dlsym]\n");
+    RESOLVE(glib,  g_main_loop_new);
+    RESOLVE(glib,  g_main_loop_run);
+    RESOLVE(glib,  g_main_loop_quit);
+    RESOLVE(glib,  g_main_loop_unref);
+    RESOLVE(glib,  g_timeout_add);
+    RESOLVE_OPT(glib, g_unix_fd_add);
+    RESOLVE(wl_c,  wl_display_connect);
+    RESOLVE(libegl, eglGetDisplay);
+    RESOLVE(libegl, eglInitialize);
+    RESOLVE(libegl, eglGetError);
+    RESOLVE_OPT(libegl, eglQueryString);
+    RESOLVE(libwpe, wpe_loader_init);
+    RESOLVE(libwpe, wpe_view_backend_add_activity_state);
+    RESOLVE_OPT(libwpe, wpe_view_backend_remove_activity_state);
+    RESOLVE_OPT(libwpe, wpe_view_backend_initialize);
+    RESOLVE_OPT(libwpe, wpe_view_backend_dispatch_set_size);
+    RESOLVE_OPT(libwpe, wpe_view_backend_dispatch_frame_displayed);
+    RESOLVE(libfdo, wpe_fdo_initialize_for_egl_display);
+    RESOLVE_OPT(libfdo, wpe_fdo_initialize_shm);
+    RESOLVE_OPT(libfdo, wpe_view_backend_exportable_fdo_create);
+    RESOLVE(libfdo, wpe_view_backend_exportable_fdo_egl_create);
+    RESOLVE(libfdo, wpe_view_backend_exportable_fdo_get_view_backend);
+    RESOLVE(libfdo, wpe_view_backend_exportable_fdo_dispatch_frame_complete);
+    RESOLVE(libfdo, wpe_view_backend_exportable_fdo_egl_dispatch_release_exported_image);
+    RESOLVE(libfdo, wpe_view_backend_exportable_fdo_egl_dispatch_release_shm_exported_buffer);
+    RESOLVE(libfdo, wpe_fdo_egl_exported_image_get_egl_image);
+    RESOLVE(libfdo, wpe_fdo_egl_exported_image_get_width);
+    RESOLVE(libfdo, wpe_fdo_egl_exported_image_get_height);
+    RESOLVE(libwk,  webkit_web_context_new);
+    RESOLVE(libwk,  webkit_web_view_backend_new);
+    RESOLVE(libwk,  webkit_web_view_new_with_context);
+    RESOLVE(libwk,  webkit_web_view_load_uri);
+    RESOLVE_OPT(libwk, webkit_web_view_get_settings);
+    RESOLVE_OPT(libwk, webkit_settings_set_enable_encrypted_media);
+    RESOLVE_OPT(libwk, webkit_settings_set_enable_mediasource);
+    RESOLVE_OPT(libwk, webkit_settings_set_enable_write_console_messages_to_stdout);
+    RESOLVE_OPT(libwk, webkit_web_view_get_estimated_load_progress);
+    RESOLVE_OPT(libwk, webkit_web_view_is_loading);
+    RESOLVE_OPT(libwk, webkit_web_view_get_uri);
+    RESOLVE_OPT(libwk, webkit_web_view_get_title);
+    RESOLVE_OPT(libwk, webkit_web_view_add_frame_displayed_callback);
+    RESOLVE_OPT(libwk, webkit_permission_request_allow);
+    RESOLVE_OPT(libwk, webkit_permission_request_deny);
+    g_signal_connect_data = (g_signal_connect_data_t)dlsym(gobj, "g_signal_connect_data");
+    if (!g_signal_connect_data) printf("  dlsym MISS g_signal_connect_data\n");
+    g_type_name = (const char* (*)(GType))dlsym(gobj, "g_type_name");
+    g_type_check_instance_is_a = (int (*)(void*, GType))dlsym(gobj, "g_type_check_instance_is_a");
+    RESOLVE_OPT(libwk, webkit_media_key_system_permission_request_get_type);
+
+    if (!(wl_display_connect && eglGetDisplay && eglInitialize
+          && wpe_loader_init && wpe_fdo_initialize_for_egl_display
+          && wpe_view_backend_exportable_fdo_egl_create
+          && wpe_view_backend_exportable_fdo_get_view_backend
+          && wpe_view_backend_add_activity_state
+          && webkit_web_context_new && webkit_web_view_backend_new
+          && webkit_web_view_new_with_context && webkit_web_view_load_uri)) {
+        printf("FATAL: missing symbol\n"); return 2;
+    }
+
+    int shm_mode = getenv("TITAN_RENDER_SHM") && atoi(getenv("TITAN_RENDER_SHM")) ? 1 : 0;
+    const char *direct_env = getenv("TITAN_RENDER_DIRECT");
+    int direct_mode = !shm_mode && direct_env && atoi(direct_env);
+    const char *titan_backend = getenv("TITAN_RENDER_BACKEND");
+    if (!titan_backend) titan_backend = "libWPEBackend-titan.so";
+    if (direct_mode) {
+        /* The web process loads the same library by this name (WebKit passes it on). */
+        void *libtitan = dlopen(titan_backend, RTLD_NOW | RTLD_GLOBAL);
+        if (libtitan) RESOLVE(libtitan, wpe_view_backend_titan_create);
+        if (!wpe_view_backend_titan_create) {
+            printf("FATAL: %s: %s\n", titan_backend,
+                   libtitan ? "no wpe_view_backend_titan_create" : dlerror());
+            return 2;
+        }
+    }
+    printf("  [mode] %s\n", direct_mode ? "direct (the web process draws to Weston through libmali)"
+                          : shm_mode ? "SHM (Mesa-swrast test)" : "EGL (Mali)");
+
+    printf("\n[wayland+egl]\n");
+    wl_display *disp = direct_mode ? NULL : wl_display_connect(NULL);
+    printf("  wl_display_connect(NULL) = %p   (stock Weston at WAYLAND_DISPLAY)\n", disp);
+    if (!disp && !shm_mode && !direct_mode) { printf("FATAL: cannot reach stock Weston\n"); return 3; }
+
+    /* S1(c) experiment: scramble WAYLAND_DISPLAY so WPEWebProcess cannot pick up
+     * stock Weston via inherited env. The child must use the socketpair fd
+     * that WPEBackend-fdo hands it via WPEWebProcess argv[2].
+     * Direct mode is the opposite: the child's libmali connects to stock Weston. */
+    if (!direct_mode) {
+        setenv("WAYLAND_DISPLAY", "nonexistent-wpe", 1);
+        printf("  [env] WAYLAND_DISPLAY now = nonexistent-wpe (for child spawn)\n");
+    }
+
+    EGLDisplay egl = EGL_NO_DISPLAY;
+    EGLint major = 0, minor = 0;
+    if (!shm_mode && !direct_mode) {
+        egl = eglGetDisplay((EGLNativeDisplayType)disp);
+        printf("  eglGetDisplay(disp) = %p\n", egl);
+        if (egl == EGL_NO_DISPLAY) {
+            printf("FATAL: eglGetDisplay returned EGL_NO_DISPLAY (err=0x%x)\n",
+                   eglGetError ? eglGetError() : 0);
+            return 4;
+        }
+
+        EGLBoolean ok = eglInitialize(egl, &major, &minor);
+        printf("  eglInitialize(egl) = %u   EGL %d.%d  (err=0x%x)\n",
+               ok, major, minor, eglGetError ? eglGetError() : 0);
+        if (!ok) {
+            printf("FATAL: eglInitialize failed\n"); return 5;
+        }
+    } else {
+        printf("  [%s] skipping eglGetDisplay/eglInitialize in parent\n", direct_mode ? "direct" : "shm");
+    }
+    if (!shm_mode && !direct_mode && eglQueryString) {
+        const char *vendor = eglQueryString(egl, EGL_VENDOR);
+        const char *version = eglQueryString(egl, EGL_VERSION);
+        const char *exts = eglQueryString(egl, EGL_EXTENSIONS);
+        printf("  EGL vendor = %s\n", vendor ? vendor : "(null)");
+        printf("  EGL version = %s\n", version ? version : "(null)");
+        if (exts) {
+            printf("  EGL extensions = %s\n", exts);
+            printf("  has EGL_WL_bind_wayland_display: %s\n",
+                strstr(exts, "EGL_WL_bind_wayland_display") ? "YES" : "NO");
+            printf("  has EGL_EXT_image_dma_buf_import: %s\n",
+                strstr(exts, "EGL_EXT_image_dma_buf_import") ? "YES" : "NO");
+            printf("  has EGL_EXT_image_dma_buf_import_modifiers: %s\n",
+                strstr(exts, "EGL_EXT_image_dma_buf_import_modifiers") ? "YES" : "NO");
+        }
+    }
+
+    /* The page is rendered at view size; the window on the panel is output
+     * size, and present.c scales one into the other. */
+    int window_w = 1920, window_h = 1080;
+    size_from_env("TITAN_RENDER_WINDOW", &window_w, &window_h);
+    int view_w = 1280, view_h = 720;
+    const char *present_env = getenv("TITAN_RENDER_PRESENT");
+    if (direct_mode || (!shm_mode && present_env && atoi(present_env))) {
+        view_w = window_w;
+        view_h = window_h;
+    }
+    size_from_env("TITAN_RENDER_SIZE", &view_w, &view_h);
+    {
+        /* The hole-punch video sink in the web process scales page rectangles from
+         * this view size to the panel; it must see the same numbers. */
+        char view_size[32];
+        snprintf(view_size, sizeof view_size, "%dx%d", view_w, view_h);
+        setenv("TITAN_VIDEO_VIEW_SIZE", view_size, 1);
+    }
+
+    if (direct_mode) {
+        /* The web process inherits these. libmali sizes its window from
+         * MALI_WAYLAND_WIDTH/HEIGHT whatever size the page is, so they follow
+         * the view, and stacks it by MALI_WAYLAND_ORDER (the stock UI sits at 5). */
+        int order = 7;
+        const char *order_env = getenv("TITAN_RENDER_ORDER");
+        if (order_env) order = atoi(order_env);
+        char value[16];
+        snprintf(value, sizeof value, "%d", view_w);
+        setenv("MALI_WAYLAND_WIDTH", value, 1);
+        snprintf(value, sizeof value, "%d", view_h);
+        setenv("MALI_WAYLAND_HEIGHT", value, 1);
+        snprintf(value, sizeof value, "%d", order);
+        setenv("MALI_WAYLAND_ORDER", value, 1);
+        setenv("MALI_EGL_PLATFORM", "wayland", 1);
+        printf("\n[direct]\n  web process window %dx%d at order %d\n", view_w, view_h, order);
+        if (present_env && atoi(present_env))
+            printf("  [present] not used in direct mode\n");
+    }
+
+    if (!shm_mode && !direct_mode && present_env && atoi(present_env)) {
+        int order = 7;  /* the stock UI sits at 5 */
+        const char *order_env = getenv("TITAN_RENDER_ORDER");
+        if (order_env) order = atoi(order_env);
+        printf("\n[present]\n");
+        if (present_init(disp, egl, window_w, window_h, order, on_frame_presented) == 0) {
+            g_present = 1;
+            if (g_unix_fd_add) g_unix_fd_add(present_fd(), 1 /* G_IO_IN */, on_compositor_readable, NULL);
+            g_timeout_add(16, on_compositor_tick, NULL);
+        } else {
+            printf("  [present] unavailable; frames are only counted\n");
+        }
+    }
+
+    printf("\n[wpe init]\n");
+    int r = wpe_loader_init(direct_mode ? titan_backend : "libWPEBackend-fdo-1.0.so.1");
+    printf("  wpe_loader_init = %d\n", r);
+
+    wpe_view_backend *wbackend = NULL;
+    if (direct_mode) {
+        wbackend = wpe_view_backend_titan_create(view_w, view_h);
+        printf("  wpe_view_backend_titan_create(%d, %d) = %p\n", view_w, view_h, wbackend);
+    } else if (shm_mode) {
+        if (!wpe_fdo_initialize_shm || !wpe_view_backend_exportable_fdo_create) {
+            printf("FATAL: SHM symbols missing\n"); return 7;
+        }
+        int sh = wpe_fdo_initialize_shm();
+        printf("  wpe_fdo_initialize_shm() = %d\n", sh);
+        /* Generic 5-slot wpe_view_backend_exportable_fdo_client (view-backend-exportable.h):
+         * {export_buffer_resource, export_dmabuf_resource, export_shm_buffer,
+         *  reserved0, reserved1} */
+        struct generic_client {
+            void (*export_buffer_resource)(void *, void *);
+            void (*export_dmabuf_resource)(void *, void *);
+            void (*export_shm_buffer)(void *, wpe_fdo_shm_exported_buffer *);
+            void (*_wpe_reserved0)(void);
+            void (*_wpe_reserved1)(void);
+        };
+        static struct generic_client g5 = {0};
+        g5.export_shm_buffer = on_shm_buffer;
+        g_exportable = wpe_view_backend_exportable_fdo_create(&g5, NULL, view_w, view_h);
+        printf("  wpe_view_backend_exportable_fdo_create = %p\n", g_exportable);
+    } else {
+        int fdo_ok = wpe_fdo_initialize_for_egl_display(egl);
+        printf("  wpe_fdo_initialize_for_egl_display(egl) = %d\n", fdo_ok);
+        if (!fdo_ok) { printf("FATAL: wpe_fdo_initialize_for_egl_display failed\n"); return 7; }
+
+        struct fdo_egl_client client = {
+            .export_egl_image = NULL,
+            .export_fdo_egl_image = on_fdo_egl_image,
+            .export_shm_buffer = on_shm_buffer,
+            ._wpe_reserved0 = NULL, ._wpe_reserved1 = NULL
+        };
+        g_exportable = wpe_view_backend_exportable_fdo_egl_create(&client, NULL, view_w, view_h);
+        printf("  wpe_view_backend_exportable_fdo_egl_create = %p\n", g_exportable);
+    }
+    if (!direct_mode) {
+        if (!g_exportable) { printf("FATAL\n"); return 6; }
+        wbackend = wpe_view_backend_exportable_fdo_get_view_backend(g_exportable);
+        printf("  wpe_view_backend_exportable_fdo_get_view_backend = %p\n", wbackend);
+    }
+    if (!wbackend) { printf("FATAL: no view backend\n"); return 6; }
+    g_wbackend = wbackend;
+
+    wpe_view_backend_add_activity_state(wbackend,
+        WPE_VIEW_ACTIVITY_STATE_VISIBLE | WPE_VIEW_ACTIVITY_STATE_FOCUSED
+        | WPE_VIEW_ACTIVITY_STATE_IN_WINDOW);
+    printf("  added activity state\n");
+
+    /* NOTE: wpe_view_backend_initialize + wpe_view_backend_dispatch_set_size
+     * removed — WPEView ctor does both. Calling initialize twice creates a
+     * second socketpair and leaks the first (peer-confirmed vs WPEView.cpp:317). */
+
+    /* Process swap on cross-site navigation. In direct mode every web process has its own
+     * libmali window, and WebKit keeps the previous page's process (and so its window) alive
+     * after a swap, so it is off there unless TITAN_RENDER_PSON=1. Off also means no prewarmed
+     * spare web process. Needs local WebKit patch 0009 (WEBKIT_PROCESS_SWAP_ON_NAVIGATION). */
+    int pson = !direct_mode;
+    const char *pson_env = getenv("TITAN_RENDER_PSON");
+    if (pson_env && *pson_env) pson = atoi(pson_env) != 0;
+    setenv("WEBKIT_PROCESS_SWAP_ON_NAVIGATION", pson ? "1" : "0", 1);
+    WebKitWebContext *ctx = webkit_web_context_new();
+    printf("  webkit_web_context_new = %p  (process swap on cross-site navigation: %s)\n", ctx, pson ? "on" : "off");
+    print_meminfo("ctx-new");
+
+    WebKitWebViewBackend *vbackend = webkit_web_view_backend_new(wbackend, NULL, NULL);
+    printf("  webkit_web_view_backend_new = %p\n", vbackend);
+
+    /* Autoplay with sound: a TV app starts playback without a key press (the stock browser
+     * runs with --autoplay-policy=no-user-gesture-required). TITAN_RENDER_AUTOPLAY=0 keeps
+     * WebKit's default (autoplay only without sound). */
+    WebKitWebView *view = NULL;
+    const char *autoplay_env = getenv("TITAN_RENDER_AUTOPLAY");
+    int autoplay = !(autoplay_env && *autoplay_env && atoi(autoplay_env) == 0);
+    if (autoplay) {
+        void *(*object_new)(GType, const char*, ...) = (void *(*)(GType, const char*, ...))dlsym(gobj, "g_object_new");
+        GType (*view_get_type)(void) = (GType (*)(void))dlsym(libwk, "webkit_web_view_get_type");
+        void *(*policies_new)(const char*, ...) = (void *(*)(const char*, ...))dlsym(libwk, "webkit_website_policies_new_with_policies");
+        if (object_new && view_get_type && policies_new) {
+            void *policies = policies_new("autoplay", 0 /* WEBKIT_AUTOPLAY_ALLOW */, (char*)NULL);
+            view = object_new(view_get_type(), "backend", vbackend, "web-context", ctx,
+                              "website-policies", policies, (char*)NULL);
+        } else {
+            printf("  [autoplay] symbols missing, keeping WebKit's default policy\n");
+            autoplay = 0;
+        }
+    }
+    if (!view) view = webkit_web_view_new_with_context(vbackend, ctx);
+    printf("  [autoplay] %s\n", autoplay ? "allowed with sound" : "WebKit default (without sound only)");
+    printf("  webkit_web_view_new_with_context = %p\n", view);
+    g_view = view;
+    print_meminfo("view-new");
+    if (direct_mode) {
+        if (webkit_web_view_add_frame_displayed_callback)
+            webkit_web_view_add_frame_displayed_callback(view, on_frame_displayed, NULL, NULL);
+        else
+            printf("  [direct] no webkit_web_view_add_frame_displayed_callback: frames are not counted\n");
+    }
+
+    /* Opt the view into EME + MSE. The ENABLE_ENCRYPTED_MEDIA build flag
+     * makes the code paths AVAILABLE; this setting lets a page CALL them. */
+    if (webkit_web_view_get_settings
+        && webkit_settings_set_enable_encrypted_media
+        && webkit_settings_set_enable_mediasource) {
+        WebKitSettings *settings = webkit_web_view_get_settings(view);
+        webkit_settings_set_enable_encrypted_media(settings, 1);
+        webkit_settings_set_enable_mediasource(settings, 1);
+        if (webkit_settings_set_enable_write_console_messages_to_stdout)
+            webkit_settings_set_enable_write_console_messages_to_stdout(settings, 1);
+        printf("  enabled EME + MSE + console-to-stdout on WebKitSettings=%p\n", settings);
+    }
+
+    if (g_signal_connect_data) {
+        g_signal_connect_data(view, "load-changed",
+            (GCallback)on_load_changed, NULL, NULL, 0);
+        g_signal_connect_data(view, "load-failed",
+            (GCallback)on_load_failed, NULL, NULL, 0);
+        g_signal_connect_data(view, "web-process-terminated",
+            (GCallback)on_web_process_terminated, NULL, NULL, 0);
+        g_signal_connect_data(view, "notify::title",
+            (GCallback)on_title_changed, NULL, NULL, 0);
+        g_signal_connect_data(view, "permission-request",
+            (GCallback)on_permission_request, NULL, NULL, 0);
+        printf("  [signals] load-changed/load-failed/web-process-terminated/notify::title/permission-request connected\n");
+    }
+
+    webkit_web_view_load_uri(view, test_url);
+    printf("  load_uri(%s)\n", test_url);
+
+    /* Not in direct mode: there it would count as a frame. */
+    if (wpe_view_backend_dispatch_frame_displayed && !direct_mode) {
+        wpe_view_backend_dispatch_frame_displayed(wbackend);
+        printf("  initial wpe_view_backend_dispatch_frame_displayed\n");
+    }
+
+    /* allow TIMEOUT_MS env override, default 20s */
+    unsigned timeout_ms = 20000;
+    const char *env_t = getenv("TITAN_RENDER_TIMEOUT_MS");
+    if (env_t && atoi(env_t) > 0) timeout_ms = atoi(env_t);
+    g_loop = g_main_loop_new(NULL, 0);
+    g_timeout_add(timeout_ms, bail_on_timeout, g_loop);
+    printf("\n[loop] run %u ms...\n", timeout_ms);
+    g_main_loop_run(g_loop);
+    g_main_loop_unref(g_loop);
+
+    print_meminfo("end");
+    printf("\n[done] total frames (EGL/wl/dmabuf/shm combined): %d\n", g_frame_count);
+    return 0;
+}

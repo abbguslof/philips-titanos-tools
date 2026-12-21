@@ -7,19 +7,21 @@ kernel `6.1.124-gd063554eebf5-ab6`, userspace 32-bit armhf glibc 2.36
 authorized research. No keys, certificates, or device identifiers are
 reproduced here (ADR 0001/0004/0007).
 
-Status: **PARTIAL — standalone shim verified**. `libocdm.so.0` (the
-OpenCDM / Thunder C API expected by WPE WebKit 2.42.5) is implemented and
-emits a real 1139-byte signed Widevine provisioning request from the stock
-CE CDM 16.3/16.4 through the OpenCDM entry points. The WPE WebKit rebuild
-with `ENABLE_ENCRYPTED_MEDIA=ON + ENABLE_THUNDER=ON` linking against the
-shim, and an end-to-end EME smoke page, are the outstanding next milestones
-([PR #32](https://github.com/abbguslof/philips-titanos-tools/pull/32)'s
-Buildroot recipe will carry the EME rebuild variant).
+Status: **EME WORKS ON THE SOFTWARE-DECODE PATH**. `libocdm.so.0` (the
+OpenCDM / Thunder C API expected by WPE WebKit 2.42.5) drives the stock
+CE CDM 16.3 through provisioning, licence exchange and decryption. Verified
+on the author's unit on 2026-12-21, inside a WPE WebView: a Widevine test
+stream (Shaka's Angel One, VP9/WebM, 144p) was licensed through Shaka's
+test proxy, all five keys reported `usable` to JavaScript, and the encrypted
+video was decrypted by `Cdm::decrypt` and decoded by GStreamer's `vp9dec`.
+Section 9 has the run and what it does not cover (audio, H.264, the secure
+video path, HTTPS inside WPE). Sections 1 to 8 are the standalone bring-up
+that preceded it.
 
 ## 1. Verdict
 
 A WPE WebKit 2.42.5 ENABLE_THUNDER=ON build can be wired to the TV's
-already-provisioned Widevine CE CDM 16.3/16.4 TA via a ~550-line C++ shim
+already-provisioned Widevine CE CDM 16.3/16.4 TA via a C++ shim of about 1,700 lines
 exporting the OpenCDM C API. No Thunder framework and no OpenCDM upstream
 library are installed; the shim stands in for both.
 
@@ -28,11 +30,11 @@ The shim:
 - Does NOT bypass, modify, or weaken Widevine content protection.
 - Drives the stock CDM through its own public `widevine::Cdm` C++ API —
   the same path the stock Opera browser uses on this TV.
-- Requires the device to be provisioned (initial `createSession` returns
-  `kNeedsDeviceCertificate = 101` on a fresh board). Provisioning is the
-  application layer's job to drive through the OpenCDM
-  `IndividualizationRequest` message type, OR — per follow-up work — the
-  shim itself can POST the request to Google's provisioning endpoint.
+- Needs a device certificate per CDM storage directory (the first
+  `createSession` returns `kNeedsDeviceCertificate = 101`). The shim
+  fetches it itself with one HTTPS POST to the provisioning service; it can
+  instead hand the request to the page as an `IndividualizationRequest`
+  message (section 9.2).
 
 Companion repo artifacts in `tools/opencdm-shim/`.
 
@@ -199,29 +201,10 @@ prepends to mark the message as `IndividualizationRequest` per WPE's
 
 ## 7. Known gaps / TODO
 
-- **WPE rebuild with THUNDER on.** Headers + `libocdm.so.0` + `thunder.pc`
-  must be staged into Buildroot sysroot, then `WPEWEBKIT_CONF_OPTS +=
-  -DENABLE_ENCRYPTED_MEDIA=ON -DENABLE_THUNDER=ON`. Companion [PR #32](https://github.com/abbguslof/philips-titanos-tools/pull/32)
-  will carry an EME-variant defconfig.
-
-- **EME smoke in WPE.** `navigator.requestMediaKeySystemAccess(
-  "com.widevine.alpha", …)` followed by `MediaKeySession.update()` on a
-  Shaka Player test stream. Needs real network to Google's provisioning
-  service (or a local stub that proxies a cached provisioning response).
-
-- **Shim-internal provisioning.** EME players route every message to the
-  LICENSE server; a license proxy will reject a 1139-byte provisioning
-  blob. The clean solution is to POST to Google's provisioning endpoint
-  from inside the shim (libsoup-2.4 is already in the TV runtime) and
-  hide the round-trip from the application. Design doc in
-  `tools/opencdm-shim/README.md` §Provisioning path.
-
-- **`Cdm::update` + `getKeyStatuses` + `decrypt`.** The shim's
-  `session_update` stub currently just signals `keys_updated_callback`;
-  real license delivery needs vt[21] (`update`), vt[24] (`getKeyStatuses`),
-  and the GStreamer-side vt[?] (`decrypt`) with CENC subsample decode.
-
-- **`setServiceCertificate`** (vt[3]) when the application supplies one.
+Everything this section listed at the standalone stage (the WPE rebuild,
+the EME smoke page, shim-internal provisioning, `update`, `getKeyStatuses`,
+`decrypt`, `setServiceCertificate`) is done; see section 9. What remains is
+listed in section 9.7.
 
 ## 8. Credits
 
@@ -232,3 +215,155 @@ the dangling-callback-object SIGSEGV and the vtable destructor slot
 mislayout in one pass. The M1 CDM harness (`m1-cdm-harness-p6.c` in the
 author's local tree) provided the dlopen + manual-vtable recipe that
 became the shim's `widevine_cdm.cpp` core.
+
+## 9. End-to-end EME in WPE WebKit (2026-12-21, later the same day)
+
+### 9.1 What WPE needs before a page reaches the shim
+
+Three separate things each produced a `NotSupportedError` or a silent
+failure, and none of them was in the shim:
+
+1. **Permission request.** `requestMediaKeySystemAccess` first sends a
+   `WebKitMediaKeySystemPermissionRequest` to the embedder. WebKit's default
+   `permission-request` handler denies everything except pointer lock, so
+   the promise rejects with `NotSupportedError`. The embedder has to connect
+   the signal, allow that request type and return TRUE. The shim log is
+   misleading while this is wrong: when the denied request object is
+   destroyed WebKit still runs its allow-continuation, so the log shows the
+   key-system probes, `create_system` and `destruct_system` exactly as if
+   the configuration had been evaluated and rejected.
+2. **Capabilities.** A configuration with neither audio nor video
+   capabilities is `NotSupportedError` by specification. A "minimal"
+   diagnostic configuration of just `initDataTypes` therefore proves nothing.
+3. **Init data.** WebKit validates a `cenc` PSSH box before the CDM sees it.
+   A box whose size fields do not match its length is a `TypeError` from
+   `generateRequest`.
+
+A fourth is a build gap rather than an API one: the Buildroot recipe has no
+`glib-networking` (`BR2_PACKAGE_LIBSOUP_SSL` unset), so this WPE cannot load
+any `https://` URL. Every licence server is HTTPS. For this run the page
+posted its licence request to a LAN relay that forwarded it to the test
+proxy; the same relay passed the media through.
+
+### 9.2 Provisioning inside the shim
+
+The CDM header calls this direct individualization and leaves it to the
+host. On `createSession` → 101 the shim asks the CDM for a provisioning
+request (base64url text, about 1.1 KB), POSTs it to the provisioning
+endpoint with the request in the `signedRequest` query parameter and an
+empty body, and gives the JSON response to `handleProvisioningResponse`.
+The CDM then wrote a 2.8 KB `cert.bin` into the shim's storage directory
+and the retried `createSession` succeeded. Later runs find the certificate
+and skip all of this.
+
+- The HTTPS client is the firmware's own `libcurl.so.4` (8.8.0, OpenSSL 3,
+  c-ares), loaded with `dlopen` and driven through its easy interface with
+  the stock CA bundle and verification on. libsoup was the plan, but it has
+  no TLS in this build (9.1).
+- The endpoint URL is not in the shim. The CE API drops the default URL the
+  CDM core returns, so the shim reads it out of the loaded CDM library's
+  read-only data.
+- The shim writes only inside its own storage directory; the stock
+  browser's Widevine storage is elsewhere.
+
+### 9.3 Licence exchange and key statuses
+
+`generateRequest` raises the licence request synchronously through the
+event listener (2164 bytes for the test PSSH). The shim prefixes it
+`0:Type:` and passes it to WPE's challenge callback; the page receives a
+`license-request` message. The 1657-byte licence from the test proxy went
+into `Cdm::update` (0 = success), the CDM raised `onKeyStatusesChange`, and
+`getKeyStatuses` returned five keys, all usable. The shim reports each key
+through `key_update_callback` and closes with `keys_updated_callback`; WPE
+then resolved the page's `update()` and fired `keystatuseschange` with five
+`usable` entries.
+
+`getKeyStatuses` fills a `std::map<std::string, KeyStatus>`. The shim passes
+a real `std::map<std::string, int>`: the enum is int-sized on this ABI and
+both sides run on the one libstdc++ in the process.
+
+### 9.4 Decryption
+
+WPE's `webkitthunderdecrypt` element calls
+`opencdm_gstreamer_session_decrypt` once per sample with the data, IV, key
+id and subsample buffers; the cipher mode and `cbcs` pattern are read from
+the protection meta WPE leaves on the buffer during the call. The shim
+builds one single-sample `DecryptionBatch` with `is_secure = false` and
+calls `decrypt(session_id, batch)` (vtable slot 31). The vendor library's
+own trace showed about 266 such calls in a 40 second run, none failing;
+`vp9dec` decoded the result and playback advanced past 15 seconds of media.
+
+Two things this establishes for the platform:
+
+- Decrypting to ordinary memory is allowed at this device's security level
+  when the licence permits it, even though the CDM is initialised for
+  opaque secure handles.
+- The whole CDM surface the shim uses is reachable from a process that is
+  not the stock browser, with the trusted-application UUID from section 3.
+
+The playback in that run stalls for three seconds out of every six. That is
+the test harness toggling view visibility on a three second timer (left
+over from the M3.3 compositor work), which pauses a muted autoplaying
+video. It is not a decryption effect.
+
+### 9.5 Verified vtable
+
+The `CdmImpl` vtable in the live 16.3 binary was dumped and each entry
+matched against the binary's own symbol table. The 42 slots the header
+declares (0 to 41) follow its declaration order. Beyond the slots in
+section 3:
+`setServiceCertificate`=3, `load`=20, `remove`=28, `forceRemove`=29,
+`decrypt(batch)`=30, `decrypt(session_id, batch)`=31,
+`setVideoResolution`=40, `getMetrics`=41. Slot 3 was also exercised: garbage
+input is rejected by the CDM's own `setServiceCertificate` with its
+"invalid service certificate" log line.
+
+Two numbering traps against OpenCDM: the CDM's session types are 0
+temporary, 1 persistent licence, 2 persistent usage record (OpenCDM swaps
+the last two), and its `ClientInfo` fields are product, company, device,
+model, architecture, build in that order.
+
+### 9.6 Both CDM builds, and the review pass
+
+The firmware carries two builds of the CDM with different companion
+libraries: 16.4.0 with an 84 KB `libwvsrvapi.so` in `/mtd_apexe/board/lib`,
+and 16.3.0 with a 300 KB one in the NVT browser package. The run above used
+16.3.0. Both were then put through the standalone driver and the full
+encrypted playback, with the same result and the same device certificate.
+The first 44 vtable slots of the two `CdmImpl` tables carry identical
+signatures. The shim defaults to the 16.4.0 pair.
+
+An independent review of the shim found no deadlock or use-after-free in
+it. What it did find and what changed as a result:
+
+- Key statuses could be announced out of order by two threads; reads now
+  carry a generation number and a stale announcement is dropped.
+- The storage callbacks trusted `ftell` and wrote in place; they now check
+  the file, bound the read, and replace files atomically.
+- `opencdm_get_system_session` ignored which `OpenCDMSystem` asked; it now
+  only returns that system's sessions.
+- The test harness allowed every permission request; it now allows the
+  media-key-system request and denies the rest.
+- Two defects in WPE 2.42.5's own Thunder glue, outside the shim. They need
+  small patches to WPE and are tracked separately.
+
+### 9.7 Not covered
+
+- **HTTPS inside WPE** (9.1). Needs `glib-networking` and a TLS library in
+  the Buildroot recipe, and the CA bundle path pointed at the TV's.
+- **Audio, H.264, HEVC.** Only VP9 video was played. The build's
+  `gst-libav` does not load (note 67), so there is no H.264 decoder.
+- **The secure video path.** Content whose licence requires it cannot use a
+  software decoder; that needs the TV's hardware decoder and secure buffers.
+- **Privacy mode.** The CDM is created without it, so licence requests
+  carry the client identification unencrypted to the licence service.
+- **Licence renewal and expiry.** The host timer the CDM uses for both is
+  implemented and was seen to fire, but no renewal message has been observed.
+- **Persistent sessions**, `cbcs` content, and a real service's licence
+  policy.
+- **Presentation.** The harness counts the frames WPE exports; it does not
+  put them on the panel.
+- **Side effects on the stock browser's CDM.** Both CDM instances sit on
+  one OEMCrypto. The shim's instance created its own usage-table header on
+  first use; whether that disturbs the stock instance's usage table was not
+  checked. Streaming licences do not depend on usage tables.

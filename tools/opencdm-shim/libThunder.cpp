@@ -1,43 +1,44 @@
-/* libThunder.cpp — OpenCDM/Thunder shim that forwards to the stock
- * Widevine CDM 16.3/16.4 on the TV, built against WPE WebKit 2.42.5's
- * expected API (see open_cdm.h header comment).
+/* libThunder.cpp — the OpenCDM ("ocdm") C API over the TV's stock Widevine
+ * CE CDM 16.3/16.4, as consumed by WPE WebKit 2.42.5 built with
+ * ENABLE_THUNDER=ON (see open_cdm.h).
  *
- * This file is the skeleton: it exposes every opencdm_* symbol WPE
- * references, holds the OpenCDMSystem / OpenCDMSession lifecycle,
- * reference counts sessions so the BoxPtr deleter stays safe, and
- * logs every entry point. The Widevine CDM is loaded lazily on the
- * first opencdm_create_system call. If Widevine load fails (missing
- * libs, wrong UUID, needs-provisioning), the shim still exposes the
- * surface — with Widevine wiring landing in a follow-up change once
- * the ABI is validated against a WPE build.
+ * Each OpenCDM session maps onto one widevine::Cdm session. CDM events
+ * (licence requests, key status changes) reach WPE through the per-session
+ * callbacks. WPE only queues work onto its main thread from those callbacks,
+ * so they are raised from whichever thread the CDM event surfaced on.
  */
 
 #include "open_cdm.h"
 #include "open_cdm_adapter.h"
+#include "https_post.h"
 #include "widevine_cdm.h"
 
-#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <dlfcn.h>
+#include <map>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <unordered_map>
 #include <vector>
 
-/* ----------------------------------------------------------------- Logging */
-
 namespace {
 
+/* ----------------------------------------------------------------- Logging */
+
 void shim_log(const char* fmt, ...) {
-    static const char* env = getenv("THUNDER_SHIM_LOG");
-    if (env && !*env) return;
+    static const bool enabled = []() {
+        const char* e = getenv("THUNDER_SHIM_LOG");
+        return e && *e && std::strcmp(e, "0") != 0;
+    }();
+    if (!enabled) return;
     static FILE* fp = []() -> FILE* {
         const char* p = getenv("THUNDER_SHIM_LOG_FILE");
-        return p ? fopen(p, "a") : stderr;
+        FILE* f = p ? fopen(p, "a") : nullptr;
+        return f ? f : stderr;
     }();
     std::va_list ap;
     va_start(ap, fmt);
@@ -48,37 +49,166 @@ void shim_log(const char* fmt, ...) {
     va_end(ap);
 }
 
-/* ----------------------------------------------------------- Widevine glue */
+/* ------------------------------------------------------ Systems / sessions */
 
-/* Per-call capture of the license challenge emitted synchronously by
- * Cdm::generateRequest via our IEventListener. Thread-local so parallel
- * sessions don't collide. */
-struct PendingChallenge {
-    bool                 valid = false;
-    int                  msg_type = 0;
-    std::vector<uint8_t> payload;
+const int kNeedsDeviceCertificate = 101;  /* widevine::Cdm::Status */
+
+struct OpenCDMSystemImpl {
+    std::string keySystem;
 };
-thread_local PendingChallenge tl_pending;
 
-extern "C" void shim_on_wv_message(void* /*user*/,
-                                   const char* /*sid*/, uint32_t /*sid_len*/,
-                                   int msg_type,
-                                   const uint8_t* msg, uint32_t msg_len) {
-    tl_pending.valid    = true;
-    tl_pending.msg_type = msg_type;
-    tl_pending.payload.assign(msg, msg + msg_len);
+struct OpenCDMSessionImpl {
+    const void*             system = nullptr;  /* identity only, never dereferenced */
+    LicenseType             type = Temporary;
+    std::string             initDataType;
+    std::vector<uint8_t>    initData;
+    OpenCDMSessionCallbacks cb{};
+    void*                   userData = nullptr;
+
+    /* Guarded by g_reg_mtx from here on. */
+    std::string sessionId;        /* CDM session id; a placeholder while
+                                     awaiting_provisioning */
+    int         refcount = 1;     /* one per handle given to WPE */
+    bool        open = false;     /* a CDM session exists under sessionId */
+    bool        awaiting_provisioning = false;
+    bool        callbacks_live = true;
+    unsigned    events = 0;       /* CDM events routed to this session */
+    unsigned    messages = 0;     /* ... of which messages */
+    uint64_t    keys_generation = 0;  /* of the CDM read that produced keys */
+    std::map<std::string, KeyStatus> keys;
+};
+
+/* Sessions by CDM session id. WPE callbacks are raised with g_reg_mtx held,
+ * so once a session is detached under that lock none is in flight. Never
+ * call into wv_* while holding it.
+ *
+ * All three are leaked on purpose: streaming and timer threads can still be
+ * inside the shim while the process runs its exit-time destructors. */
+std::mutex&              g_reg_mtx = *new std::mutex;
+std::condition_variable& g_keys_cv = *new std::condition_variable;
+std::unordered_map<std::string, OpenCDMSessionImpl*>& g_sessions =
+    *new std::unordered_map<std::string, OpenCDMSessionImpl*>;
+
+inline OpenCDMSessionImpl* ref(OpenCDMSession* s)      { return reinterpret_cast<OpenCDMSessionImpl*>(s); }
+inline OpenCDMSession*     wrap(OpenCDMSessionImpl* s) { return reinterpret_cast<OpenCDMSession*>(s); }
+
+/* widevine::Cdm::SessionType numbers the two persistent kinds the other way
+ * round from OpenCDM's LicenseType. */
+int cdm_session_type(LicenseType type) {
+    switch (type) {
+    case PersistentLicense:     return 1;
+    case PersistentUsageRecord: return 2;
+    default:                    return 0;
+    }
 }
-extern "C" void shim_on_wv_keys_change(void* /*user*/,
-                                       const char* /*sid*/, uint32_t /*sid_len*/,
-                                       int /*has_new*/) {
-    /* Routed per-session by opencdm_session_update after Cdm::update returns. */
+
+int cdm_init_data_type(const std::string& type) {
+    if (type == "keyids") return 1;
+    if (type == "webm")   return 2;
+    return 0;  /* cenc; cbcs shares it */
+}
+
+KeyStatus ocdm_key_status(int cdm_status) {
+    switch (cdm_status) {
+    case 0:  return Usable;
+    case 1:  return Expired;
+    case 2:  return OutputRestricted;
+    case 3:  return StatusPending;
+    case 5:  return Released;
+    default: return InternalError;
+    }
+}
+
+/* WPE reads an optional "<digit>:Type:" prefix as the EME message type:
+ * 0 request, 1 renewal, 2 release, 3 individualization. Caller holds
+ * g_reg_mtx. */
+void send_challenge(OpenCDMSessionImpl* s, int type, const uint8_t* data, uint32_t len) {
+    if (!s->callbacks_live || !s->cb.process_challenge_callback) return;
+    static const char kTag[] = ":Type:";
+    std::vector<uint8_t> msg;
+    msg.reserve(len + 7);
+    msg.push_back(static_cast<uint8_t>('0' + type));
+    msg.insert(msg.end(), kTag, kTag + 6);
+    msg.insert(msg.end(), data, data + len);
+    if (msg.size() > UINT16_MAX) {
+        shim_log("challenge of %zu bytes exceeds the OpenCDM callback limit", msg.size());
+        if (s->cb.error_message_callback)
+            s->cb.error_message_callback(wrap(s), s->userData, "challenge too large");
+        return;
+    }
+    s->cb.process_challenge_callback(wrap(s), s->userData, "", msg.data(),
+                                     static_cast<uint16_t>(msg.size()));
+}
+
+void report_error(OpenCDMSessionImpl* s, const char* message) {
+    shim_log("%s", message);
+    std::lock_guard<std::mutex> lk(g_reg_mtx);
+    if (s->callbacks_live && s->cb.error_message_callback)
+        s->cb.error_message_callback(wrap(s), s->userData, message);
+}
+
+void collect_key(void* user, const uint8_t* key_id, uint32_t len, int status) {
+    auto* keys = static_cast<std::map<std::string, KeyStatus>*>(user);
+    (*keys)[std::string(reinterpret_cast<const char*>(key_id), len)] = ocdm_key_status(status);
+}
+
+/* Reads the session's key statuses from the CDM and announces them to WPE,
+ * which completes a pending update() on the closing keys_updated call. */
+void publish_key_statuses(const std::string& sid) {
+    std::map<std::string, KeyStatus> keys;
+    uint64_t generation = 0;
+    int rc = wv_get_key_statuses(sid.data(), static_cast<uint32_t>(sid.size()),
+                                 collect_key, &keys, &generation);
+
+    std::lock_guard<std::mutex> lk(g_reg_mtx);
+    auto it = g_sessions.find(sid);
+    if (it == g_sessions.end()) return;
+    OpenCDMSessionImpl* s = it->second;
+    if (rc == 0) {
+        /* Another thread read the CDM after this one and has already
+         * published; its announcement stands. */
+        if (generation < s->keys_generation) return;
+        s->keys = std::move(keys);
+        s->keys_generation = generation;
+    }
+    shim_log("key statuses: rc=%d, %zu key(s)", rc, s->keys.size());
+    g_keys_cv.notify_all();
+    if (!s->callbacks_live) return;
+    if (s->cb.key_update_callback) {
+        for (const auto& kv : s->keys) {
+            if (kv.first.size() > UINT8_MAX) continue;
+            s->cb.key_update_callback(wrap(s), s->userData,
+                                      reinterpret_cast<const uint8_t*>(kv.first.data()),
+                                      static_cast<uint8_t>(kv.first.size()));
+        }
+    }
+    if (s->cb.keys_updated_callback)
+        s->cb.keys_updated_callback(wrap(s), s->userData);
+}
+
+void on_cdm_event(void* /*user*/, const wv_event* ev) {
+    std::string sid(ev->sid, ev->sid_len);
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        auto it = g_sessions.find(sid);
+        if (it == g_sessions.end()) {
+            shim_log("CDM event %d for a session that is gone", (int)ev->kind);
+            return;
+        }
+        OpenCDMSessionImpl* s = it->second;
+        s->events++;
+        if (ev->kind == WV_EV_MESSAGE) {
+            s->messages++;
+            shim_log("CDM message type=%d len=%u", ev->msg_type, ev->msg_len);
+            send_challenge(s, ev->msg_type, ev->msg, ev->msg_len);
+        }
+    }
+    if (ev->kind == WV_EV_KEYS_CHANGE) publish_key_statuses(sid);
 }
 
 void load_widevine_once() {
     static std::once_flag once;
     std::call_once(once, []() {
-        /* Use TPV board copy first; it's 16.4 and had the TPN256E SoC tuning
-         * selected via UUID. NVT copy (16.3) is the fallback. */
         const char* wvsrv = getenv("THUNDER_WVSRV_PATH");
         const char* cdm   = getenv("THUNDER_CDM_PATH");
         const char* uuid  = getenv("THUNDER_WV_UUID");
@@ -86,51 +216,188 @@ void load_widevine_once() {
         if (!wvsrv) wvsrv = "/mtd_apexe/board/lib/libwvsrvapi.so";
         if (!cdm)   cdm   = "/mtd_apexe/board/lib/libwidevine_ce_cdm_shared.so";
 
-        int rc = wv_global_init(wvsrv, cdm, uuid, store,
-                                shim_on_wv_message,
-                                shim_on_wv_keys_change,
-                                nullptr);
+        int rc = wv_global_init(wvsrv, cdm, uuid, store, on_cdm_event, nullptr);
         shim_log("widevine init rc=%d, available=%d", rc, (int)wv_available());
     });
 }
 
-/* -------------------------------------------------------- System / Session */
+/* Unregisters the session and silences its callbacks. Caller holds
+ * g_reg_mtx and closes the CDM session afterwards if *was_open. */
+void detach_locked(OpenCDMSessionImpl* s, std::string* sid, bool* was_open) {
+    s->callbacks_live = false;
+    *was_open = s->open;
+    s->open = false;
+    *sid = s->sessionId;
+    auto it = g_sessions.find(*sid);
+    if (it != g_sessions.end() && it->second == s) g_sessions.erase(it);
+    s->keys.clear();
+}
 
-struct OpenCDMSystemImpl {
-    std::string                            keySystem;
-    std::mutex                             mtx;
-    std::unordered_map<std::string, void*> sessions;  /* sessionId -> impl */
-};
-
-struct OpenCDMSessionImpl {
-    OpenCDMSystemImpl*       system = nullptr;
-    LicenseType              type = Temporary;
-    std::string              initDataType;
-    std::vector<uint8_t>     initData;
-    std::vector<uint8_t>     cdmData;
-    OpenCDMSessionCallbacks  cb{};
-    void*                    userData = nullptr;
-    std::string              sessionId;
-    bool                     needs_provisioning = false;
-    std::atomic<int>         refcount{1};
-    std::mutex               mtx;
-};
-
-inline OpenCDMSystemImpl*  ref(OpenCDMSystem*  s) { return reinterpret_cast<OpenCDMSystemImpl*>(s);  }
-inline OpenCDMSessionImpl* ref(OpenCDMSession* s) { return reinterpret_cast<OpenCDMSessionImpl*>(s); }
-inline OpenCDMSystem*      wrap(OpenCDMSystemImpl*  s) { return reinterpret_cast<OpenCDMSystem*>(s);  }
-inline OpenCDMSession*     wrap(OpenCDMSessionImpl* s) { return reinterpret_cast<OpenCDMSession*>(s); }
-
-void session_retain(OpenCDMSessionImpl* s) { if (s) s->refcount.fetch_add(1, std::memory_order_relaxed); }
-void session_release(OpenCDMSessionImpl* s) {
-    if (!s) return;
-    if (s->refcount.fetch_sub(1, std::memory_order_acq_rel) == 1) {
-        if (s->system) {
-            std::lock_guard<std::mutex> lk(s->system->mtx);
-            s->system->sessions.erase(s->sessionId);
-        }
-        delete s;
+void close_cdm_session(OpenCDMSessionImpl* s) {
+    std::string sid;
+    bool was_open = false;
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        detach_locked(s, &sid, &was_open);
     }
+    if (was_open) (void)wv_close_session(sid.data(), static_cast<uint32_t>(sid.size()));
+}
+
+void session_release(OpenCDMSessionImpl* s) {
+    std::string sid;
+    bool was_open = false;
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        if (--s->refcount > 0) return;
+        detach_locked(s, &sid, &was_open);
+    }
+    if (was_open) (void)wv_close_session(sid.data(), static_cast<uint32_t>(sid.size()));
+    delete s;
+}
+
+/* ------------------------------------------------------------ Provisioning */
+
+/* THUNDER_WV_PROVISION=app hands the provisioning request to the page as an
+ * EME individualization-request instead of fetching the certificate here. */
+bool app_assisted_provisioning() {
+    const char* mode = getenv("THUNDER_WV_PROVISION");
+    return mode && std::strcmp(mode, "app") == 0;
+}
+
+bool is_base64url(const uint8_t* data, uint32_t len) {
+    for (uint32_t i = 0; i < len; i++) {
+        uint8_t c = data[i];
+        bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+               || c == '-' || c == '_' || c == '=';
+        if (!ok) return false;
+    }
+    return len != 0;
+}
+
+bool request_device_certificate() {
+    std::string url;
+    const char* override_url = getenv("THUNDER_WV_PROVISION_URL");
+    if (override_url && *override_url) {
+        url = override_url;
+    } else {
+        char buf[512];
+        if (wv_default_provisioning_url(buf, sizeof buf) != 0) {
+            shim_log("provisioning: no endpoint found in the CDM; set THUNDER_WV_PROVISION_URL");
+            return false;
+        }
+        url = buf;
+    }
+
+    std::vector<uint8_t> req(16 * 1024);
+    uint32_t len = 0;
+    int rc = wv_get_provisioning_request(req.data(), static_cast<uint32_t>(req.size()), &len);
+    if (rc != 0 || len > req.size() || !is_base64url(req.data(), len)) {
+        shim_log("provisioning: unusable request (rc=%d len=%u)", rc, len);
+        return false;
+    }
+
+    /* Widevine's provisioning protocol: the base64url request rides in the
+     * signedRequest query parameter and the POST body stays empty. */
+    url += url.find('?') == std::string::npos ? '?' : '&';
+    url += "signedRequest=";
+    url.append(reinterpret_cast<const char*>(req.data()), len);
+
+    HttpsResult res;
+    if (!https_post(url, std::string(), "application/json", &res)) {
+        shim_log("provisioning: request failed: %s", res.error.c_str());
+        return false;
+    }
+    if (res.status != 200) {
+        shim_log("provisioning: HTTP %ld (%zu byte body)", res.status, res.body.size());
+        return false;
+    }
+    rc = wv_handle_provisioning_response(reinterpret_cast<const uint8_t*>(res.body.data()),
+                                         static_cast<uint32_t>(res.body.size()));
+    shim_log("provisioning: response of %zu bytes handled, rc=%d", res.body.size(), rc);
+    return rc == 0;
+}
+
+/* Gets this CDM storage a device certificate ("direct individualization").
+ * Failed attempts back off so a retrying page cannot hammer the service. */
+bool provision_device() {
+    static std::mutex mtx;
+    static std::chrono::steady_clock::time_point retry_after;
+    static int failures = 0;
+    std::lock_guard<std::mutex> lk(mtx);
+
+    if (wv_is_provisioned()) return true;  /* another session got there first */
+    if (failures && std::chrono::steady_clock::now() < retry_after) {
+        shim_log("provisioning: backing off after %d failed attempt(s)", failures);
+        return false;
+    }
+    if (request_device_certificate()) {
+        failures = 0;
+        return true;
+    }
+    failures++;
+    int shift = failures > 6 ? 5 : failures - 1;  /* 30 s doubling to 16 min */
+    retry_after = std::chrono::steady_clock::now() + std::chrono::seconds(30 << shift);
+    return false;
+}
+
+OpenCDMError begin_app_provisioning(OpenCDMSessionImpl* s, OpenCDMSession** sessionOut) {
+    std::vector<uint8_t> req(16 * 1024);
+    uint32_t len = 0;
+    int rc = wv_get_provisioning_request(req.data(), static_cast<uint32_t>(req.size()), &len);
+    if (rc != 0 || len > req.size()) {
+        delete s;
+        return ERROR_FAIL;
+    }
+    static unsigned counter = 0;
+    std::lock_guard<std::mutex> lk(g_reg_mtx);
+    s->sessionId = "provisioning-" + std::to_string(++counter);
+    s->awaiting_provisioning = true;
+    g_sessions[s->sessionId] = s;
+    send_challenge(s, 3, req.data(), len);
+    *sessionOut = wrap(s);
+    return ERROR_NONE;
+}
+
+/* The page answered an individualization-request: install the certificate,
+ * then open the real CDM session and let its licence request follow. */
+OpenCDMError finish_app_provisioning(OpenCDMSessionImpl* s, const uint8_t* response, uint32_t len) {
+    int rc = wv_handle_provisioning_response(response, len);
+    if (rc != 0) {
+        report_error(s, "provisioning response rejected");
+        return ERROR_FAIL;
+    }
+
+    char sid[256];
+    uint32_t sid_len = 0;
+    rc = wv_create_session(sid, sizeof sid, &sid_len, cdm_session_type(s->type));
+    if (rc != 0 || sid_len >= sizeof sid) {
+        report_error(s, "createSession failed after provisioning");
+        return ERROR_FAIL;
+    }
+    std::string real(sid, sid_len);
+    unsigned messages_before;
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        g_sessions.erase(s->sessionId);
+        s->sessionId = real;
+        s->awaiting_provisioning = false;
+        s->open = true;
+        g_sessions[real] = s;
+        messages_before = s->messages;
+    }
+    rc = wv_generate_request(real.data(), static_cast<uint32_t>(real.size()),
+                             cdm_init_data_type(s->initDataType),
+                             s->initData.data(), static_cast<uint32_t>(s->initData.size()));
+    bool got_request;
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        got_request = s->messages != messages_before;
+    }
+    if (rc != 0 || !got_request) {
+        report_error(s, "generateRequest failed after provisioning");
+        return ERROR_FAIL;
+    }
+    return ERROR_NONE;
 }
 
 } /* anonymous namespace */
@@ -154,30 +421,21 @@ OpenCDMSystem* opencdm_create_system(const char* keySystem) {
         shim_log("create_system: key system %s not supported", keySystem);
         return nullptr;
     }
-    load_widevine_once();  /* lazy; stays absent if TV libs missing */
+    load_widevine_once();
     auto* sys = new OpenCDMSystemImpl();
     sys->keySystem = keySystem;
-    return wrap(sys);
+    return reinterpret_cast<OpenCDMSystem*>(sys);
 }
 
 OpenCDMError opencdm_destruct_system(OpenCDMSystem* system) {
     shim_log("destruct_system(%p)", system);
     if (!system) return ERROR_INVALID_ARG;
-    auto* s = ref(system);
-    {
-        std::lock_guard<std::mutex> lk(s->mtx);
-        for (auto& kv : s->sessions)
-            session_release(static_cast<OpenCDMSessionImpl*>(kv.second));
-        s->sessions.clear();
-    }
-    delete s;
+    delete reinterpret_cast<OpenCDMSystemImpl*>(system);
     return ERROR_NONE;
 }
 
 bool opencdm_system_supports_server_certificate(OpenCDMSystem* system) {
     shim_log("system_supports_server_certificate(%p)", system);
-    /* Widevine CE CDM 16.x supports service certificates; shim claims yes. */
-    (void)system;
     return true;
 }
 
@@ -186,8 +444,7 @@ OpenCDMError opencdm_system_set_server_certificate(OpenCDMSystem* system,
                                                    uint32_t certLen) {
     shim_log("system_set_server_certificate(%p, %u bytes)", system, certLen);
     if (!system || !cert || !certLen) return ERROR_INVALID_ARG;
-    /* TODO(M4.2): Cdm::setServiceCertificate(kAllServices, bytes). */
-    return ERROR_NONE;
+    return wv_set_service_certificate(cert, certLen) == 0 ? ERROR_NONE : ERROR_FAIL;
 }
 
 OpenCDMError opencdm_construct_session(OpenCDMSystem* system,
@@ -203,112 +460,57 @@ OpenCDMError opencdm_construct_session(OpenCDMSystem* system,
     shim_log("construct_session(sys=%p, lt=%d, idType=%s, idLen=%u, cdmLen=%u)",
              system, (int)licenseType, initDataType ? initDataType : "?",
              initDataLength, cdmDataLength);
+    (void)cdmData;
     if (!system || !callbacks || !sessionOut) return ERROR_INVALID_ARG;
-    auto* sys = ref(system);
+    *sessionOut = nullptr;
+    if (!wv_available()) return ERROR_FAIL;
 
     auto* s = new OpenCDMSessionImpl();
-    s->system    = sys;
-    s->type      = licenseType;
-    s->initDataType = initDataType ? initDataType : "cenc";
-    s->initData.assign(initData, initData + initDataLength);
-    if (cdmData && cdmDataLength) s->cdmData.assign(cdmData, cdmData + cdmDataLength);
-    s->cb        = *callbacks;
-    s->userData  = userData;
+    s->system       = system;
+    s->type         = licenseType;
+    s->initDataType = (initDataType && *initDataType) ? initDataType : "cenc";
+    if (initData && initDataLength) s->initData.assign(initData, initData + initDataLength);
+    s->cb       = *callbacks;
+    s->userData = userData;
 
-    /* Map OpenCDM LicenseType -> Widevine SessionType.
-     * Design doc §4.2: Temporary->0, PersistentUsage->1, PersistentLicense->2. */
-    int wv_sess_type = (licenseType == PersistentUsageRecord) ? 1
-                     : (licenseType == PersistentLicense)     ? 2
-                     : 0;
-    int wv_init_type = 0;  /* default cenc */
-    if (s->initDataType == "keyids") wv_init_type = 1;
-    else if (s->initDataType == "webm") wv_init_type = 2;
-    /* cbcs reuses cenc on Widevine */
-
-    if (wv_available()) {
-        char sid_buf[256]; uint32_t sid_len = 0;
-        int rc = wv_create_session(sid_buf, sizeof sid_buf, &sid_len, wv_sess_type);
-        shim_log("Cdm::createSession rc=%d len=%u", rc, sid_len);
-
-        /* 101 = kNeedsDeviceCertificate (recoverable). Drive provisioning by
-         * emitting an IndividualizationRequest message; the application layer
-         * (WPE EME) must POST to the provisioning service and feed the response
-         * back via opencdm_session_update, which we route to
-         * handleProvisioningResponse (see §4.2 / design doc). */
-        if (rc == 101 /* kNeedsDeviceCertificate */) {
-            std::vector<uint8_t> req(16 * 1024);
-            uint32_t req_len = 0;
-            int gp = wv_get_provisioning_request(req.data(), req.size(), &req_len);
-            shim_log("Cdm::getProvisioningRequest rc=%d len=%u", gp, req_len);
-            if (gp != 0) { delete s; return ERROR_FAIL; }
-            req.resize(req_len);
-
-            /* Mark this session as provisioning-pending so session_update
-             * routes to handleProvisioningResponse rather than Cdm::update. */
-            s->needs_provisioning = true;
-            s->sessionId          = "provisioning";
-
-            {
-                std::lock_guard<std::mutex> lk(sys->mtx);
-                session_retain(s);
-                sys->sessions[s->sessionId] = s;
-            }
-
-            /* Prefix "3:Type:" marks this as IndividualizationRequest per
-             * WPE's ParsedResponseMessage parser. */
-            if (s->cb.process_challenge_callback) {
-                std::vector<uint8_t> msg;
-                const char* prefix = "3:Type:";
-                msg.insert(msg.end(), prefix, prefix + 7);
-                msg.insert(msg.end(), req.begin(), req.end());
-                s->cb.process_challenge_callback(wrap(s), s->userData,
-                                                 s->initDataType.c_str(),
-                                                 msg.data(),
-                                                 static_cast<uint16_t>(msg.size()));
-            }
-            *sessionOut = wrap(s);
-            return ERROR_NONE;
+    char sid[256];
+    uint32_t sid_len = 0;
+    int rc = wv_create_session(sid, sizeof sid, &sid_len, cdm_session_type(licenseType));
+    shim_log("Cdm::createSession rc=%d", rc);
+    if (rc == kNeedsDeviceCertificate) {
+        if (app_assisted_provisioning()) return begin_app_provisioning(s, sessionOut);
+        if (provision_device()) {
+            rc = wv_create_session(sid, sizeof sid, &sid_len, cdm_session_type(licenseType));
+            shim_log("Cdm::createSession after provisioning rc=%d", rc);
         }
-
-        if (rc != 0) { delete s; return ERROR_FAIL; }
-        s->sessionId.assign(sid_buf, sid_len);
-
-        tl_pending = {};
-        int gr = wv_generate_request(s->sessionId.c_str(),
-                                     static_cast<uint32_t>(s->sessionId.size()),
-                                     wv_init_type,
-                                     s->initData.empty() ? nullptr : s->initData.data(),
-                                     static_cast<uint32_t>(s->initData.size()));
-        shim_log("Cdm::generateRequest rc=%d pending=%d payload=%zu",
-                 gr, (int)tl_pending.valid, tl_pending.payload.size());
-        if (gr != 0) { delete s; return ERROR_FAIL; }
-    } else {
-        /* Shim ran without Widevine libs (e.g., smoke in CI) — give WPE a
-         * synthetic session so it can at least exercise the state machine. */
-        s->sessionId = "stub-session-" + std::to_string(reinterpret_cast<uintptr_t>(s));
+    }
+    if (rc != 0 || sid_len >= sizeof sid) {
+        delete s;
+        return ERROR_FAIL;
     }
 
+    std::string id(sid, sid_len);
     {
-        std::lock_guard<std::mutex> lk(sys->mtx);
-        session_retain(s);
-        sys->sessions[s->sessionId] = s;
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        s->sessionId = id;
+        s->open = true;
+        g_sessions[id] = s;
     }
 
-    /* Forward the real challenge blob (or an empty one if no CDM) to WPE. */
-    if (s->cb.process_challenge_callback) {
-        if (tl_pending.valid) {
-            s->cb.process_challenge_callback(wrap(s), s->userData,
-                                             s->initDataType.c_str(),
-                                             tl_pending.payload.data(),
-                                             static_cast<uint16_t>(tl_pending.payload.size()));
-        } else {
-            s->cb.process_challenge_callback(wrap(s), s->userData,
-                                             s->initDataType.c_str(),
-                                             s->initData.empty() ? nullptr : s->initData.data(),
-                                             static_cast<uint16_t>(s->initData.size()));
-        }
+    /* The request itself comes back through on_cdm_event before this returns. */
+    rc = wv_generate_request(id.data(), static_cast<uint32_t>(id.size()),
+                             cdm_init_data_type(s->initDataType),
+                             s->initData.data(), static_cast<uint32_t>(s->initData.size()));
+    shim_log("Cdm::generateRequest rc=%d", rc);
+    bool got_request;
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        got_request = s->messages != 0;
     }
-    tl_pending = {};
+    if (rc != 0 || !got_request) {
+        session_release(s);
+        return ERROR_FAIL;
+    }
 
     *sessionOut = wrap(s);
     return ERROR_NONE;
@@ -319,17 +521,25 @@ OpenCDMSession* opencdm_get_system_session(OpenCDMSystem* system,
                                            uint32_t keyIDLength,
                                            uint32_t timeoutMs) {
     shim_log("get_system_session(sys=%p, keyIDLen=%u, timeoutMs=%u)", system, keyIDLength, timeoutMs);
-    if (!system) return nullptr;
-    /* TODO(M4.2): iterate sys->sessions and find one whose Widevine
-     * getKeyStatuses contains keyID. For now, return first session if any,
-     * taking an extra reference so WPE's BoxPtr deleter stays safe. */
-    auto* sys = ref(system);
-    std::lock_guard<std::mutex> lk(sys->mtx);
-    if (sys->sessions.empty()) return nullptr;
-    auto* s = static_cast<OpenCDMSessionImpl*>(sys->sessions.begin()->second);
-    session_retain(s);
-    (void)keyID; (void)keyIDLength; (void)timeoutMs;
-    return wrap(s);
+    if (!system || !keyID || !keyIDLength) return nullptr;
+    std::string kid(reinterpret_cast<const char*>(keyID), keyIDLength);
+
+    OpenCDMSessionImpl* found = nullptr;
+    auto find = [&]() {
+        for (auto& kv : g_sessions) {
+            if (kv.second->system == system && kv.second->keys.count(kid)) {
+                found = kv.second;
+                return true;
+            }
+        }
+        return false;
+    };
+    std::unique_lock<std::mutex> lk(g_reg_mtx);
+    if (!find() && timeoutMs)
+        g_keys_cv.wait_for(lk, std::chrono::milliseconds(timeoutMs), find);
+    if (!found) return nullptr;
+    found->refcount++;
+    return wrap(found);
 }
 
 OpenCDMError opencdm_destruct_session(OpenCDMSession* session) {
@@ -348,107 +558,83 @@ OpenCDMError opencdm_session_update(OpenCDMSession* session,
                                     const uint8_t* response,
                                     uint32_t responseLength) {
     shim_log("session_update(%p, %u bytes)", session, responseLength);
-    if (!session) return ERROR_INVALID_ARG;
+    if (!session || !response) return ERROR_INVALID_ARG;
     auto* s = ref(session);
 
-    if (s->needs_provisioning) {
-        int hp = wv_handle_provisioning_response(response, responseLength);
-        shim_log("Cdm::handleProvisioningResponse rc=%d", hp);
-        if (hp != 0) {
-            if (s->cb.error_message_callback)
-                s->cb.error_message_callback(wrap(s), s->userData, "provisioning failed");
-            return ERROR_FAIL;
-        }
-        /* Provisioned. Restart the session for real now. */
-        s->needs_provisioning = false;
-        char sid_buf[256]; uint32_t sid_len = 0;
-        int cs = wv_create_session(sid_buf, sizeof sid_buf, &sid_len,
-                                   s->type == PersistentUsageRecord ? 1
-                                 : s->type == PersistentLicense     ? 2 : 0);
-        shim_log("retry Cdm::createSession rc=%d len=%u", cs, sid_len);
-        if (cs != 0) return ERROR_FAIL;
+    std::string sid;
+    bool open, awaiting;
+    unsigned events_before;
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        sid           = s->sessionId;
+        open          = s->open;
+        awaiting      = s->awaiting_provisioning;
+        events_before = s->events;
+    }
+    if (awaiting) return finish_app_provisioning(s, response, responseLength);
+    if (!open) return ERROR_INVALID_SESSION;
 
-        /* Move the session from the "provisioning" key to its real sid. */
-        {
-            std::lock_guard<std::mutex> lk(s->system->mtx);
-            s->system->sessions.erase(s->sessionId);
-            s->sessionId.assign(sid_buf, sid_len);
-            s->system->sessions[s->sessionId] = s;
-        }
-
-        tl_pending = {};
-        int wv_init_type = (s->initDataType == "keyids") ? 1
-                         : (s->initDataType == "webm")   ? 2 : 0;
-        int gr = wv_generate_request(s->sessionId.c_str(),
-                                     static_cast<uint32_t>(s->sessionId.size()),
-                                     wv_init_type,
-                                     s->initData.empty() ? nullptr : s->initData.data(),
-                                     static_cast<uint32_t>(s->initData.size()));
-        shim_log("post-provision Cdm::generateRequest rc=%d pending=%d payload=%zu",
-                 gr, (int)tl_pending.valid, tl_pending.payload.size());
-        if (gr == 0 && tl_pending.valid && s->cb.process_challenge_callback) {
-            s->cb.process_challenge_callback(wrap(s), s->userData,
-                                             s->initDataType.c_str(),
-                                             tl_pending.payload.data(),
-                                             static_cast<uint16_t>(tl_pending.payload.size()));
-        }
-        tl_pending = {};
-        return (gr == 0) ? ERROR_NONE : ERROR_FAIL;
+    int rc = wv_update(sid.data(), static_cast<uint32_t>(sid.size()), response, responseLength);
+    if (rc != 0) {
+        char msg[64];
+        std::snprintf(msg, sizeof msg, "Cdm::update failed rc=%d", rc);
+        report_error(s, msg);
+        return ERROR_FAIL;
     }
 
-    /* Normal license-response path. */
-    if (wv_available() && !s->sessionId.empty()) {
-        int rc = wv_update(s->sessionId.c_str(),
-                           static_cast<uint32_t>(s->sessionId.size()),
-                           response, responseLength);
-        if (rc != 0) {
-            if (s->cb.error_message_callback) {
-                char msg[64];
-                std::snprintf(msg, sizeof msg, "Cdm::update failed rc=%d", rc);
-                s->cb.error_message_callback(wrap(s), s->userData, msg);
-            }
-            return ERROR_FAIL;
-        }
-        /* onKeyStatusesChange may have fired from the CDM during update; WPE's
-         * ParsedResponseMessage in CDMProxyThunder listens for keys_updated.
-         * We also expose one synthetic keys_updated so the state machine
-         * progresses even if the CDM doesn't post one. */
+    /* WPE completes update() only on a keys_updated or challenge
+     * notification; if the CDM raised neither, announce the statuses as
+     * they stand. */
+    bool quiet;
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        quiet = s->events == events_before;
     }
-    if (s->cb.keys_updated_callback)
-        s->cb.keys_updated_callback(wrap(s), s->userData);
+    if (quiet) publish_key_statuses(sid);
     return ERROR_NONE;
 }
 
 OpenCDMError opencdm_session_load(OpenCDMSession* session) {
     shim_log("session_load(%p)", session);
-    return session ? ERROR_NONE : ERROR_INVALID_ARG;
+    if (!session) return ERROR_INVALID_ARG;
+    /* Persistent sessions are not stored yet, so there is never one to
+     * load. WPE 2.42.5 does not get here at all (it fails load() before
+     * calling in, on a path that crashes it; see the README). For a caller
+     * that does, this is the answer WPE maps to "no such session". */
+    report_error(ref(session), "SessionNotFound");
+    return ERROR_NONE;
 }
 
 OpenCDMError opencdm_session_close(OpenCDMSession* session) {
     shim_log("session_close(%p)", session);
     if (!session) return ERROR_INVALID_ARG;
-    auto* s = ref(session);
-    if (wv_available() && !s->sessionId.empty() && !s->needs_provisioning) {
-        (void)wv_close_session(s->sessionId.c_str(),
-                               static_cast<uint32_t>(s->sessionId.size()));
-    }
+    close_cdm_session(ref(session));
     return ERROR_NONE;
 }
 
 OpenCDMError opencdm_session_remove(OpenCDMSession* session) {
     shim_log("session_remove(%p)", session);
-    return session ? ERROR_NONE : ERROR_INVALID_ARG;
+    if (!session) return ERROR_INVALID_ARG;
+    auto* s = ref(session);
+    if (s->type != Temporary) return ERROR_FAIL;  /* needs the release-message flow */
+    {
+        /* WPE reports every key as released once keys_updated arrives. */
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        if (s->callbacks_live && s->cb.keys_updated_callback)
+            s->cb.keys_updated_callback(wrap(s), s->userData);
+    }
+    close_cdm_session(s);
+    return ERROR_NONE;
 }
 
 KeyStatus opencdm_session_status(OpenCDMSession* session,
                                  const uint8_t* keyID,
                                  uint32_t keyIDLength) {
-    shim_log("session_status(%p, keyIDLen=%u)", session, keyIDLength);
-    (void)keyID;
-    if (!session) return InternalError;
-    /* TODO(M4.2): Cdm::getKeyStatuses lookup. Pending for now so WPE keeps
-     * waiting instead of giving up. */
-    return StatusPending;
+    if (!session || !keyID) return InternalError;
+    auto* s = ref(session);
+    std::lock_guard<std::mutex> lk(g_reg_mtx);
+    auto it = s->keys.find(std::string(reinterpret_cast<const char*>(keyID), keyIDLength));
+    return it == s->keys.end() ? StatusPending : it->second;
 }
 
 OpenCDMError opencdm_gstreamer_session_decrypt(OpenCDMSession* session,
@@ -458,10 +644,86 @@ OpenCDMError opencdm_gstreamer_session_decrypt(OpenCDMSession* session,
                                                GstBuffer* ivBuffer,
                                                GstBuffer* keyIDBuffer,
                                                uint32_t initWithLast15) {
-    shim_log("gst_session_decrypt(s=%p, buf=%p, sub=%p, n=%u, iv=%p, kid=%p, last15=%u)",
-             session, dataBuffer, subsamplesBuffer, numSubsamples, ivBuffer, keyIDBuffer, initWithLast15);
-    /* TODO(M4.2): map buffers, build Widevine DecryptionBatch, call Cdm::decrypt. */
-    return ERROR_FAIL;
+    (void)initWithLast15;
+    if (!session || !dataBuffer || !ivBuffer || !keyIDBuffer) return ERROR_INVALID_ARG;
+    if (numSubsamples && !subsamplesBuffer) return ERROR_INVALID_ARG;
+    auto* s = ref(session);
+    std::string sid;
+    {
+        std::lock_guard<std::mutex> lk(g_reg_mtx);
+        if (!s->open) return ERROR_INVALID_SESSION;
+        sid = s->sessionId;
+    }
+
+    /* WPE leaves the demuxer's protection meta on the buffer for the
+     * duration of this call; it carries what the arguments do not. */
+    int scheme = 1;  /* AES-CTR */
+    guint crypt_blocks = 0, skip_blocks = 0;
+    if (GstProtectionMeta* meta = gst_buffer_get_protection_meta(dataBuffer)) {
+        const char* mode = gst_structure_get_string(meta->info, "cipher-mode");
+        if (mode && (!std::strcmp(mode, "cbcs") || !std::strcmp(mode, "cbc1"))) scheme = 2;
+        gst_structure_get_uint(meta->info, "crypt_byte_block", &crypt_blocks);
+        gst_structure_get_uint(meta->info, "skip_byte_block", &skip_blocks);
+    }
+
+    GstMapInfo data, iv, kid, subs;
+    if (!gst_buffer_map(dataBuffer, &data, GST_MAP_READWRITE)) return ERROR_INVALID_DECRYPT_BUFFER;
+    bool have_iv   = gst_buffer_map(ivBuffer, &iv, GST_MAP_READ);
+    bool have_kid  = gst_buffer_map(keyIDBuffer, &kid, GST_MAP_READ);
+    bool have_subs = numSubsamples && gst_buffer_map(subsamplesBuffer, &subs, GST_MAP_READ);
+
+    OpenCDMError result = ERROR_INVALID_DECRYPT_BUFFER;
+    std::vector<wv_subsample> subsamples;
+    uint64_t described = 0;
+    if (numSubsamples == 0) {
+        subsamples.push_back({ 0, static_cast<uint32_t>(data.size) });
+        described = data.size;
+    } else if (have_subs && subs.size >= static_cast<uint64_t>(numSubsamples) * 6) {
+        /* Per subsample: 16-bit clear length, 32-bit protected length, big-endian. */
+        for (uint32_t i = 0; i < numSubsamples; i++) {
+            const uint8_t* p = subs.data + i * 6;
+            uint32_t clear     = (static_cast<uint32_t>(p[0]) << 8) | p[1];
+            uint32_t protected_ = (static_cast<uint32_t>(p[2]) << 24) | (static_cast<uint32_t>(p[3]) << 16)
+                                | (static_cast<uint32_t>(p[4]) << 8) | p[5];
+            subsamples.push_back({ clear, protected_ });
+            described += static_cast<uint64_t>(clear) + protected_;
+        }
+    }
+
+    if (!data.size) {
+        result = ERROR_NONE;  /* nothing to decrypt */
+    } else if (have_iv && have_kid && (iv.size == 8 || iv.size == 16) && described == data.size) {
+        /* An 8-byte CENC IV is the high half of the 16-byte counter block. */
+        uint8_t iv16[16] = { 0 };
+        std::memcpy(iv16, iv.data, iv.size);
+
+        /* Decrypt to a scratch buffer: whether this OEMCrypto accepts the
+         * output aliasing the input is not established. */
+        std::vector<uint8_t> out(data.size);
+        int rc = wv_decrypt(sid.data(), static_cast<uint32_t>(sid.size()),
+                            kid.data, static_cast<uint32_t>(kid.size), iv16,
+                            data.data, static_cast<uint32_t>(data.size),
+                            subsamples.data(), static_cast<uint32_t>(subsamples.size()),
+                            scheme, crypt_blocks, skip_blocks, out.data());
+        if (rc == 0) {
+            std::memcpy(data.data, out.data(), data.size);
+            result = ERROR_NONE;
+        } else {
+            shim_log("Cdm::decrypt rc=%d (%zu bytes, %u subsample(s), scheme=%d)",
+                     rc, static_cast<size_t>(data.size), numSubsamples, scheme);
+            result = ERROR_FAIL;
+        }
+    } else {
+        shim_log("decrypt: malformed sample (size=%zu, described=%llu, iv=%d, kid=%d)",
+                 static_cast<size_t>(data.size), static_cast<unsigned long long>(described),
+                 (int)have_iv, (int)have_kid);
+    }
+
+    if (have_subs) gst_buffer_unmap(subsamplesBuffer, &subs);
+    if (have_kid)  gst_buffer_unmap(keyIDBuffer, &kid);
+    if (have_iv)   gst_buffer_unmap(ivBuffer, &iv);
+    gst_buffer_unmap(dataBuffer, &data);
+    return result;
 }
 
 } /* extern "C" */

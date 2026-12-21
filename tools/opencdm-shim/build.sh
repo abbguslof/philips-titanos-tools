@@ -29,7 +29,7 @@ $CXX -O2 -Wall -Wextra -std=c++17 -fPIC \
     -Wl,--version-script=libThunder.ver \
     -shared -o libocdm.so.0.1.0 \
     -Wl,-soname,libocdm.so.0 \
-    $CFLAGS libThunder.cpp widevine_cdm.cpp $LIBS
+    $CFLAGS libThunder.cpp widevine_cdm.cpp https_post.cpp $LIBS
 
 ln -sf libocdm.so.0.1.0 libocdm.so.0
 ln -sf libocdm.so.0     libocdm.so

@@ -1,64 +1,63 @@
-/* test_shim.cpp — standalone driver for the OpenCDM/Thunder shim.
+/* test_shim.cpp — standalone driver for the OpenCDM shim, without WPE or
+ * GStreamer in the picture. Run it on the TV with the Widevine libraries
+ * reachable through LD_LIBRARY_PATH.
  *
- * Exercises the whole opencdm_* surface WITHOUT WPE or GStreamer being in
- * the picture. Runs on the TV via setns-wrap into the bind-mounted overlay
- * (or just directly if the Widevine libs are reachable via LD_LIBRARY_PATH).
+ * On a storage directory that has no device certificate yet, step [4]
+ * provisions the device against the provisioning service (one HTTPS POST)
+ * unless THUNDER_WV_PROVISION=app is set.
  *
- * Expected first-pass output (skeleton, no real Widevine wiring yet):
- *   is_type_supported(com.widevine.alpha) = 0
- *   create_system -> non-null
- *   construct_session -> ERROR_NONE; process_challenge fired with len=NN
- *   session_update -> ERROR_NONE; keys_updated fired
- *   session_status -> StatusPending (expected until real CDM wires up)
- *   destruct_session + destruct_system cleanup
+ * It prints the shape of each message only; the payloads identify the device.
  */
 
 #include "open_cdm.h"
 
-#include <cstdio>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
-static void on_process_challenge(OpenCDMSession* s, void* u, const char idt[],
-                                 const uint8_t ch[], const uint16_t len) {
-    (void)s; (void)u; (void)ch;
-    std::printf("  [cb] process_challenge idt=%s len=%u\n", idt, (unsigned)len);
+static void on_process_challenge(OpenCDMSession*, void*, const char[],
+                                 const uint8_t challenge[], const uint16_t len) {
+    /* "<digit>:Type:" prefix: 0 request, 1 renewal, 2 release, 3 individualization. */
+    bool typed = len >= 7 && std::memcmp(challenge + 1, ":Type:", 6) == 0;
+    std::printf("  [cb] process_challenge type=%c payload=%u bytes\n",
+                typed ? challenge[0] : '?', (unsigned)(typed ? len - 7 : len));
 }
-static void on_key_update(OpenCDMSession* s, void* u, const uint8_t kid[], const uint8_t klen) {
-    (void)s; (void)u; (void)kid;
-    std::printf("  [cb] key_update len=%u\n", (unsigned)klen);
+static void on_key_update(OpenCDMSession*, void*, const uint8_t[], const uint8_t klen) {
+    std::printf("  [cb] key_update key id of %u bytes\n", (unsigned)klen);
 }
-static void on_keys_updated(const OpenCDMSession* s, void* u) {
-    (void)s; (void)u;
+static void on_keys_updated(const OpenCDMSession*, void*) {
     std::printf("  [cb] keys_updated\n");
 }
-static void on_error(OpenCDMSession* s, void* u, const char msg[]) {
-    (void)s; (void)u;
+static void on_error(OpenCDMSession*, void*, const char msg[]) {
     std::printf("  [cb] error: %s\n", msg ? msg : "?");
 }
 
 int main() {
     setbuf(stdout, nullptr);
-    std::printf("=== OpenCDM/Thunder shim smoke ===\n");
+    std::printf("=== OpenCDM shim smoke ===\n");
 
-    std::printf("[1] is_type_supported(com.widevine.alpha) = %d\n",
+    std::printf("[1] is_type_supported(com.widevine.alpha) = %d (0 = supported)\n",
                 (int)opencdm_is_type_supported("com.widevine.alpha", "video/mp4"));
-    std::printf("[1] is_type_supported(com.playready.something) = 0x%x\n",
-                (unsigned)opencdm_is_type_supported("com.playready.something", "video/mp4"));
+    std::printf("[1] is_type_supported(com.microsoft.playready) = 0x%x\n",
+                (unsigned)opencdm_is_type_supported("com.microsoft.playready", "video/mp4"));
 
     OpenCDMSystem* sys = opencdm_create_system("com.widevine.alpha");
     std::printf("[2] create_system = %p\n", (void*)sys);
     if (!sys) return 1;
 
-    std::printf("[3] supports_server_certificate = %d\n",
-                (int)opencdm_system_supports_server_certificate(sys));
+    uint8_t bogus_cert[] = "not a service certificate";
+    std::printf("[3] set_server_certificate(garbage) = 0x%x (expect failure)\n",
+                (unsigned)opencdm_system_set_server_certificate(sys, bogus_cert, sizeof bogus_cert));
 
-    /* A minimal, bogus PSSH blob just to exercise the data path. */
+    /* A well-formed Widevine PSSH box carrying one made-up key id. */
     const uint8_t init_data[] = {
-        0x00, 0x00, 0x00, 0x20, 'p', 's', 's', 'h', 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x32, 'p', 's', 's', 'h', 0x00, 0x00, 0x00, 0x00,
         0xED, 0xEF, 0x8B, 0xA9, 0x79, 0xD6, 0x4A, 0xCE,
         0xA3, 0xC8, 0x27, 0xDC, 0xD5, 0x1D, 0x21, 0xED,
-        0x00, 0x00, 0x00, 0x00
+        0x00, 0x00, 0x00, 0x12,
+        0x12, 0x10,
+        0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0,
+        0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88
     };
     OpenCDMSessionCallbacks cb{};
     cb.process_challenge_callback = on_process_challenge;
@@ -67,34 +66,32 @@ int main() {
     cb.error_message_callback     = on_error;
 
     OpenCDMSession* sess = nullptr;
-    auto r = opencdm_construct_session(sys, Temporary, "cenc",
-                                       init_data, sizeof init_data,
-                                       nullptr, 0,
-                                       &cb, (void*)0x1234, &sess);
-    std::printf("[4] construct_session rc=%d sess=%p\n", (int)r, (void*)sess);
+    OpenCDMError r = opencdm_construct_session(sys, Temporary, "cenc",
+                                               init_data, sizeof init_data,
+                                               nullptr, 0, &cb, nullptr, &sess);
+    std::printf("[4] construct_session rc=0x%x sess=%p\n", (unsigned)r, (void*)sess);
+    if (!sess) {
+        opencdm_destruct_system(sys);
+        std::printf("=== no session; stopping ===\n");
+        return 2;
+    }
+    std::printf("[5] session_id is %zu chars\n", std::strlen(opencdm_session_id(sess)));
 
-    std::printf("[5] session_id = \"%s\"\n", opencdm_session_id(sess));
+    const uint8_t resp[] = "not a licence";
+    std::printf("[6] session_update(garbage) = 0x%x (expect failure)\n",
+                (unsigned)opencdm_session_update(sess, resp, sizeof resp));
 
-    /* Fake license-server response — real one would be a protobuf blob. */
-    const uint8_t resp[] = "LICENSE_RESPONSE_PLACEHOLDER";
-    std::printf("[6] session_update rc=%d\n",
-                (int)opencdm_session_update(sess, resp, sizeof resp));
+    const uint8_t* kid = init_data + 34;
+    std::printf("[7] session_status = %d (5 = pending: no licence loaded)\n",
+                (int)opencdm_session_status(sess, kid, 16));
 
-    const uint8_t kid[] = { 0xED, 0xEF, 0x8B, 0xA9, 0x79, 0xD6, 0x4A, 0xCE,
-                            0xA3, 0xC8, 0x27, 0xDC, 0xD5, 0x1D, 0x21, 0xED };
-    std::printf("[7] session_status = %d (0=Usable, 5=StatusPending)\n",
-                (int)opencdm_session_status(sess, kid, sizeof kid));
+    OpenCDMSession* lookup = opencdm_get_system_session(sys, kid, 16, 100);
+    std::printf("[8] get_system_session -> %p (expect null: no key loaded)\n", (void*)lookup);
+    if (lookup) opencdm_destruct_session(lookup);
 
-    OpenCDMSession* lookup = opencdm_get_system_session(sys, kid, sizeof kid, 100);
-    std::printf("[8] get_system_session -> %p (expect same pointer)\n", (void*)lookup);
-
-    std::printf("[9] destruct_session (looked-up alias) = %d\n",
-                (int)opencdm_destruct_session(lookup));
-    std::printf("[9] destruct_session (owner) = %d\n",
-                (int)opencdm_destruct_session(sess));
-
-    std::printf("[10] destruct_system = %d\n",
-                (int)opencdm_destruct_system(sys));
+    std::printf("[9] session_close = 0x%x\n", (unsigned)opencdm_session_close(sess));
+    std::printf("[9] destruct_session = 0x%x\n", (unsigned)opencdm_destruct_session(sess));
+    std::printf("[10] destruct_system = 0x%x\n", (unsigned)opencdm_destruct_system(sys));
 
     std::printf("=== done ===\n");
     return 0;

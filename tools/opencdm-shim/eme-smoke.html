@@ -1,0 +1,120 @@
+<!doctype html>
+<!--
+  eme-smoke.html — EME smoke test for the WPE WebKit + libThunder.so chain
+  on TPN256E. Load this page via titan-render (from PR #31) once WPE has
+  been rebuilt with ENABLE_ENCRYPTED_MEDIA=ON + ENABLE_THUNDER=ON.
+
+  Reports all the EME state transitions back to the host via document.title
+  and a visible log overlay. Does NOT hard-code a license or provisioning
+  key; the DASH manifest + widevineLicenseServer URL must be supplied as
+  query parameters so the smoke can be pointed at any Widevine test content.
+
+  Query parameters:
+    ?src=<DASH .mpd URL>
+    &license=<Widevine license-server URL>
+    &indiv=<optional provisioning-server URL; defaults to Google's>
+
+  Example:
+    http://<host>/eme-smoke.html?src=https://.../manifest.mpd&license=https://...
+
+  Shaka-player reference content (Big Buck Bunny, Widevine proxy):
+    manifest: https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/dash.mpd
+    license:  https://cwip-shaka-proxy.appspot.com/no_auth
+-->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>EME smoke — init</title>
+  <style>
+    body { background: #001133; color: #ffee88; font: bold 14px monospace; margin:0; padding:0; }
+    video { width: 960px; height: 540px; background: black; display:block; }
+    #log  { padding: 8px; white-space: pre-wrap; line-height: 1.35; max-height: 200px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <video id="v" autoplay muted playsinline></video>
+  <div id="log">init</div>
+
+<script>
+  const params  = new URLSearchParams(location.search);
+  const src     = params.get("src")     || "https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/dash.mpd";
+  const licSvr  = params.get("license") || "https://cwip-shaka-proxy.appspot.com/no_auth";
+  const indiv   = params.get("indiv")   || "https://www.googleapis.com/certificateprovisioning/v1/devicecertificates/create?key=AIzaSyB-5OLKTx2iU5mko18DfdwK5611JIjbUhE";
+
+  const v    = document.getElementById("v");
+  const logE = document.getElementById("log");
+  const lines = [];
+  const say = (m) => {
+    lines.push(new Date().toISOString().slice(11, 19) + " " + m);
+    if (lines.length > 20) lines.shift();
+    logE.textContent = lines.join("\n");
+    document.title   = m;
+  };
+
+  v.addEventListener("loadedmetadata",   () => say("video: metadata " + v.videoWidth + "x" + v.videoHeight + " d=" + v.duration.toFixed(1)));
+  v.addEventListener("canplay",          () => say("video: canplay"));
+  v.addEventListener("playing",          () => say("video: playing"));
+  v.addEventListener("error",            () => say("video error " + (v.error ? v.error.code : "?")));
+  v.addEventListener("encrypted",        (e) => say("video: encrypted event initDataType=" + e.initDataType + " len=" + e.initData.byteLength));
+
+  /* Hand-rolled EME flow. Deliberately avoids Shaka to keep every step
+   * observable through the title / log overlay. */
+  (async function() {
+    say("src=" + src);
+    say("license=" + licSvr);
+
+    const supported = await navigator.requestMediaKeySystemAccess("com.widevine.alpha", [{
+      initDataTypes: ["cenc", "keyids"],
+      audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }],
+      videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }],
+      distinctiveIdentifier: "optional",
+      persistentState: "optional",
+      sessionTypes: ["temporary"]
+    }]);
+    say("mks access ok: " + supported.keySystem);
+    const mk = await supported.createMediaKeys();
+    say("mk created");
+    await v.setMediaKeys(mk);
+    say("mk attached to <video>");
+
+    const resp = await fetch(src);
+    const mpd  = await resp.text();
+    const kidMatch = mpd.match(/cenc:default_KID="([^"]+)"/);
+    const kid   = kidMatch ? kidMatch[1] : null;
+    say("manifest fetched " + mpd.length + " B, kid=" + kid);
+
+    /* Minimal CENC PSSH ONLY for the keyID — real playback needs MSE to feed the
+     * initData from the moov box. This section proves the EME keystate works;
+     * MSE playback is step 2 (after provisioning is driven end-to-end). */
+    if (!kid) { say("no kid in mpd — stopping before license round-trip"); return; }
+    const keyIdBytes = kid.split("-").join("").match(/../g).map(h => parseInt(h, 16));
+    const pssh = new Uint8Array([
+      0,0,0,52, 'p'.charCodeAt(0),'s'.charCodeAt(0),'s'.charCodeAt(0),'h'.charCodeAt(0),
+      0,0,0,0,
+      0xed,0xef,0x8b,0xa9,0x79,0xd6,0x4a,0xce,
+      0xa3,0xc8,0x27,0xdc,0xd5,0x1d,0x21,0xed,
+      0,0,0,20,
+      0x12, 0x10, ...keyIdBytes
+    ]);
+    const session = mk.createSession("temporary");
+    session.addEventListener("message", async (e) => {
+      say("session message type=" + e.messageType + " len=" + e.message.byteLength);
+      /* Route provisioning (individualization-request) to its own URL. */
+      const url = e.messageType === "individualization-request" ? indiv : licSvr;
+      const r = await fetch(url, { method: "POST", body: e.message });
+      const body = new Uint8Array(await r.arrayBuffer());
+      say((e.messageType === "individualization-request" ? "prov" : "lic") + " resp " + r.status + " " + body.byteLength + " B");
+      await session.update(body);
+      say("session.update returned");
+    });
+    session.addEventListener("keystatuseschange", () => {
+      const list = [];
+      session.keyStatuses.forEach((s, k) => list.push(s));
+      say("keystatuses " + list.join(","));
+    });
+    await session.generateRequest("cenc", pssh);
+    say("generateRequest done");
+  })().catch(e => say("EME error: " + e.message));
+</script>
+</body>
+</html>

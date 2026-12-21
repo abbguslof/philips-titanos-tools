@@ -9,8 +9,10 @@ or device identifiers are reproduced here (ADR 0001/0004/0007).
 
 Status: **VERIFIED** on the author's unit. WPE WebKit 2.42.5 WebView delivers
 its first composited frame via both the EGL path (Mali) and the SHM path
-(Mesa swrast fallback). Companion tools in `tools/titan-shell/`; a separate
-PR covers the Buildroot recipe and binary tarballs.
+(Mesa swrast fallback). Companion tools in `tools/titan-shell/`; the
+Buildroot recipe, defconfigs, host patches and prebuilt tarballs ship in the
+sibling [PR #32](https://github.com/abbguslof/philips-titanos-tools/pull/32)
+and its [release assets](https://github.com/teepean/philips-titanos-tools/releases/tag/wpe-webkit-2.42.5-runtime-2026-12-21).
 
 ## 1. Verdict
 

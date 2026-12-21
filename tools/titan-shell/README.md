@@ -11,6 +11,10 @@ It documents the end-to-end bring-up including the subtle `enum
 wpe_view_activity_state` off-by-one that kept the compositor suspended for an
 entire debug cycle.
 
+The Buildroot recipe, defconfigs, host patches and prebuilt tarballs these
+tools consume ship in the sibling PR [`tpn256e-wpe-buildroot`](https://github.com/abbguslof/philips-titanos-tools/pull/32)
+and its [runtime release](https://github.com/teepean/philips-titanos-tools/releases/tag/wpe-webkit-2.42.5-runtime-2026-12-21).
+
 ## Files
 
 - `titan-shell-render.c` — M3.3 harness. Brings up a WPE WebView, loads a URL,

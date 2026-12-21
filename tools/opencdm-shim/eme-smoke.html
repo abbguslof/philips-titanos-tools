@@ -1,25 +1,29 @@
 <!doctype html>
 <!--
-  eme-smoke.html — EME smoke test for the WPE WebKit + libThunder.so chain
-  on TPN256E. Load this page via titan-render (from PR #31) once WPE has
-  been rebuilt with ENABLE_ENCRYPTED_MEDIA=ON + ENABLE_THUNDER=ON.
+  eme-smoke.html — EME smoke test for WPE WebKit + the OpenCDM shim on TPN256E.
+  Load it with titan-render once WPE has been built with
+  ENABLE_ENCRYPTED_MEDIA=ON + ENABLE_THUNDER=ON.
 
-  Reports all the EME state transitions back to the host via document.title
-  and a visible log overlay. Does NOT hard-code a license or provisioning
-  key; the DASH manifest + widevineLicenseServer URL must be supplied as
-  query parameters so the smoke can be pointed at any Widevine test content.
+  Every EME step is reported through console.log (WebProcess stdout), the
+  document title and an on-screen log. Message payloads are never logged:
+  they identify the device.
 
   Query parameters:
-    ?src=<DASH .mpd URL>
-    &license=<Widevine license-server URL>
-    &indiv=<optional provisioning-server URL; defaults to Google's>
+    license=<URL>  licence server; default is Shaka's public Widevine test proxy
+    pssh=<base64>  Widevine PSSH box passed to generateRequest("cenc", ...).
+                   The default carries a made-up key id: it exercises the CDM,
+                   but no licence server will grant it
+    media=<URL>    optional encrypted WebM file, played through MSE once a
+                   key is usable
+    mime=<type>    its MIME type; default video/webm; codecs="vp09.00.10.08"
+    indiv=<URL>    provisioning URL; only needed when the shim runs with
+                   THUNDER_WV_PROVISION=app and hands provisioning to the page
+    net=0          log the CDM messages but post nothing to any server
 
-  Example:
-    http://<host>/eme-smoke.html?src=https://.../manifest.mpd&license=https://...
-
-  Shaka-player reference content (Big Buck Bunny, Widevine proxy):
-    manifest: https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/dash.mpd
-    license:  https://cwip-shaka-proxy.appspot.com/no_auth
+  Shaka demo content that matches the default licence server:
+    https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/dash.mpd
+  Take the pssh from its <cenc:pssh> element and, for media, one of the
+  VP9 WebM files next to it (for example v-0144p-0100k-vp9.webm).
 -->
 <html>
 <head>
@@ -36,85 +40,132 @@
   <div id="log">init</div>
 
 <script>
-  const params  = new URLSearchParams(location.search);
-  const src     = params.get("src")     || "https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/dash.mpd";
-  const licSvr  = params.get("license") || "https://cwip-shaka-proxy.appspot.com/no_auth";
-  const indiv   = params.get("indiv")   || "https://www.googleapis.com/certificateprovisioning/v1/devicecertificates/create?key=AIzaSyB-5OLKTx2iU5mko18DfdwK5611JIjbUhE";
+  const params = new URLSearchParams(location.search);
+  const licSvr = params.get("license") || "https://cwip-shaka-proxy.appspot.com/no_auth";
+  const indiv  = params.get("indiv");
+  const media  = params.get("media");
+  const mime   = params.get("mime") || 'video/webm; codecs="vp09.00.10.08"';
+  const doNet  = params.get("net") !== "0";
 
   const v    = document.getElementById("v");
   const logE = document.getElementById("log");
   const lines = [];
   const say = (m) => {
-    lines.push(new Date().toISOString().slice(11, 19) + " " + m);
-    if (lines.length > 20) lines.shift();
+    const line = new Date().toISOString().slice(11, 19) + " " + m;
+    lines.push(line);
+    if (lines.length > 40) lines.shift();
     logE.textContent = lines.join("\n");
     document.title   = m;
+    console.log("[EME] " + line);  /* title changes coalesce; stdout does not */
   };
 
-  v.addEventListener("loadedmetadata",   () => say("video: metadata " + v.videoWidth + "x" + v.videoHeight + " d=" + v.duration.toFixed(1)));
-  v.addEventListener("canplay",          () => say("video: canplay"));
-  v.addEventListener("playing",          () => say("video: playing"));
-  v.addEventListener("error",            () => say("video error " + (v.error ? v.error.code : "?")));
-  v.addEventListener("encrypted",        (e) => say("video: encrypted event initDataType=" + e.initDataType + " len=" + e.initData.byteLength));
+  for (const name of ["loadedmetadata", "canplay", "playing", "waiting", "waitingforkey", "ended"])
+    v.addEventListener(name, () => say("video: " + name));
+  v.addEventListener("error", () => say("video: error " + (v.error ? v.error.code + " " + v.error.message : "?")));
+  v.addEventListener("encrypted", (e) => say("video: encrypted initDataType=" + e.initDataType + " len=" + e.initData.byteLength));
 
-  /* Hand-rolled EME flow. Deliberately avoids Shaka to keep every step
-   * observable through the title / log overlay. */
-  (async function() {
-    say("src=" + src);
-    say("license=" + licSvr);
+  function base64ToBytes(text) {
+    /* URLSearchParams turns "+" into a space; accept base64url too. */
+    const bin = atob(text.replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  }
 
-    const supported = await navigator.requestMediaKeySystemAccess("com.widevine.alpha", [{
-      initDataTypes: ["cenc", "keyids"],
-      audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }],
-      videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }],
-      distinctiveIdentifier: "optional",
-      persistentState: "optional",
-      sessionTypes: ["temporary"]
-    }]);
-    say("mks access ok: " + supported.keySystem);
-    const mk = await supported.createMediaKeys();
-    say("mk created");
-    await v.setMediaKeys(mk);
-    say("mk attached to <video>");
-
-    const resp = await fetch(src);
-    const mpd  = await resp.text();
-    const kidMatch = mpd.match(/cenc:default_KID="([^"]+)"/);
-    const kid   = kidMatch ? kidMatch[1] : null;
-    say("manifest fetched " + mpd.length + " B, kid=" + kid);
-
-    /* Minimal CENC PSSH ONLY for the keyID — real playback needs MSE to feed the
-     * initData from the moov box. This section proves the EME keystate works;
-     * MSE playback is step 2 (after provisioning is driven end-to-end). */
-    if (!kid) { say("no kid in mpd — stopping before license round-trip"); return; }
-    const keyIdBytes = kid.split("-").join("").match(/../g).map(h => parseInt(h, 16));
-    const pssh = new Uint8Array([
-      0,0,0,52, 'p'.charCodeAt(0),'s'.charCodeAt(0),'s'.charCodeAt(0),'h'.charCodeAt(0),
-      0,0,0,0,
-      0xed,0xef,0x8b,0xa9,0x79,0xd6,0x4a,0xce,
-      0xa3,0xc8,0x27,0xdc,0xd5,0x1d,0x21,0xed,
-      0,0,0,20,
-      0x12, 0x10, ...keyIdBytes
+  /* 4 size + 4 'pssh' + 4 version/flags + 16 SystemID + 4 data size + 18 data
+   * (protobuf field 2, a 16-byte key id) = 50 bytes. Both length fields must
+   * be exact or WebKit's sanitizeInitData rejects the box with a TypeError. */
+  function syntheticPssh() {
+    return new Uint8Array([
+      0, 0, 0, 50, 0x70, 0x73, 0x73, 0x68,
+      0, 0, 0, 0,
+      0xed, 0xef, 0x8b, 0xa9, 0x79, 0xd6, 0x4a, 0xce,
+      0xa3, 0xc8, 0x27, 0xdc, 0xd5, 0x1d, 0x21, 0xed,
+      0, 0, 0, 18,
+      0x12, 0x10,
+      0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0,
+      0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88
     ]);
-    const session = mk.createSession("temporary");
+  }
+
+  /* Hand-rolled EME flow. Deliberately avoids a player library to keep every
+   * step observable. */
+  (async function () {
+    const pssh = params.get("pssh") ? base64ToBytes(params.get("pssh")) : syntheticPssh();
+    say("license=" + licSvr + " pssh=" + pssh.length + " B" + (params.get("pssh") ? "" : " (synthetic)"));
+    say("MSE supports " + mime + ": " + !!(window.MediaSource && MediaSource.isTypeSupported(mime)));
+
+    /* Empty audio and video capabilities are NotSupported by specification. */
+    const access = await navigator.requestMediaKeySystemAccess("com.widevine.alpha", [
+      { initDataTypes: ["cenc"], videoCapabilities: [{ contentType: mime }] },
+      { initDataTypes: ["cenc"], videoCapabilities: [{ contentType: 'video/webm; codecs="vp8"' }] }
+    ]);
+    say("access ok: " + access.keySystem + " for " + access.getConfiguration().videoCapabilities[0].contentType);
+    const mediaKeys = await access.createMediaKeys();
+    await v.setMediaKeys(mediaKeys);
+    say("media keys attached to <video>");
+
+    const session = mediaKeys.createSession("temporary");
+    let playbackStarted = false;
+
     session.addEventListener("message", async (e) => {
-      say("session message type=" + e.messageType + " len=" + e.message.byteLength);
-      /* Route provisioning (individualization-request) to its own URL. */
-      const url = e.messageType === "individualization-request" ? indiv : licSvr;
-      const r = await fetch(url, { method: "POST", body: e.message });
-      const body = new Uint8Array(await r.arrayBuffer());
-      say((e.messageType === "individualization-request" ? "prov" : "lic") + " resp " + r.status + " " + body.byteLength + " B");
-      await session.update(body);
-      say("session.update returned");
+      const bytes  = new Uint8Array(e.message);
+      const isProv = e.messageType === "individualization-request";
+      say("message type=" + e.messageType + " len=" + bytes.length);
+      if (!doNet) { say("net=0: not posting " + e.messageType); return; }
+      try {
+        let r;
+        if (isProv) {
+          if (!indiv) { say("individualization-request needs an indiv= URL"); return; }
+          /* Widevine provisioning wire format: the base64url request rides in
+           * the signedRequest query parameter, the POST body stays empty. */
+          const sep = indiv.includes("?") ? "&" : "?";
+          r = await fetch(indiv + sep + "signedRequest=" + String.fromCharCode.apply(null, bytes), { method: "POST" });
+        } else {
+          r = await fetch(licSvr, { method: "POST", body: e.message });
+        }
+        const body = new Uint8Array(await r.arrayBuffer());
+        say((isProv ? "provisioning" : "licence") + " response HTTP " + r.status + ", " + body.byteLength + " B");
+        if (!r.ok) return;
+        await session.update(body);
+        say("session.update resolved");
+      } catch (err) {
+        say("message handling failed: " + err.name + " " + err.message);
+      }
     });
+
     session.addEventListener("keystatuseschange", () => {
-      const list = [];
-      session.keyStatuses.forEach((s, k) => list.push(s));
-      say("keystatuses " + list.join(","));
+      const statuses = [];
+      session.keyStatuses.forEach((status) => statuses.push(status));
+      say("keystatuses [" + statuses.join(",") + "]");
+      if (media && !playbackStarted && statuses.includes("usable")) {
+        playbackStarted = true;
+        play().catch((err) => say("media failed: " + err.name + " " + err.message));
+      }
     });
+
     await session.generateRequest("cenc", pssh);
-    say("generateRequest done");
-  })().catch(e => say("EME error: " + e.message));
+    say("generateRequest resolved, sessionId of " + session.sessionId.length + " chars");
+
+    async function play() {
+      const source = new MediaSource();
+      v.src = URL.createObjectURL(source);
+      await new Promise((resolve) => source.addEventListener("sourceopen", resolve, { once: true }));
+      const buffer = source.addSourceBuffer(mime);
+      const data = await (await fetch(media)).arrayBuffer();
+      say("media fetched, " + data.byteLength + " B");
+      await new Promise((resolve, reject) => {
+        buffer.addEventListener("updateend", resolve, { once: true });
+        buffer.addEventListener("error", () => reject(new Error("SourceBuffer error")), { once: true });
+        buffer.appendBuffer(data);
+      });
+      source.endOfStream();
+      say("media appended, buffered " + (v.buffered.length ? v.buffered.end(0).toFixed(1) : "0") + " s");
+      setInterval(() => {
+        const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+        say("t=" + v.currentTime.toFixed(2) + " frames=" + (q ? q.totalVideoFrames : "?") + " " + v.videoWidth + "x" + v.videoHeight);
+      }, 2000);
+      await v.play();
+    }
+  })().catch((err) => say("EME error: " + err.name + ": " + err.message));
 </script>
 </body>
 </html>

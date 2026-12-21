@@ -97,6 +97,10 @@ cp -f "$SCRIPT_DIR/patches/wpewebkit/0010-MediaPlayerPrivateGStreamer-stream-buf
       "$SRC/package/wpewebkit/0010-MediaPlayerPrivateGStreamer-stream-buffer-size-from-environment.patch"
 cp -f "$SCRIPT_DIR/patches/wpewebkit/0011-MediaPlayerPrivateGStreamer-compressed-video-sink-with-playbin3.patch" \
       "$SRC/package/wpewebkit/0011-MediaPlayerPrivateGStreamer-compressed-video-sink-with-playbin3.patch"
+#    - wpewebkit 2.42.5 MediaPlayerPrivateGStreamer: natural size from the caps
+#      that reach a hole-punch sink (videoWidth/videoHeight for files).
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0012-MediaPlayerPrivateGStreamer-natural-size-from-hole-punch-sink-caps.patch" \
+      "$SRC/package/wpewebkit/0012-MediaPlayerPrivateGStreamer-natural-size-from-hole-punch-sink-caps.patch"
 
 # 3. Target configuration.
 make -C "$SRC" BR2_DEFCONFIG="$DEFCONFIG" defconfig

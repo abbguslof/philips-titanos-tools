@@ -38,8 +38,8 @@ Files:
   (`WEBKIT_GST_HOLEPUNCH_SINK`), the WPEBackend-fdo-only audio extension guard
   for non-fdo libwpe backends, the `WEBKIT_PROCESS_SWAP_ON_NAVIGATION=0`
   process-swap switch for WPE, the `WEBKIT_GST_STREAM_BUFFER_MB` stream buffer
-  size, and compressed video for a hole-punch sink that contains the decoder
-  when playbin3 is used (MSE).
+  size, compressed video for a hole-punch sink that contains the decoder
+  when playbin3 is used (MSE), and the natural size taken from that sink's caps.
 
 HTTPS: both defconfigs set `BR2_PACKAGE_LIBSOUP_SSL=y`, which adds
 glib-networking, GnuTLS, nettle, libunistring and p11-kit. Without it WPE

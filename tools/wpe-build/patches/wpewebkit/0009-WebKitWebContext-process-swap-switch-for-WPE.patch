@@ -1,0 +1,32 @@
+From: local TPN256E build
+Subject: [PATCH] WebKitWebContext: environment switch for process swap on
+ navigation (WPE)
+
+Outside GTK3 the context always enables process swap on cross-site navigation;
+the process-swap-on-cross-site-navigation-enabled property is ignored.
+
+WEBKIT_PROCESS_SWAP_ON_NAVIGATION=0 turns it off, and with it web process
+prewarming. Default behaviour is unchanged.
+
+Why here: with a libwpe backend whose web process owns its own compositor
+window (libWPEBackend-titan), WebKit keeps the previous page's web process and
+its window alive after a swap. On the TV that leaves a stale 1920x1080 window
+of the old process next to the new one, plus a prewarmed third web process:
+89 MB total PSS after one cross-site navigation against 80 MB with the swap off.
+
+Trade-off: pages from different sites then share one web process.
+---
+--- a/Source/WebKit/UIProcess/API/glib/WebKitWebContext.cpp
++++ b/Source/WebKit/UIProcess/API/glib/WebKitWebContext.cpp
+@@ -429,7 +429,10 @@
+     configuration.setProcessSwapsOnNavigation(priv->psonEnabled);
+     configuration.setUseSystemAppearanceForScrollbars(priv->useSystemAppearanceForScrollbars);
+ #else
+-    configuration.setProcessSwapsOnNavigation(true);
++    // Local: WEBKIT_PROCESS_SWAP_ON_NAVIGATION=0 keeps every navigation in the same web process
++    // (and with it turns web process prewarming off).
++    const char* processSwap = g_getenv("WEBKIT_PROCESS_SWAP_ON_NAVIGATION");
++    configuration.setProcessSwapsOnNavigation(!processSwap || strcmp(processSwap, "0"));
+ #endif
+     if (priv->memoryPressureSettings) {
+         configuration.setMemoryPressureHandlerConfiguration(webkitMemoryPressureSettingsGetMemoryPressureHandlerConfiguration(priv->memoryPressureSettings));

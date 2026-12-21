@@ -1,0 +1,70 @@
+From: local TPN256E build
+Subject: [PATCH] MediaPlayerPrivateGStreamer: hand compressed video to a
+ hole-punch sink that takes it, also with playbin3
+
+The TV's hole-punch sink (titanvideosink) contains the hardware decoder and
+takes compressed video on its sink pad. playbin stops autoplugging for such a
+sink by itself. playbin3 (used for MSE) does not: uridecodebin3/decodebin3 only
+stop decoding at the formats in their "caps" property, so the stream was
+decoded upstream and never reached the sink (MSE playback stayed at t=0).
+
+Add the non-raw formats of the hole-punch sink's pad to that property.
+playbin3 creates its uridecodebin3 when it is constructed, before
+"element-setup" can be connected, so it is configured right after the video
+sink is set.
+
+Checked on the TV: Widevine + MSE VP9 through decodebin3 (needs_decoder:0),
+hardware decoder and video plane, 25 fps, no display driver errors.
+
+Applies on top of 0006, 0007 and 0010 (same file).
+---
+--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+@@ -2279,6 +2279,33 @@
+         g_object_set(element, "buffer-size", bufferSizeMB * MB, nullptr);
+     }
+ 
++    // Local: a hole-punch video sink that takes compressed video (one that contains the hardware
++    // decoder) must get the stream undecoded. playbin does that by itself for such a sink;
++    // uridecodebin3/decodebin3 (used for MSE) only stop decoding at the formats in their "caps".
++    if (isHolePunchRequested() && m_videoSink
++        && (g_str_has_prefix(elementName.get(), "uridecodebin3") || g_str_has_prefix(elementName.get(), "decodebin3"))
++        && g_object_class_find_property(G_OBJECT_GET_CLASS(element), "caps")) {
++        auto sinkPad = adoptGRef(gst_element_get_static_pad(m_videoSink.get(), "sink"));
++        auto sinkCaps = sinkPad ? adoptGRef(gst_pad_query_caps(sinkPad.get(), nullptr)) : nullptr;
++        if (sinkCaps && !gst_caps_is_any(sinkCaps.get()) && !gst_caps_is_empty(sinkCaps.get())) {
++            GRefPtr<GstCaps> currentCaps;
++            g_object_get(element, "caps", &currentCaps.outPtr(), nullptr);
++            auto stopCaps = currentCaps ? adoptGRef(gst_caps_copy(currentCaps.get())) : adoptGRef(gst_caps_new_empty());
++            bool hasCompressedFormats = false;
++            for (unsigned i = 0; i < gst_caps_get_size(sinkCaps.get()); i++) {
++                auto* structure = gst_caps_get_structure(sinkCaps.get(), i);
++                if (g_str_has_prefix(gst_structure_get_name(structure), "video/x-raw"))
++                    continue;
++                gst_caps_append_structure(stopCaps.get(), gst_structure_copy(structure));
++                hasCompressedFormats = true;
++            }
++            if (hasCompressedFormats) {
++                GST_INFO_OBJECT(pipeline(), "%s stops decoding at the video sink's formats", elementName.get());
++                g_object_set(element, "caps", stopCaps.get(), nullptr);
++            }
++        }
++    }
++
+     if (classifiers.contains("Decoder"_s)) {
+         if (classifiers.contains("Video"_s))
+             configureVideoDecoder(element);
+@@ -3027,6 +3054,13 @@
+ 
+     g_object_set(m_pipeline.get(), "audio-sink", m_audioSink.get(), "video-sink", createVideoSink(), nullptr);
+ 
++    // Local: playbin3 creates its uridecodebin3 when it is constructed, before "element-setup" can be
++    // connected, so configure it here, now that the video sink is known (see configureElement()).
++    if (!m_isLegacyPlaybin) {
++        if (auto uriDecodeBin = adoptGRef(gst_bin_get_by_name(GST_BIN_CAST(m_pipeline.get()), "uridecodebin3")))
++            configureElement(uriDecodeBin.get());
++    }
++
+     if (m_shouldPreservePitch && !isMediaStream) {
+         if (auto* scale = makeGStreamerElement("scaletempo", nullptr))
+             g_object_set(m_pipeline.get(), "audio-filter", scale, nullptr);

@@ -41,11 +41,20 @@ EOF
 # runtime on the TV's library path. An RPATH (searched before LD_LIBRARY_PATH,
 # unlike RUNPATH) makes the GIO TLS module load the GnuTLS it was built with.
 GIO_TLS="$TARGET/usr/lib/gio/modules/libgiognutls.so"
+PATCHELF="$(dirname "$TARGET")/host/bin/patchelf"
+[ -x "$PATCHELF" ] || PATCHELF=patchelf
 if [ -f "$GIO_TLS" ]; then
-    PATCHELF="$(dirname "$TARGET")/host/bin/patchelf"
-    [ -x "$PATCHELF" ] || PATCHELF=patchelf
     echo "== Setting RPATH on $(basename "$GIO_TLS")"
     "$PATCHELF" --force-rpath --set-rpath '$ORIGIN/../..' "$GIO_TLS"
+fi
+
+# The TV firmware has its own FFmpeg libav*.so.58 earlier on the library path.
+# Keep GStreamer's libav plugin on the runtime's FFmpeg so it is not mixed with
+# the firmware build.
+GST_LIBAV="$TARGET/usr/lib/gstreamer-1.0/libgstlibav.so"
+if [ -f "$GST_LIBAV" ]; then
+    echo "== Setting RPATH on $(basename "$GST_LIBAV")"
+    "$PATCHELF" --force-rpath --set-rpath '$ORIGIN/..' "$GST_LIBAV"
 fi
 
 echo "== Creating $OUT (lib, usr/lib, usr/libexec)"

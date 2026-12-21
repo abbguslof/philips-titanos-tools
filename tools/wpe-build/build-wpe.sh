@@ -63,6 +63,12 @@ if [ -n "$EME_SHIM" ]; then
     fi
 fi
 
+# 1c. Buildroot tree patch: WPEWebKit's JavaScriptCore ARMv7 JIT requires Thumb-2.
+if ! grep -q -- 'TPN256E local change: JavaScriptCore only has a JIT' "$SRC/package/wpewebkit/wpewebkit.mk"; then
+    echo "== Enabling Thumb-2 JIT build for WPEWebKit"
+    patch -d "$SRC" -p1 --forward < "$SCRIPT_DIR/patches/buildroot/0004-package-wpewebkit-armv7-thumb2-jit.patch"
+fi
+
 # 2. Package patches applied by Buildroot during extraction.
 #    - host-m4 1.4.19 gnulib config.hin: avoid C23 [[nodiscard]] under GCC 16.
 #    - wpewebkit 2.42.5 WebKitMacros.cmake: quote framework variables in if().
@@ -74,6 +80,23 @@ cp -f "$SCRIPT_DIR/patches/wpewebkit/0003-WebKitMacros-quote-cmake-vars.patch" \
 #      null failure message (fixed the same way on WebKit main).
 cp -f "$SCRIPT_DIR/patches/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch" \
       "$SRC/package/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch"
+#    - wpewebkit 2.42.5 MediaPlayerPrivateGStreamer: avoid avdec direct rendering
+#      into GPU-mapped buffers and allow the video sink to be selected at run time.
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0006-MediaPlayerPrivateGStreamer-avdec-threads-and-direct-rendering.patch" \
+      "$SRC/package/wpewebkit/0006-MediaPlayerPrivateGStreamer-avdec-threads-and-direct-rendering.patch"
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0007-MediaPlayerPrivateGStreamer-run-time-hole-punch-sink.patch" \
+      "$SRC/package/wpewebkit/0007-MediaPlayerPrivateGStreamer-run-time-hole-punch-sink.patch"
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0008-WebKitAudioSink-fdo-audio-extension-only-with-the-fdo-backend.patch" \
+      "$SRC/package/wpewebkit/0008-WebKitAudioSink-fdo-audio-extension-only-with-the-fdo-backend.patch"
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0009-WebKitWebContext-process-swap-switch-for-WPE.patch" \
+      "$SRC/package/wpewebkit/0009-WebKitWebContext-process-swap-switch-for-WPE.patch"
+#    - wpewebkit 2.42.5 MediaPlayerPrivateGStreamer: stream buffer size from the
+#      environment, and compressed video for a hole-punch sink that takes it when
+#      playbin3 is used (MSE).
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0010-MediaPlayerPrivateGStreamer-stream-buffer-size-from-environment.patch" \
+      "$SRC/package/wpewebkit/0010-MediaPlayerPrivateGStreamer-stream-buffer-size-from-environment.patch"
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0011-MediaPlayerPrivateGStreamer-compressed-video-sink-with-playbin3.patch" \
+      "$SRC/package/wpewebkit/0011-MediaPlayerPrivateGStreamer-compressed-video-sink-with-playbin3.patch"
 
 # 3. Target configuration.
 make -C "$SRC" BR2_DEFCONFIG="$DEFCONFIG" defconfig

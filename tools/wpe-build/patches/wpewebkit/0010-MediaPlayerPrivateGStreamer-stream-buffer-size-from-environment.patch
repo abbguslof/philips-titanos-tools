@@ -1,0 +1,36 @@
+From: local TPN256E build
+Subject: [PATCH] MediaPlayerPrivateGStreamer: stream buffer size from the
+ environment
+
+WebKit limits uridecodebin's buffer (the multiqueue between demuxer and
+decoder) to 2 MB. WEBKIT_GST_STREAM_BUFFER_MB (1-64) sets another size; the
+default is unchanged.
+
+Added to test whether the 2 MB limit explains bursts of dropped frames on
+4K 60 fps 60 Mbit/s clips over Wi-Fi (2 MB is about a quarter of a second of
+such a stream). Result on the TV, three interleaved 30 s runs each: 21, 29, 0
+dropped frames with 2 MB and 13, 2, 0 with 16 MB. Not conclusive.
+
+Applies on top of 0006 and 0007 (same file).
+---
+--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+@@ -2268,8 +2268,16 @@
+         webkitGstTraceProcessingTimeForElement(element);
+ 
+     // This will set the multiqueue size to the default value.
+-    if (g_str_has_prefix(elementName.get(), "uridecodebin"))
+-        g_object_set(element, "buffer-size", 2 * MB, nullptr);
++    // Local: WEBKIT_GST_STREAM_BUFFER_MB (1-64) sets it instead; 2 MB is a quarter of a second of a
++    // 60 Mbit/s stream.
++    if (g_str_has_prefix(elementName.get(), "uridecodebin")) {
++        static const int bufferSizeMB = [] {
++            const char* value = g_getenv("WEBKIT_GST_STREAM_BUFFER_MB");
++            gint64 megabytes = value ? g_ascii_strtoll(value, nullptr, 10) : 0;
++            return (megabytes >= 1 && megabytes <= 64) ? static_cast<int>(megabytes) : 2;
++        }();
++        g_object_set(element, "buffer-size", bufferSizeMB * MB, nullptr);
++    }
+ 
+     if (classifiers.contains("Decoder"_s)) {
+         if (classifiers.contains("Video"_s))

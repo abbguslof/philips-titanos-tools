@@ -23,16 +23,23 @@ Files:
 
 - `build-wpe.sh` — clone/configure/patch/build Buildroot and WPE WebKit.
 - `package-runtime.sh` — verify max GLIBC ≤ 2.36 and create the runtime tarball.
-- `br-wpe-armhf.config` — verified multimedia + GStreamer GL defconfig.
+- `br-wpe-armhf.config` — verified multimedia + GStreamer GL defconfig
+  (includes FFmpeg NEON and GStreamer H.264/audio parsers for the TV video path).
 - `br-wpe-armhf-gdb.config` — same plus target `gdb`/`gdbserver` 11.2.
 - `stage-opencdm-shim.sh` — stage OpenCDM headers/`libThunder.so`/`libocdm.so` symlink
   into Buildroot sysroot/target for `ENABLE_THUNDER=ON`.
 - `patches/buildroot/` — `package/tar/tar.mk` host ACL/xattr fix,
-  `package/wpewebkit/wpewebkit.mk` EME/Thunder option patch, and
+  `package/wpewebkit/wpewebkit.mk` EME/Thunder and ARMv7 Thumb-2 JIT patches, and
   `package/gnutls/gnutls.mk` trust-store patch.
 - `patches/m4/` — host-m4 `config.hin` C23 `[[nodiscard]]` fix.
-- `patches/wpewebkit/` — `WebKitMacros.cmake` CMake 4 quoted-variable fix and
-  `CDMThunder.cpp` null-message fix for `MediaKeySession.load()`.
+- `patches/wpewebkit/` — `WebKitMacros.cmake` CMake 4 quoted-variable fix,
+  `CDMThunder.cpp` null-message fix for `MediaKeySession.load()`, the avdec
+  direct-rendering/thread controls, run-time hole-punch sink selection
+  (`WEBKIT_GST_HOLEPUNCH_SINK`), the WPEBackend-fdo-only audio extension guard
+  for non-fdo libwpe backends, the `WEBKIT_PROCESS_SWAP_ON_NAVIGATION=0`
+  process-swap switch for WPE, the `WEBKIT_GST_STREAM_BUFFER_MB` stream buffer
+  size, and compressed video for a hole-punch sink that contains the decoder
+  when playbin3 is used (MSE).
 
 HTTPS: both defconfigs set `BR2_PACKAGE_LIBSOUP_SSL=y`, which adds
 glib-networking, GnuTLS, nettle, libunistring and p11-kit. Without it WPE

@@ -4,28 +4,34 @@
 #
 # Usage:
 #   ./build-wpe.sh [-j N] [--gdb] [--src DIR] [--buildroot-ref 2023.02.11]
+#                  [--eme SHIM_DIR]
 #
-# The default source directory is ./buildroot-2023.02 next to this script's parent.
+# --eme stages the prebuilt OpenCDM/Thunder shim from SHIM_DIR into the
+# Buildroot sysroot/target and enables WPEWebKit ENABLE_ENCRYPTED_MEDIA +
+# ENABLE_THUNDER (see tools/wpe-build/stage-opencdm-shim.sh).
+#
+# The default source directory is ./buildroot-2023.02 in the current directory.
 # The build is intentionally staged: host-gcc-initial is built first so that the
 # host/lib compiler-support library symlink workaround can be applied before
 # host-ruby and the target packages are built.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GUIDE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 JOBS=16
-SRC="$GUIDE_DIR/buildroot-2023.02"
+SRC="$PWD/buildroot-2023.02"
 BR_REF="2023.02.11"
 BR_REPO="https://github.com/buildroot/buildroot.git"
-DEFCONFIG="$GUIDE_DIR/br-wpe-armhf.config"
+DEFCONFIG="$SCRIPT_DIR/br-wpe-armhf.config"
+EME_SHIM=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         -j|--jobs) JOBS="${2:?}"; shift 2 ;;
         --src) SRC="$2"; shift 2 ;;
         --buildroot-ref) BR_REF="$2"; shift 2 ;;
-        --gdb) DEFCONFIG="$GUIDE_DIR/br-wpe-armhf-gdb.config"; shift ;;
-        -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+        --gdb) DEFCONFIG="$SCRIPT_DIR/br-wpe-armhf-gdb.config"; shift ;;
+        --eme) EME_SHIM="${2:?--eme needs the built opencdm-shim directory}"; shift 2 ;;
+        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
         *) echo "Unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -40,15 +46,22 @@ fi
 # 1. Buildroot tree patch: host-tar 1.34 xattr/acl conflict with host headers.
 if ! grep -q -- '--without-posix-acls' "$SRC/package/tar/tar.mk"; then
     echo "== Patching package/tar/tar.mk"
-    patch -d "$SRC" -p1 --forward < "$GUIDE_DIR/patches/buildroot/0001-package-tar-disable-host-acl-xattrs.patch"
+    patch -d "$SRC" -p1 --forward < "$SCRIPT_DIR/patches/buildroot/0001-package-tar-disable-host-acl-xattrs.patch"
+fi
+
+if [ -n "$EME_SHIM" ]; then
+    if ! grep -q -- '-DENABLE_THUNDER=ON' "$SRC/package/wpewebkit/wpewebkit.mk"; then
+        echo "== Enabling ENABLE_ENCRYPTED_MEDIA + ENABLE_THUNDER for WPEWebKit"
+        patch -d "$SRC" -p1 --forward < "$SCRIPT_DIR/patches/buildroot/0002-package-wpewebkit-enable-eme-thunder.patch"
+    fi
 fi
 
 # 2. Package patches applied by Buildroot during extraction.
 #    - host-m4 1.4.19 gnulib config.hin: avoid C23 [[nodiscard]] under GCC 16.
 #    - wpewebkit 2.42.5 WebKitMacros.cmake: quote framework variables in if().
-cp -f "$GUIDE_DIR/patches/m4/0001-config-hin-empty-nodiscard.patch" \
+cp -f "$SCRIPT_DIR/patches/m4/0001-config-hin-empty-nodiscard.patch" \
       "$SRC/package/m4/0003-config-hin-empty-nodiscard.patch"
-cp -f "$GUIDE_DIR/patches/wpewebkit/0003-WebKitMacros-quote-cmake-vars.patch" \
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0003-WebKitMacros-quote-cmake-vars.patch" \
       "$SRC/package/wpewebkit/0003-WebKitMacros-quote-cmake-vars.patch"
 
 # 3. Target configuration.
@@ -102,7 +115,15 @@ if [ -n "$RUBY_DIR" ]; then
     echo "== host-ruby RUBYLIB -> $ERBLIB"
 fi
 
-# 7. Full build (media + GStreamer GL + optional gdbserver/gdb from defconfig).
+# 7. Optional EME: build the toolchain/sysroot first, then install the prebuilt
+#    OpenCDM/Thunder shim before WPEWebKit's CMake configure runs.
+if [ -n "$EME_SHIM" ]; then
+    echo "== Stage 1b: toolchain + staging OpenCDM/Thunder shim"
+    make -C "$SRC" -j"$JOBS" toolchain
+    "$SCRIPT_DIR/stage-opencdm-shim.sh" "$EME_SHIM" "$SRC"
+fi
+
+# 8. Full build (media + GStreamer GL + optional gdbserver/gdb from defconfig).
 echo "== Stage 2: full Buildroot build"
 make -C "$SRC" -j"$JOBS"
 

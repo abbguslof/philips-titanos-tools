@@ -3,10 +3,8 @@
 # Usage: package-runtime.sh [TARGET_DIR] [OUTPUT_TARBALL]
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GUIDE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-TARGET="${1:-$GUIDE_DIR/buildroot-2023.02/output/target}"
-OUT="${2:-$GUIDE_DIR/wpe-armhf-runtime-media.tar.gz}"
+TARGET="${1:-$PWD/buildroot-2023.02/output/target}"
+OUT="${2:-$PWD/wpe-armhf-runtime-media.tar.gz}"
 
 [ -d "$TARGET/usr/lib" ] || { echo "No target at $TARGET" >&2; exit 1; }
 
@@ -49,4 +47,5 @@ sha256sum \
   "$TARGET/usr/libexec/wpe-webkit-1.0/WPEWebProcess" \
   "$TARGET/usr/libexec/wpe-webkit-1.0/WPENetworkProcess" \
   "$TARGET/usr/lib/libwpe-1.0.so.1.8.0" \
-  "$TARGET/usr/lib/libWPEBackend-fdo-1.0.so.1.9.4" 2>/dev/null || true
+  "$TARGET/usr/lib/libWPEBackend-fdo-1.0.so.1.9.4" \
+  "$TARGET/usr/lib/libThunder.so.1.0.0" 2>/dev/null || true

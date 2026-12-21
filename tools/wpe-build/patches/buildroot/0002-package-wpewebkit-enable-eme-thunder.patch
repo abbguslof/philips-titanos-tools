@@ -1,0 +1,16 @@
+From: WPE build recipe for TPN256E
+Subject: [PATCH] package/wpewebkit: enable EME through the OpenCDM/Thunder shim
+
+The TV has no Thunder framework; this build links WPE's CDMThunder backend
+against the small libThunder.so OpenCDM shim staged in the Buildroot sysroot.
+
+--- a/package/wpewebkit/wpewebkit.mk
++++ b/package/wpewebkit/wpewebkit.mk
+@@ -138,4 +138,7 @@ define WPEWEBKIT_INSTALL_TARGET_CMDS
+ 	$(TARGET_MAKE_ENV) DESTDIR=$(TARGET_DIR) $(BR2_CMAKE) --install $(WPEWEBKIT_BUILDDIR)
+ endef
+ 
++# local TPN256E EME/OpenCDM shim build
++WPEWEBKIT_CONF_OPTS += -DENABLE_ENCRYPTED_MEDIA=ON -DENABLE_THUNDER=ON
++
+ $(eval $(cmake-package))

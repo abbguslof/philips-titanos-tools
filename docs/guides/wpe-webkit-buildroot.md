@@ -26,6 +26,9 @@ No device-unique data (serial, MAC, keys, certificates) is included here.
 | `WPEWebProcess` / `WPENetworkProcess` | sha256 `a328a8a76568d3b6fb142259b86e5a9996390518167e0bc45e97172de0ecf713` / `e0acffafa92d5264121c619d4b867bac3d70f5473f675a303be85f1e2429e3a9` |
 | `libwpe-1.0.so.1.8.0` | sha256 `b61bd43716b239a5561ce740a07878e5ecb392ee51bbe82223a95a7595684a31` |
 | `libWPEBackend-fdo-1.0.so.1.9.4` | sha256 `8f1ff82018fe75b19df189d8e38842defca150f98b64f46bea868b29d7be3205` |
+| EME/Thunder runtime tarball | `wpe-armhf-runtime-eme.tar.gz`, 68,582,008 B, sha256 `54c0baeb185386ca064b7b757b906484a8cc92a0d8dde1afcdbc92fa19292662` |
+| `libWPEWebKit-1.0.so.3.22.5` (EME build) | 84,920,360 B, sha256 `ad7439f747e58a5c8d6dead4cf4f522d69026f5b93eeac1f5020c086634c09f9`, NEEDED `libThunder.so.0` |
+| `libThunder.so.1.0.0` (OpenCDM shim) | 41,468 B, sha256 `3dc0db0f03f4b2e69657b0cd8c4b36cf95f42354e2fa9f97aed71c79d3a9049a`, SONAME `libThunder.so.0` |
 | Multimedia-off reference tarball | `wpe-armhf-runtime.tar.gz`, 44,056,750 B, sha256 `aa69e16c3453513476c316ded5f2c025c53ee3a08b9b8f8b823d75c7886cba31` (first Buildroot run; `libWPEWebKit` 46.8 MB) |
 
 The hashes above refer to the original build artifacts. Re-running the build
@@ -34,11 +37,11 @@ gzip/tar metadata and (if `br-wpe-armhf-gdb.config` is used) extra GDB
 dependencies under `usr/lib` (`libgmp`, `libncurses`, `libform`, `libmenu`,
 `libpanel`, `terminfo`).
 
-Prebuilt copies of both runtime tarballs are available as prerelease assets on
-the author's fork:
+Prebuilt copies of all three runtime tarballs (EME/Thunder, media, and
+multimedia-off) are available as prerelease assets on the author's fork:
 <https://github.com/teepean/philips-titanos-tools/releases/tag/wpe-webkit-2.42.5-runtime-2026-12-21>
-(68 MB media tarball and 44 MB multimedia-off tarball; both are under GitHub's
-100 MB per-file limit).
+(69 MB EME/Thunder tarball, 68 MB media tarball, and 44 MB multimedia-off
+tarball; all are under GitHub's 100 MB per-file limit).
 
 ## Requirements
 
@@ -65,6 +68,9 @@ the repo):
 tools/wpe-build/build-wpe.sh -j16 --src "$HOME/wpe-build/buildroot-2023.02"
 # Optional: use the GDB/gdbserver-enabled defconfig:
 #   tools/wpe-build/build-wpe.sh -j16 --gdb --src "$HOME/wpe-build/buildroot-2023.02"
+# Optional EME/Widevine build (after building tools/opencdm-shim with ./build.sh):
+#   tools/wpe-build/build-wpe.sh -j16 --eme "$PWD/tools/opencdm-shim" \
+#     --src "$HOME/wpe-build/buildroot-2023.02"
 tools/wpe-build/package-runtime.sh \
   "$HOME/wpe-build/buildroot-2023.02/output/target" \
   "$HOME/wpe-build/wpe-armhf-runtime-media.tar.gz"
@@ -79,10 +85,13 @@ The script:
 5. points Buildroot's `output/host/lib` `libmpfr`/`libgmp`/`libmpc` at the host
    system libraries (after backing up the originals as `*.brbak`);
 6. extracts `host-ruby`, patches `common.mk`/`uncommon.mk` so Ruby finds the
-   host erb gem, and then runs the full `make -j<N>` build.
+   host erb gem, and then runs the full `make -j<N>` build;
+7. with `--eme`, patches `package/wpewebkit/wpewebkit.mk` to enable
+   `ENABLE_ENCRYPTED_MEDIA=ON -DENABLE_THUNDER=ON` and stages the shim via
+   `stage-opencdm-shim.sh` after building the toolchain/sysroot.
 
-If you already have a populated Buildroot tree exactly at `tools/wpe-build/buildroot-2023.02`
-this default path can be overridden with `--src`.
+If `--src` is omitted, the script uses `./buildroot-2023.02` in the current
+working directory.
 
 ## Manual step-by-step (equivalent)
 
@@ -163,8 +172,9 @@ Optional debug defconfig `tools/wpe-build/br-wpe-armhf-gdb.config` additionally 
 
 WebKit sandboxing is disabled (`# BR2_PACKAGE_WPEWEBKIT_SANDBOX is not set`);
 there is no bwrap/seccomp setup required on the TV. WebDriver is disabled.
-`ENABLE_ENCRYPTED_MEDIA` remains off in WPE 2.42.5 (EME requires
-Thunder/OpenCDM; see the M4 OpenCDM shim design).
+`ENABLE_ENCRYPTED_MEDIA` is off in the default defconfig (EME requires
+Thunder/OpenCDM; the `--eme` build in the next section turns on
+`ENABLE_ENCRYPTED_MEDIA` + `ENABLE_THUNDER` against the OpenCDM shim).
 
 ### 5. Host environment for GCC 16 / CMake 4
 
@@ -273,6 +283,77 @@ WPEWebProcess              a328a8a76568d3b6fb142259b86e5a9996390518167e0bc45e971
 WPENetworkProcess          e0acffafa92d5264121c619d4b867bac3d70f5473f675a303be85f1e2429e3a9
 ```
 
+## EME / Widevine build (third pass, `ENABLE_THUNDER=ON`)
+
+WPE WebKit 2.42.5's WPE EME backend uses Thunder/OpenCDM. The TV has no Thunder
+framework; [`tools/opencdm-shim/`](../../tools/opencdm-shim/) (PR #33) provides
+a small `libThunder.so` implementing the `opencdm_*` C API on top of the stock
+Widevine CE CDM (`libwvsrvapi.so` / `libwidevine_ce_cdm_shared.so`).
+
+1. Build the shim with the same Buildroot toolchain:
+   ```sh
+   (cd "$REPO/tools/opencdm-shim" && ./build.sh)
+   ```
+   This creates `libThunder.so.1.0.0` (SONAME `libThunder.so.0`), the OpenCDM
+   headers and `thunder.pc.in`. `build.sh` uses `BR=...` for the Buildroot tree;
+   adjust `BR`, `HOSTBIN` and `SYSROOT` at the top if your path differs.
+2. Stage the headers and library into the Buildroot sysroot and target:
+   ```sh
+   tools/wpe-build/stage-opencdm-shim.sh \
+     "$REPO/tools/opencdm-shim" "$HOME/wpe-build/buildroot-2023.02"
+   ```
+   This installs `open_cdm.h`, `open_cdm_adapter.h`, `thunder.pc`,
+   `libThunder.so*`, and the `libocdm.so -> libThunder.so.1.0.0` symlink
+   required by `Source/cmake/FindThunder.cmake`
+   (`find_library(THUNDER_LIBRARY NAMES ocdm ...)` — it does **not** search
+   for `libThunder`).
+3. Enable EME/Thunder in WPEWebKit. For a fresh build pass `--eme SHIM_DIR` to
+   `build-wpe.sh`; for an existing tree apply the package patch and reconfigure:
+   ```sh
+   patch -d "$HOME/wpe-build/buildroot-2023.02" -p1 \
+     < tools/wpe-build/patches/buildroot/0002-package-wpewebkit-enable-eme-thunder.patch
+   # export host env from section 5, then:
+   make -C "$HOME/wpe-build/buildroot-2023.02" wpewebkit-reconfigure -j16
+   make -C "$HOME/wpe-build/buildroot-2023.02" wpewebkit -j16
+   ```
+   Verify configure found the shim and both options are ON:
+   ```sh
+   grep -E '^(ENABLE_ENCRYPTED_MEDIA|ENABLE_THUNDER):' \
+     output/build/wpewebkit-2.42.5/CMakeCache.txt
+   # ENABLE_ENCRYPTED_MEDIA:BOOL=ON
+   # ENABLE_THUNDER:BOOL=ON
+   grep 'Found Thunder' build-wpe-eme.log
+   # -- Found Thunder: .../sysroot/usr/lib/libocdm.so
+   ```
+4. Check linkage and package the runtime:
+   ```sh
+   readelf -d output/target/usr/lib/libWPEWebKit-1.0.so.3.22.5 | grep -i thunder
+   # (NEEDED) Shared library: [libThunder.so.0]
+   tools/wpe-build/package-runtime.sh output/target wpe-armhf-runtime-eme.tar.gz
+   ```
+   The EME runtime tarball includes `usr/lib/libThunder.so.1.0.0` and its
+   symlinks, and runs with the same environment as the media runtime plus the
+   shim env vars (`THUNDER_SHIM_LOG`, `THUNDER_WV_STORAGE`,
+   `THUNDER_WVSRV_PATH`, `THUNDER_CDM_PATH`, `THUNDER_WV_UUID`).
+
+Verified output of the referenced EME build:
+
+```text
+Found Thunder: /.../sysroot/usr/lib/libocdm.so
+ENABLE_ENCRYPTED_MEDIA:BOOL=ON
+ENABLE_THUNDER:BOOL=ON
+ELF files checked: 208; max GLIBC = 2.36; >2.36 count = 0
+wpe-armhf-runtime-eme.tar.gz  68,582,008 B  sha256 54c0baeb185386ca064b7b757b906484a8cc92a0d8dde1afcdbc92fa19292662
+libWPEWebKit-1.0.so.3.22.5    84,920,360 B  sha256 ad7439f747e58a5c8d6dead4cf4f522d69026f5b93eeac1f5020c086634c09f9
+libThunder.so.1.0.0           41,468 B      sha256 3dc0db0f03f4b2e69657b0cd8c4b36cf95f42354e2fa9f97aed71c79d3a9049a
+readelf -d libWPEWebKit: NEEDED Shared library: [libThunder.so.0]
+undefined symbols resolved by libThunder.so: 15 opencdm_* functions (construct_session,
+create_system, destruct_session, destruct_system, get_system_session,
+gstreamer_session_decrypt, is_type_supported, session_close, session_id, session_load,
+session_remove, session_status, session_update, system_set_server_certificate,
+system_supports_server_certificate)
+```
+
 ## Runtime layout on the TV
 
 The TV root is read-only; the runtime is extracted to
@@ -329,13 +410,14 @@ Runtime notes:
 
 ## Future build variants
 
-- **EME / Widevine**: WPE 2.42.5 defaults `ENABLE_ENCRYPTED_MEDIA=OFF`; enabling
-  EME requires Thunder/OpenCDM (no Thunder shipped on TV). The OpenCDM shim
-  design over the stock Widevine CDM is in
-  [`research/m4-opencdm-shim-design-2026-12-21.md`](../../research/m4-opencdm-shim-design-2026-12-21.md).
+- **EME / Widevine**: implemented by the third pass above —
+  `ENABLE_ENCRYPTED_MEDIA=ON -DENABLE_THUNDER=ON` linked against the OpenCDM
+  shim over the stock Widevine CDM (no Thunder framework is shipped on TV);
+  design details in
+  [`docs/research/68-m4-opencdm-shim-design-2026-12-21.md`](../research/68-m4-opencdm-shim-design-2026-12-21.md).
 - **Panfrost**: Mesa 22.3.4 supports the TV's Mali-G52 r1 (`BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_PANFROST=y`
   plus the kernel-side work discussed in
-  [`research/panfrost-option-research-2026-12-21.md`](../../research/panfrost-option-research-2026-12-21.md)).
+  [`docs/research/69-panfrost-option-research-2026-12-21.md`](../research/69-panfrost-option-research-2026-12-21.md)).
 - **Binary distribution**: `.gitignore` ignores `*.gz`; the 68 MB
   `wpe-armhf-runtime-media.tar.gz` is under GitHub's 100 MB per-file limit and
   is uploaded as a GitHub release asset rather than committed to git (no

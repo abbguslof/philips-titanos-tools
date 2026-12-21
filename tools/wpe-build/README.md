@@ -1,0 +1,27 @@
+# `wpe-build` — Buildroot recipe for WPE WebKit 2.42.5 on TPN256E
+
+Build scripts, defconfigs and host-workaround patches for the verifiable
+armhf WPE WebKit 2.42.5 runtime (glibc 2.36, GCC 12.3, GStreamer 1.22.9).
+
+Full guide: [`docs/guides/wpe-webkit-buildroot.md`](../../docs/guides/wpe-webkit-buildroot.md).
+
+Quick start from the repo root:
+
+```sh
+tools/wpe-build/build-wpe.sh -j16 --src "$HOME/wpe-build/buildroot-2023.02"
+# optional GDB/gdbserver defconfig:
+# tools/wpe-build/build-wpe.sh -j16 --gdb --src "$HOME/wpe-build/buildroot-2023.02"
+tools/wpe-build/package-runtime.sh \
+  "$HOME/wpe-build/buildroot-2023.02/output/target" \
+  "$HOME/wpe-build/wpe-armhf-runtime-media.tar.gz"
+```
+
+Files:
+
+- `build-wpe.sh` — clone/configure/patch/build Buildroot and WPE WebKit.
+- `package-runtime.sh` — verify max GLIBC ≤ 2.36 and create the runtime tarball.
+- `br-wpe-armhf.config` — verified multimedia + GStreamer GL defconfig.
+- `br-wpe-armhf-gdb.config` — same plus target `gdb`/`gdbserver` 11.2.
+- `patches/buildroot/` — `package/tar/tar.mk` host ACL/xattr fix.
+- `patches/m4/` — host-m4 `config.hin` C23 `[[nodiscard]]` fix.
+- `patches/wpewebkit/` — `WebKitMacros.cmake` CMake 4 quoted-variable fix.

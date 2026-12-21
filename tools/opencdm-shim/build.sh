@@ -5,7 +5,7 @@
 # module is still "thunder" per WPE's pkg_check_modules call.
 set -eu
 
-BR=/home/teemu/sorsa/telkkari/wpe-build/buildroot-2023.02
+BR=${BR:-/home/teemu/sorsa/telkkari/wpe-build/buildroot-2023.02}
 HOSTBIN=$BR/output/host/bin
 SYSROOT=$BR/output/host/arm-buildroot-linux-gnueabihf/sysroot
 CXX=$HOSTBIN/arm-buildroot-linux-gnueabihf-g++

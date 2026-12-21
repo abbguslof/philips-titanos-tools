@@ -56,8 +56,29 @@ GPT copies identify partition 9 as `nvm_dat` (1 MiB). The 55PUS8000/12
 table above places `nvm_dat` at partition 11. When inspecting a backup,
 look up the partition by name in that image's GPT.
 
-The 55PUS8108/12 backup also preserves display identification data (EDID)
-in `nvm_dat`. Of four regions examined, three contained a 128-byte block
-with the standard EDID header and a valid checksum. The fourth contained
-only zeros. Their mapping to HDMI inputs and the effect of a restore on HDMI
-operation remain **OPEN**.
+### Which EDID blocks does the firmware read?
+
+**VERIFIED offline.** The display identification data (EDID) backup
+routine in `libutlt.so` requests types 1, 2 and 7, in that order.
+The firmware's lookup table maps these types to byte offsets
+`0x2400`, `0x2500` and `0x2600` from the start of
+`nvm_dat`, respectively. Each 256-byte region in the saved image begins
+with a 128-byte EDID block with the standard header and a valid checksum.
+
+The fourth region examined, at `0x2700`, was all zeros. The backup routine
+skips that region, so the zeros alone do not indicate a missing export block.
+The mapping to physical HDMI inputs, a live export and HDMI operation
+after a restore remain **OPEN**.
+
+### Does a zero-byte Ambilight marker indicate a damaged backup?
+
+**VERIFIED offline.** The saved GPT places `apdat` at partition 28 on
+this unit. The firmware's `install_fpga.sh` checks whether
+`/mtd_rwarea/install_ambi_driver` exists before loading the Ambilight
+drivers. The check uses the presence of the file alone.
+
+**VERIFIED in a VM.** A read-only mount of the saved `apdat` filesystem
+with journal replay disabled showed `install_ambi_driver` at its root as
+a regular zero-byte file. An empty file satisfies this presence check.
+Driver loading on the TV and Ambilight operation after a restore remain
+**OPEN**.

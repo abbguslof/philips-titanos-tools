@@ -13,6 +13,9 @@ exclude_docs: |
   payloads/**/*.md
   tools/**/*.md
 
+extra_css:
+  - stylesheets/extra.css
+
 theme:
   name: material
   language: en

@@ -15,11 +15,11 @@ The stock browser and UI keep running behind it. Volume, Source, the settings
 menu, Netflix, and live TV stay the TV's own. Pressing Home twice opens the
 stock home.
 
-If you want a finished local home, phone remote, and Apple Home without writing
-one, use [FreeTitan](https://github.com/abbguslof/freetitan). The same
-maintainer runs it as a separate sister project on top of this toolkit's root
-and persistence path. You can still use this guide and the example pages to
-build your own launcher page or a different launcher.
+If you want a prebuilt local home, phone remote, and Apple Home without
+writing one, use [FreeTitan](https://github.com/abbguslof/freetitan). It is an
+experimental sister project from the same maintainer, built on this toolkit's
+root and persistence path. You can still use this guide and the example pages
+to build your own launcher page or a different launcher.
 
 ## The page
 

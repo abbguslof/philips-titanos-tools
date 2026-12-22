@@ -26,7 +26,7 @@
 | Get a root shell from a cold boot | [USB autoroot](docs/guides/usb-autoroot.md) |
 | Keep root after a reboot | [Persistent root](docs/guides/persistent-root.md) |
 | Make a web page the TV's home screen | [Make your own launcher](docs/guides/custom-launcher.md) |
-| Install a ready-made local home and phone remote | [FreeTitan](https://github.com/abbguslof/freetitan) |
+| Install FreeTitan for a local home and phone remote | [FreeTitan](https://github.com/abbguslof/freetitan) |
 | Inspect or extract firmware | [Firmware extraction](docs/guides/firmware-extraction.md) |
 | Remove root and return to stock | [Restore to stock](docs/guides/restore-to-stock.md) |
 | See what is proven and what is dead | [Verified findings and dead ends](docs/research/12-verified-findings-and-dead-ends.md) |
@@ -58,8 +58,8 @@ It is built for owners, repair techs, and reverse engineers who want to inspect 
 | This repo is | This repo is not |
 | :--- | :--- |
 | A reproducible research repo for a TV you own: firmware parsing, boot-chain notes, NVM/channel-map tooling, a USB root path verified on `55PUS8000/12`, and a persistent root hook. | A remote exploit, a cloud bypass for third-party devices, or a vendor firmware mirror. |
-| A local-control toolkit: JointSpace, Ambilight `expert` mode, SAM export/import, and the `:2323` root shell. | A custom OS. Product work lives in [FreeTitan](https://github.com/abbguslof/freetitan). |
-| A WPE WebKit launcher harness: `titan-render`, a page backend, OpenCDM over the stock Widevine CDM, and example home pages. | A finished launcher product. The toolkit provides the building blocks; [FreeTitan](https://github.com/abbguslof/freetitan) provides the local home, remote, and setup. |
+| A local-control toolkit: JointSpace, Ambilight `expert` mode, SAM export/import, and the `:2323` root shell. | A custom OS. The experimental product layer lives in [FreeTitan](https://github.com/abbguslof/freetitan). |
+| A WPE WebKit launcher harness: `titan-render`, a page backend, OpenCDM over the stock Widevine CDM, and example home pages. | A finished launcher product. The toolkit provides the building blocks; [FreeTitan](https://github.com/abbguslof/freetitan) is the experimental product layer with the local home, remote, and setup. |
 | A physical-access path: USB stick + cold boot, with a documented restore. | A no-risk modification. Read the safety and restore notes first. |
 
 ## Model support
@@ -257,9 +257,9 @@ Once you have `uid=0`, you can inspect the live system, back up and verify NVM/E
 | [Runtime NFSB bypass](docs/research/17-runtime-nfsb-squashfs.md) | Mount the inner SquashFS read-only without the NFSB verifier |
 | [Glossary](docs/reference/glossary.md) | Canonical terms, including the two different `boot0`s |
 
-## Proof, not screenshots
+## Hardware evidence
 
-Hardware claims link to redacted logs, hashes, or short captures under [`evidence/`](evidence/README.md). Terminal output stays copyable and searchable, which makes it better proof than a screenshot. The diagram above and the command blocks are the useful visuals.
+Hardware claims link to redacted logs, hashes, or short captures under [`evidence/`](evidence/README.md). Terminal output stays copyable and searchable. The diagram above and the command blocks show the path without screenshots.
 
 ## Safety and legal
 
@@ -273,21 +273,22 @@ Hardware claims link to redacted logs, hashes, or short captures under [`evidenc
 
 This project is independent research and is not affiliated with or endorsed by Philips, TP Vision, Novatek, or WhaleTV. Trademarks remain the property of their owners. Original code and documentation are MIT licensed. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Custom launcher and FreeTitan
+## FreeTitan and the toolkit
 
-The toolkit includes the pieces for a custom home page on WPE WebKit: a Buildroot
-recipe, `titan-render`, a direct Wayland backend, remote input, TV settings, and
-the OpenCDM shim for Widevine. Start with [Make your own
-launcher](docs/guides/custom-launcher.md), or read the [WPE WebKit Buildroot
-recipe](docs/guides/wpe-webkit-buildroot.md).
+The toolkit and [FreeTitan](https://github.com/abbguslof/freetitan) are sister
+projects from the same maintainer. The toolkit owns root, persistence,
+recovery, firmware research, and the launcher building blocks: `titan-shell`,
+WPE WebKit, `titan-render`, and OpenCDM. FreeTitan is the experimental product
+layer: the local home, setup wizard, phone remote, Apple Home bridge, app
+catalog, and custom UI.
 
-[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made product
-layer from the same maintainer. It runs a local home, first-run setup, phone
-remote, Apple Home, and app launchers without the cloud dashboard. It builds on
-this toolkit's root path and static BusyBox, and it stays a separate sister
-project. Use FreeTitan if you want a finished local home. Use this toolkit's
-launcher guide and examples if you want to build your own page or a different
-launcher.
+FreeTitan uses this toolkit's root path and static BusyBox and stays a separate
+repo. Use FreeTitan for the experimental product layer, or use the toolkit's
+[Make your own launcher](docs/guides/custom-launcher.md) guide and the
+[WPE WebKit Buildroot recipe](docs/guides/wpe-webkit-buildroot.md) to build
+your own page or launcher. Send FreeTitan Home, server, setup, and app
+reports to FreeTitan. Keep root, persistence, recovery, and firmware reports
+here.
 
 ## Tests
 

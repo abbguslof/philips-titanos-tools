@@ -25,7 +25,7 @@ Novatek NT72690.**
 | Get a root shell from a cold boot | [USB autoroot](guides/usb-autoroot.md) |
 | Keep root after a reboot | [Persistent root](guides/persistent-root.md) |
 | Make a web page the TV's home screen | [Make your own launcher](guides/custom-launcher.md) |
-| Install a ready-made local home and phone remote | [FreeTitan](https://github.com/abbguslof/freetitan) |
+| Install FreeTitan for a local home and phone remote | [FreeTitan](https://github.com/abbguslof/freetitan) |
 | Remove root and return to stock | [Restore to stock](guides/restore-to-stock.md) |
 | Check whether my model is supported | [Supported models](models.md) |
 | Understand the boot chain | [Boot chain: XBoot to ATF to Linux](research/01-boot-chain-xboot-atf.md) |
@@ -87,7 +87,7 @@ If your model is missing, open a
   key remains separate and was not located.
 - [NAM/NPC `generic` shortcut local URL launch](research/60-nam-generic-shortcut-local-launch-2026-12-14.md):
   a local ARMHF client registers with `libnam.so` and opens a URL in the
-  resident `nbrowser` PID; verified at runtime on the replacement lab board
+  resident `nbrowser` PID; verified at runtime on the lab board
   (state `1`→`3`, same PID, local GET). Repeat launch while state `3` fails.
 - [Novatek native video: HDR0, rect-clip, decoder ownership](research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md):
   native OMX playback facts, 48-byte HDR metadata, window/crop control and
@@ -161,19 +161,21 @@ If your model is missing, open a
   switch to slot 0 is TESTED-NEGATIVE; the old slot 1 is licensed; the recovery
   is the p9/`EXT_CSD`.
 
-## Custom launcher and FreeTitan
+## FreeTitan and the toolkit
 
-The toolkit ships the building blocks for a custom home page on WPE WebKit: the
-[WPE WebKit Buildroot recipe](guides/wpe-webkit-buildroot.md), `titan-render`,
-a direct Wayland backend, remote input, TV settings, and the OpenCDM shim.
-Read [Make your own launcher](guides/custom-launcher.md) to build a page.
+The toolkit and [FreeTitan](https://github.com/abbguslof/freetitan) are sister
+projects from the same maintainer. The toolkit owns root, persistence,
+recovery, firmware research, and the launcher building blocks: `titan-shell`,
+WPE WebKit, `titan-render`, and OpenCDM. FreeTitan is the experimental product
+layer: the local home, setup wizard, phone remote, Apple Home bridge, app
+catalog, and custom UI.
 
-[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made product
-layer from the same maintainer: local home, first-run setup, phone remote,
-Apple Home, and app launchers. It uses this toolkit's root path and static
-BusyBox as a separate sister project. Choose FreeTitan for a finished local
-home, or use the toolkit's launcher guide and examples to build your own page
-or launcher.
+FreeTitan uses this toolkit's root path and static BusyBox and stays a separate
+repo. Use FreeTitan for the experimental product layer, or use the toolkit's
+[Make your own launcher](guides/custom-launcher.md) guide and the
+[WPE WebKit Buildroot recipe](guides/wpe-webkit-buildroot.md) to build your own
+page or launcher. Send FreeTitan Home, server, setup, and app reports to
+FreeTitan. Keep root, persistence, recovery, and firmware reports here.
 
 ## Documentation
 

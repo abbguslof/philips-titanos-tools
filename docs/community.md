@@ -35,8 +35,8 @@ The verified path is the `55PUS8000/12`. Other models are external reports.
 A report on one build does not prove another build. The project can help you
 read the evidence, not promise a root path on an untested unit.
 
-[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made local
-home, phone remote, Apple Home, and setup layer from the same maintainer.
-Report its product bugs and setup questions in the FreeTitan repository. Keep
-root, persistence, recovery, firmware research, WPE build recipes, and
-`titan-shell` page issues here.
+[FreeTitan](https://github.com/abbguslof/freetitan) is the experimental
+product layer from the same maintainer: local home, phone remote, Apple Home,
+setup wizard, and custom UI. Report its product bugs and setup questions in
+the FreeTitan repository. Keep root, persistence, recovery, firmware research,
+WPE build recipes, and `titan-shell` page issues here.

@@ -16,7 +16,7 @@ only runtime dependency is `requests` (used by the JointSpace client).
 
 ## Community
 
-Use [GitHub Discussions](https://github.com/abbguslof/philips-titanos-tools/discussions) for questions, model reports, ideas, and show-and-tell. Use [issues](https://github.com/abbguslof/philips-titanos-tools/issues/new/choose) for reproducible bugs and formal field reports.
+Use [GitHub Discussions](https://github.com/abbguslof/philips-titanos-tools/discussions) for questions, model reports, ideas, and show-and-tell. Use [issues](https://github.com/abbguslof/philips-titanos-tools/issues/new/choose) for reproducible bugs and formal field reports. Send FreeTitan Home, server, setup, and app issues to the [FreeTitan repository](https://github.com/abbguslof/freetitan/issues/new/choose).
 
 ## Security
 

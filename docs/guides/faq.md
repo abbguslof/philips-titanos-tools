@@ -50,12 +50,13 @@ is not a family fact.
 
 ## What is FreeTitan?
 
-[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made local
-home, phone remote, Apple Home, and setup layer for a rooted Titan OS TV. The
-same maintainer runs it as a separate sister project on top of this toolkit's
-root path and static BusyBox. The toolkit keeps the research, root path, and
-WPE launcher building blocks so you can build your own page or a different
-launcher.
+[FreeTitan](https://github.com/abbguslof/freetitan) is the experimental
+product layer for a rooted Titan OS TV: local home, phone remote, Apple Home,
+setup wizard, and custom UI. The same maintainer runs it as a separate sister
+project on top of this toolkit's root path and static BusyBox. The toolkit
+keeps the research, root path, and WPE launcher building blocks so you can
+build your own page or a different launcher. Report FreeTitan Home, server,
+setup, and app issues in the FreeTitan repository.
 
 ## Why not a custom OS?
 

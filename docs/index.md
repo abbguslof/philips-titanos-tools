@@ -10,7 +10,7 @@ Novatek NT72690.**
 [Read the deep roadmap](research/25-deep-jailbreak-roadmap.md){ .md-button }
 [Open FreeTitan](https://github.com/abbguslof/freetitan){ .md-button }
 
-**Verified on `55PUS8000/12` · 130 tests · release `0.4.31`**
+**Verified on `55PUS8000/12` · 130 tests · release `0.4.30`**
 
 !!! warning "Scope"
     This is an owner-authorized repository for TVs you own. The tested root

@@ -2,8 +2,9 @@
 
 Canonical numbers for the tested `55PUS8000/12`. `mmcblk0` is 7,634,944 KiB
 with 40 user-area partitions. The two eMMC boot areas are separate devices.
-Other models may differ; confirm against your own `/proc/partitions` and
-`/proc/mounts`.
+The [`SPN25.6E LA` service manual](../research/71-spn256e-service-manual-2026-12-22.md)
+lists the 8 GB eMMC as `UE1`. Other models may differ; confirm against your
+own `/proc/partitions` and `/proc/mounts`.
 
 | Device | Name / role | Access | Notes |
 | :--- | :--- | :--- | :--- |

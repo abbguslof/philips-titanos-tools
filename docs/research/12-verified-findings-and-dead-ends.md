@@ -1,7 +1,7 @@
 # Verified findings and dead ends
 
 One page to keep the claims honest. Tested unit: `55PUS8000/12`, chassis
-`TPA256E`/`TPN256E`, mainboard `715GD542`, firmware
+`TPA256E`/`TPN256E`, mainboard `715GD542` / `TPD.NT72690.PC762 (T)`, firmware
 `TPA256E_V056.002.236.191`. Other models may differ.
 
 ## Verified
@@ -12,6 +12,7 @@ One page to keep the claims honest. Tested unit: `55PUS8000/12`, chassis
 | Kernel command line uses `console=ttynull` and `root=/dev/mmcblk0p20`. | [v7 log](https://github.com/abbguslof/philips-titanos-tools/tree/main/evidence/usb-autoroot/v7-autoroot-successautoroot.log) |
 | 40 user partitions; root p20, pstore p36, `misc` p9, `nvm_dat` p11, `apdat` p31. | [flash layout](02-flash-layout-and-partitions.md), [partition map](../reference/partition-map.md) |
 | `mmcblk0boot0`/`boot1` are 4 MiB eMMC boot partitions holding XBoot. Vendor `boot0` is `mmcblk0p1`; `p1` `UMFG` value 0, `p2` value 1. | [UMFG slices](https://github.com/abbguslof/philips-titanos-tools/tree/main/evidence/usb-autoroot/v5-umfg-partitions) |
+| The `SPN25.6E LA` service manual confirms board `TPD.NT72690.PC762 (T)`, SoC `NT72690TBG-8C/S`, and 8 GB eMMC `UE1` on `1V8_EMMC`/`3V3_EMMC`. It has no component-level schematics, eMMC pinout, or debug pin table. | [service manual](71-spn256e-service-manual-2026-12-22.md) |
 | `TIMG` container + `PIMG` components are MD5-only; inner `NFSB` uses SHA-256 + RSA-2048; `enc=gzip` decompresses to SquashFS LZO. | [firmware format](03-firmware-container-timg-pimg-nfsb.md) |
 | `nvm_ubootdat.data` is an 8,036-byte wrapper with outer/inner IEEE CRC32 and partition ID 9; the live raw NVM variables are in `nvm_dat` (p11); SAM writes the NVM area p9 successfully. | [NVM format](04-uboot-nvm-format.md) |
 | The inner SquashFS at offset `0x1000` mounts directly with `mount -t squashfs`; the NFSB verifier runs only for the `nfsb` mount. | [runtime NFSB](17-runtime-nfsb-squashfs.md), [evidence](https://github.com/abbguslof/philips-titanos-tools/tree/main/evidence/runtime-nfsb) |
@@ -67,7 +68,7 @@ One page to keep the claims honest. Tested unit: `55PUS8000/12`, chassis
 | `TPVisionDebug.cookie` / `enable_log2usb` | **Inert** | No daemon references them on Titan OS. |
 | `BrowserIpcPluginClass` from a plain HTTP origin | **Inert** | Exposes 0 native methods outside the authorized origin. |
 | Channel-map `usr/` traversal | **OPEN** | No verified code-execution path. |
-| Hardware eMMC ISP / voltage glitch | **NOT ATTEMPTED** | High brick risk; not needed for this path. |
+| Hardware eMMC ISP / voltage glitch | **NOT ATTEMPTED** | High brick risk; not needed for this path. The service manual gives `UE1` and its rails but no pinout or full schematic ([doc 71](71-spn256e-service-manual-2026-12-22.md)). |
 | `setenforce 0` / `/sys/fs/selinux/disable` | **DEAD** | Kernel returns `EINVAL`; `/etc/selinux/config` read-only. |
 | NVM `selinux=0` / `enforcing=0` | **DEAD** | The NVM area (`nvm_dat`/p11 and the SAM wrapper) has no `bootargs`; the cmdline is in the FDT/ATF. |
 | `/sys/fs/selinux/load` of the running policy via `cat` | **DEAD** | 128 KiB chunks; `ebitmap: truncated map`. Use one `dd bs=1048576 count=1`. |

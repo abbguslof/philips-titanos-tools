@@ -171,6 +171,7 @@ Status labels: **Verified** means reproduced on a tested TV or checked against t
 | Read-only full eMMC and boot-area backup | **Verified** | [2026-11-14 backup](evidence/deep/2026-11-14-emmc-backup.md) |
 | Restore from backup (same bytes, both boot areas) | **Verified** | [2026-11-14 backup](evidence/deep/2026-11-14-emmc-backup.md) |
 | Corrupted-image restore | **Not tested** | [Recovery gate](docs/guides/recovery-gate.md) |
+| eMMC `UE1` location, supply rails, and pinout | **UE1 and `1V8_EMMC`/`3V3_EMMC` confirmed; pinout open** | [service manual note](docs/research/71-spn256e-service-manual-2026-12-22.md) |
 
 ### Research and local control
 

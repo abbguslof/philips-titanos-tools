@@ -66,7 +66,9 @@ Needed before any boot-chain write:
 
 - full eMMC image and boot-area dumps;
 - a restored, tested eMMC boot area;
-- eMMC ISP/JTAG and UART RX research;
+- eMMC ISP/JTAG and UART RX research; the `SPN25.6E LA` service manual gives
+  the eMMC designator `UE1` and its `1V8_EMMC`/`3V3_EMMC` rails, but no pinout
+  or component-level schematics ([doc 71](71-spn256e-service-manual-2026-12-22.md));
 - boot-area switching and restore;
 - a second known-good boot slot if the hardware supports it.
 

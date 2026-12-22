@@ -29,6 +29,8 @@
 - Status is **VERIFIED (service manual)** for the extracted hardware facts and
   **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. No new
   hardware test was run. Test coverage is 130 tests.
+- This entry is recorded ahead of the full release. `pyproject.toml`, the site
+  release label, and tags stay at `0.4.30` until the release is cut.
 
 ## 0.4.30 - 2026-12-22
 

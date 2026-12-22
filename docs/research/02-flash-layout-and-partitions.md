@@ -20,7 +20,9 @@ that read. See [file formats](../reference/file-formats.md#umfg-and-debug_func_l
 ## User-area partitions
 
 `mmcblk0` reports **40 partitions** and a capacity of `7634944 KiB`. The
-following are verified from the root shell:
+[`SPN25.6E LA` service manual](71-spn256e-service-manual-2026-12-22.md) lists
+an 8 GB eMMC at `UE1` for this chassis. The following are verified from the
+root shell:
 
 | Partition | Mount / role | Notes |
 | :--- | :--- | :--- |

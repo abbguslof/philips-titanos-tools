@@ -70,6 +70,10 @@ lnikauth pass !
   thermal pad, not the eMMC. The `EVA3`/`JPB` test pads, the `JTAG` (SoC), the
   HDMI labels, the `PWR UPGRADE` 12 V/GND connector, and the TCON are not the
   eMMC.
+- The [`SPN25.6E LA` service manual](71-spn256e-service-manual-2026-12-22.md)
+  confirms board `TPD.NT72690.PC762 (T)`, SoC `NT72690TBG-8C/S`, and the 8 GB
+  eMMC `UE1` on `1V8_EMMC`/`3V3_EMMC`. It has no component-level schematic,
+  eMMC pinout, or debug pin table.
 - The app-layer `nvtfw_enable_secure_boot` / `nvtfw_process_vtbl_cb` bypass
   changes only the userspace update path. It does not change the XBoot
   `lnikauth` check.
@@ -85,8 +89,11 @@ Write p9 `0x10` = `02 00 00 00`, or the live p9 image (sha256
 
 The write needs an eMMC programmer (RT809H, Easy JTAG, Medusa) through a
 BGA-153 socket or ISP adapter, or the 2026-11-14 full backup. A soldering iron
-alone cannot program the eMMC. The board can go to a shop; the p9 image and the
-two values are the whole brief.
+alone cannot program the eMMC. The service manual identifies the eMMC as `UE1`
+and its supply rails, but has no eMMC pinout; ISP wiring still needs a full
+schematic/boardview or physical probing
+([doc 71](71-spn256e-service-manual-2026-12-22.md)). The board can go to a
+shop; the p9 image and the two values are the whole brief.
 
 The live p9 image, the full backup, and the board photos stay local. The board
 photos contain serials and QR codes; they are not committed.

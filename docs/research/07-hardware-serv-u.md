@@ -19,6 +19,10 @@ next to the 3.5 mm jack on the I/O cluster. It provides **no VCC**:
 - Pin 1 measured **3.3 V DC** to GND while powered idle. That proves the line is
   electrically live, not that the software consumes bytes.
 
+The [`SPN25.6E LA` service manual](71-spn256e-service-manual-2026-12-22.md)
+shows UART in the system block diagram but gives no connector pinout or
+debug-pin table. The measured pinout above remains the source.
+
 ## Raspberry Pi bridge
 
 A Pi Zero 2 W works as a stable 3.3 V bridge. Disable Bluetooth so `serial0`

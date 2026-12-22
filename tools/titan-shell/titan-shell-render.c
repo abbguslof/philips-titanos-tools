@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <time.h>
 #include <unistd.h>
 #include <dlfcn.h>
 #include <sched.h>
@@ -32,6 +33,7 @@
 #include "namkeys.h"
 #include "titan-keymap.h"
 #include "namapps.h"
+#include "settings.h"
 
 /* Opaque types */
 typedef void GMainLoop;
@@ -202,9 +204,22 @@ static int visibility_toggle_cb(void *data) {
 static int g_phi_host;
 static void phi_host_push_state(void);
 
+/* The page that is showing is the home page. Not the same as asking for the view's address: that is
+ * already the next page's while a page is still loading. */
+static int g_home_committed;
+static int page_is_home_origin(void);
+static void set_page_width(int width);
 static void on_load_changed(WebKitWebView *v, int event, void *data) {
     (void)v; (void)data;
     printf("  [load-changed] event=%d (%s)  frames=%d\n", event, load_event_name(event), g_frame_count);
+    /* The address is asked for when a load starts or is redirected. At COMMITTED it can already be
+     * that of the next page, if Home was pressed in between. */
+    static int coming_home;
+    if (event == 0 /* STARTED */ || event == 1 /* REDIRECTED */) coming_home = page_is_home_origin();
+    if (event == 2 /* COMMITTED */) {
+        g_home_committed = coming_home;
+        if (g_home_committed) set_page_width(1920);
+    }
     if (g_phi_host && (event == 2 /* COMMITTED */ || event == 3 /* FINISHED */))
         phi_host_push_state();
     /* M3.3 debugging aid, off unless asked for: it hides the view for three
@@ -226,9 +241,22 @@ static void on_load_failed(WebKitWebView *v, int event, char *uri, void *err, vo
     printf("  [load-failed] event=%d uri=%s err=%s\n", event, uri ? uri : "?", msg);
 }
 
+static unsigned g_web_deaths;
 static void on_web_process_terminated(WebKitWebView *v, int reason, void *data) {
     (void)v; (void)data;
     printf("  [web-process-terminated] reason=%d\n", reason);
+    /* One dead page (a heavy web app, say): back to the home page. A second within a minute: give
+     * up without the "[done]" line, so that the slot script counts a failed start. */
+    g_web_deaths++;
+    static time_t last;
+    time_t now = time(NULL);
+    if (!g_home_url || !webkit_web_view_load_uri || (last && now - last < 60)) {
+        printf("  [shell] the web process keeps ending, giving up\n");
+        fflush(stdout);
+        _exit(3);
+    }
+    last = now;
+    webkit_web_view_load_uri(v, g_home_url);
 }
 
 static void on_title_changed(WebKitWebView *v, void *pspec, void *data) {
@@ -411,6 +439,7 @@ static void on_frame_displayed(WebKitWebView *v, void *data) {
 /* TITAN_RENDER_NAM_APP=<nvt.app.ini name>: the remote through appmgr (input/namkeys.c).
  * Keys go to the page as WPE keyboard events; EXIT gives the foreground back;
  * BACKGROUND or KILL from appmgr ends the run, so libmali's window goes away. */
+static void run_in_page(const char *script);
 static int on_nam_readable(int fd, int condition, void *data) {
     (void)fd; (void)data;
     struct namkeys_event ev;
@@ -447,6 +476,7 @@ static int on_nam_readable(int fd, int condition, void *data) {
                         webkit_web_view_load_uri(g_view, g_home_url);
                     } else {
                         printf("  [appmgr] Home while in front: already on the home page\n");
+                        run_in_page("window.titanShell&&titanShell.onHome&&titanShell.onHome()");
                     }
                 }
                 g_nam_foreground = 1;
@@ -512,8 +542,20 @@ static size_t origin_length(const char *url) {
 
 static int page_is_home_origin(void) {
     const char *now = (g_view && webkit_web_view_get_uri) ? webkit_web_view_get_uri(g_view) : NULL;
+    if (!now || !g_home_url) return 0;
+    if (!strncmp(g_home_url, "file:", 5)) { /* no host to compare: only the home page itself */
+        size_t len = strcspn(g_home_url, "?#");
+        return strcspn(now, "?#") == len && strncmp(now, g_home_url, len) == 0;
+    }
     size_t n = origin_length(g_home_url);
-    return now && n && origin_length(now) == n && strncmp(now, g_home_url, n) == 0;
+    return n && origin_length(now) == n && strncmp(now, g_home_url, n) == 0;
+}
+
+/* Pages built for a 1280x720 screen are shown enlarged; everything else at its own size. */
+static void (*webkit_web_view_set_zoom_level_p)(WebKitWebView*, double) = NULL;
+static void set_page_width(int width) {
+    if (g_view && webkit_web_view_set_zoom_level_p)
+        webkit_web_view_set_zoom_level_p(g_view, width == 1280 ? 1.5 : 1.0);
 }
 
 /* Marker for the Home hook in the TV's UI page (titan-home.js): an app was started from the shell,
@@ -537,6 +579,35 @@ static void run_in_page(const char *script) {
         webkit_web_view_run_javascript_p(g_view, script, NULL, NULL, NULL);
 }
 
+/* An app that never came to the front: without this the old marker would hide the next start. */
+static unsigned g_launch_count;
+static int launch_timed_out(void *data) {
+    if ((unsigned)(size_t)data == g_launch_count && unlink(LAUNCHED_APP_MARKER) == 0)
+        printf("  [shell] still in front 30 s after starting an app: marker removed\n");
+    return 0;
+}
+
+/* The home page has drawn and is still alive: this start worked (see the slot script). */
+static int home_is_ok(void *data) {
+    const char *file = getenv("TITAN_RENDER_OK_FILE");
+    if ((unsigned)(size_t)data != g_web_deaths) return 0; /* it has died since */
+    if (file && *file && g_frame_count > 0 && unlink(file) == 0)
+        printf("  [shell] the home page works: failed-start count cleared\n");
+    return 0;
+}
+
+/* TV settings (settings.c). The answer comes on another thread and is handed to the page on this one. */
+static int settings_to_page(void *text) {
+    if (g_home_committed) run_in_page(text);
+    free(text);
+    return 0;
+}
+static void on_settings_answer(unsigned id, const char *status, const char *values) {
+    char *script = NULL;
+    if (asprintf(&script, "window.titanShell&&titanShell.onSettings&&titanShell.onSettings(%u,\"%s\",\"%s\")", id, status, values) > 0 && g_timeout_add)
+        g_timeout_add(0, settings_to_page, script);
+}
+
 static void on_script_message(void *manager, void *js_result, void *data) {
     (void)manager; (void)data;
     if (!webkit_javascript_result_get_js_value_p || !jsc_value_is_string_p || !jsc_value_to_string_p) return;
@@ -545,7 +616,7 @@ static void on_script_message(void *manager, void *js_result, void *data) {
     char *message = jsc_value_to_string_p(value);
     if (!message) return;
     char script[1024];
-    if (!page_is_home_origin()) {
+    if (!g_home_committed) {
         printf("  [shell] message from a page outside the home origin ignored\n");
     } else if (!strcmp(message, "apps?")) {
         size_t used = (size_t)snprintf(script, sizeof script, "window.titanShell&&titanShell.onApps&&titanShell.onApps({");
@@ -572,12 +643,29 @@ static void on_script_message(void *manager, void *js_result, void *data) {
             if (marker) { fprintf(marker, "%s\n", app); fclose(marker); }
             else printf("  [shell] cannot write %s: %s\n", LAUNCHED_APP_MARKER, strerror(errno));
             rc = namapps_switch_on(app, "");
+            g_launch_count++;
             if (rc != 0) unlink(LAUNCHED_APP_MARKER);
+            else if (g_timeout_add) g_timeout_add(30000, launch_timed_out, (void*)(size_t)g_launch_count);
             printf("  [shell] switch on %s -> %d\n", app, rc);
             snprintf(script, sizeof script, "window.titanShell&&titanShell.onLaunch&&titanShell.onLaunch(\"%s\",%d)", app, rc);
             run_in_page(script);
         } else {
             printf("  [shell] launch request for an app that is not in TITAN_RENDER_APPS ignored\n");
+        }
+    } else if (!strncmp(message, "set:", 4)) { /* "set:<name>:<value>", or "set:get:0" to read them all */
+        char name[32];
+        int value, end = 0, id = 0;
+        if (sscanf(message + 4, "%31[a-z_]:%d%n", name, &value, &end) == 2 && !message[4 + end]) id = settings_send(name, value);
+        snprintf(script, sizeof script, "window.titanShell&&titanShell.onSent&&titanShell.onSent(%d)", id);
+        run_in_page(script);
+    } else if (!strcmp(message, "ready")) {
+        if (g_timeout_add) g_timeout_add(5000, home_is_ok, (void*)(size_t)g_web_deaths);
+    } else if (!strncmp(message, "open:720p:http", 14) || !strncmp(message, "open:1080p:http", 15)) {
+        const char *url = strchr(message + 5, ':') + 1;
+        if (!strncmp(url, "https://", 8) || !strncmp(url, "http://", 7)) {
+            printf("  [shell] opening a web app (%.*s)\n", (int)origin_length(url), url);
+            set_page_width(message[5] == '7' ? 1280 : 1920);
+            webkit_web_view_load_uri(g_view, url);
         }
     } else {
         printf("  [shell] unknown message ignored\n");
@@ -1261,6 +1349,12 @@ int main(int argc, char **argv) {
             (GCallback)on_permission_request, NULL, NULL, 0);
         printf("  [signals] load-changed/load-failed/web-process-terminated/notify::title/permission-request connected\n");
 
+        if (getenv("TITAN_RENDER_MUTED")) { /* tests */
+            void (*mute)(WebKitWebView*, int) = (void (*)(WebKitWebView*, int))dlsym(libwk, "webkit_web_view_set_is_muted");
+            if (mute) mute(view, 1);
+            printf("  [shell] muted: %s\n", mute ? "yes" : "NO");
+        }
+
         /* TITAN_RENDER_APPS=<name,name,...>: let the home page ask the app manager about these
          * apps and switch them on (see on_script_message). */
         const char *apps_env = getenv("TITAN_RENDER_APPS");
@@ -1271,13 +1365,16 @@ int main(int argc, char **argv) {
         jsc_value_to_string_p = (char *(*)(void*))dlsym(libwk, "jsc_value_to_string");
         webkit_web_view_run_javascript_p = (void (*)(WebKitWebView*, const char*, void*, void*, void*))dlsym(libwk, "webkit_web_view_run_javascript");
         g_free_p = (void (*)(void*))dlsym(glib, "g_free");
-        unlink(LAUNCHED_APP_MARKER); /* a new shell: any app started from the last one is over */
+        webkit_web_view_set_zoom_level_p = (void (*)(WebKitWebView*, double))dlsym(libwk, "webkit_web_view_set_zoom_level");
+        if (getenv("TITAN_RENDER_NAM_APP")) unlink(LAUNCHED_APP_MARKER); /* a new shell: any app started from the last one is over */
         if (apps_env && *apps_env && strlen(apps_env) < sizeof g_apps - 3 && get_manager && register_handler
             && namapps_init("/mtd_apexe/board/lib/nlib/libnam.so", "/mtd_apexe/board/lib/nlib/libnpc.so") == 0) {
             snprintf(g_apps, sizeof g_apps, ",%s,", apps_env);
             void *manager = get_manager(view);
             if (manager && register_handler(manager, "titan")) {
                 g_signal_connect_data(manager, "script-message-received::titan", (GCallback)on_script_message, NULL, NULL, 0);
+                const char *token = getenv("TITAN_RENDER_SETTINGS_TOKEN");
+                if (token) printf("  [shell] TV settings channel: %s\n", settings_start(token, 28471, on_settings_answer) == 0 ? "on" : "off");
                 printf("  [shell] the home page may switch on: %s\n", apps_env);
             }
         }
@@ -1308,6 +1405,16 @@ int main(int argc, char **argv) {
         void *script = ucm ? webkit_user_script_new(back_js, 1 /* TOP_FRAME */, 0 /* AT_DOCUMENT_START */, NULL, NULL) : NULL;
         if (script) webkit_user_content_manager_add_script(ucm, script);
         printf("  [shell] Back goes to the previous page: %s\n", script ? "on" : "off");
+        /* Names for the remote's keys that TV browsers define and some TV apps count on. The numbers are
+         * the ones WebKit gives our keys (see titan-keymap.c). */
+        static const char key_names[] =
+            "(function () { var k = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 166, PLAY: 250, PAUSE: 19, STOP: 178,"
+            "  FAST_FWD: 228, REWIND: 227, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406, PAGE_UP: 33, PAGE_DOWN: 34 }, n;"
+            "  for (n = 0; n < 10; n++) k[n] = 48 + n;"
+            "  for (n in k) if (!('VK_' + n in window)) window['VK_' + n] = k[n];"
+            "})();";
+        script = ucm ? webkit_user_script_new(key_names, 0 /* ALL_FRAMES */, 0 /* AT_DOCUMENT_START */, NULL, NULL) : NULL;
+        if (script) webkit_user_content_manager_add_script(ucm, script);
     }
 
     g_home_url = test_url;

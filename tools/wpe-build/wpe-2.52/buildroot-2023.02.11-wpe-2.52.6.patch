@@ -1,0 +1,1551 @@
+diff --git a/configs/tpn256e_wpe252_defconfig b/configs/tpn256e_wpe252_defconfig
+new file mode 100644
+index 00000000..5e19df92
+--- /dev/null
++++ b/configs/tpn256e_wpe252_defconfig
+@@ -0,0 +1,33 @@
++BR2_arm=y
++BR2_cortex_a53=y
++BR2_ARM_FPU_NEON_FP_ARMV8=y
++BR2_ARM_INSTRUCTIONS_THUMB2=y
++BR2_GCC_VERSION_12_X=y
++BR2_TOOLCHAIN_BUILDROOT_CXX=y
++BR2_JLEVEL=16
++BR2_INIT_NONE=y
++# BR2_PACKAGE_BUSYBOX is not set
++BR2_PACKAGE_FFMPEG_EXTRACONF="--enable-neon"
++BR2_PACKAGE_GST1_PLUGINS_BASE_PLUGIN_GIO=y
++BR2_PACKAGE_GST1_PLUGINS_BASE_PLUGIN_OGG=y
++BR2_PACKAGE_GST1_PLUGINS_BASE_PLUGIN_VORBIS=y
++BR2_PACKAGE_GST1_PLUGINS_BASE_LIB_OPENGL=y
++BR2_PACKAGE_GST1_PLUGINS_GOOD_PLUGIN_AUDIOPARSERS=y
++BR2_PACKAGE_GST1_PLUGINS_GOOD_PLUGIN_ID3DEMUX=y
++BR2_PACKAGE_GST1_PLUGINS_GOOD_PLUGIN_INTERLEAVE=y
++BR2_PACKAGE_GST1_PLUGINS_BAD_PLUGIN_VIDEOPARSERS=y
++BR2_PACKAGE_GDB=y
++BR2_PACKAGE_GDB_SERVER=y
++BR2_PACKAGE_GDB_DEBUGGER=y
++BR2_PACKAGE_GDB_TUI=y
++BR2_PACKAGE_MESA3D=y
++BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_SWRAST=y
++BR2_PACKAGE_MESA3D_OPENGL_EGL=y
++BR2_PACKAGE_MESA3D_OPENGL_ES=y
++BR2_PACKAGE_CAIRO=y
++BR2_PACKAGE_CAIRO_PNG=y
++BR2_PACKAGE_OPENJPEG=y
++BR2_PACKAGE_WPEWEBKIT=y
++BR2_PACKAGE_WPEWEBKIT_MULTIMEDIA=y
++BR2_PACKAGE_WPEWEBKIT_MEDIA_STREAM=y
++BR2_PACKAGE_LIBSOUP3_SSL=y
+diff --git a/package/Config.in b/package/Config.in
+index e9e8d93d..8663f7fd 100644
+--- a/package/Config.in
++++ b/package/Config.in
+@@ -1943,6 +1943,7 @@ menu "Networking"
+ 	source "package/libshout/Config.in"
+ 	source "package/libsocketcan/Config.in"
+ 	source "package/libsoup/Config.in"
++	source "package/libsoup3/Config.in"
+ 	source "package/libsrtp/Config.in"
+ 	source "package/libstrophe/Config.in"
+ 	source "package/libteam/Config.in"
+diff --git a/package/gnutls/gnutls.mk b/package/gnutls/gnutls.mk
+index 8a4f3345..31691a3b 100644
+--- a/package/gnutls/gnutls.mk
++++ b/package/gnutls/gnutls.mk
+@@ -112,12 +112,10 @@ else
+ GNUTLS_CONF_OPTS += --without-libzstd
+ endif
+ 
+-# Provide a default CA cert location
+-ifeq ($(BR2_PACKAGE_P11_KIT),y)
+-GNUTLS_CONF_OPTS += --with-default-trust-store-pkcs11=pkcs11:model=p11-kit-trust
+-else ifeq ($(BR2_PACKAGE_CA_CERTIFICATES),y)
+-GNUTLS_CONF_OPTS += --with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt
+-endif
++# TPN256E: trust the CA bundle the firmware ships on its read-only partition.
++# The WPE runtime tarball carries neither a p11-kit trust module nor the
++# ca-certificates package.
++GNUTLS_CONF_OPTS += --with-default-trust-store-file=/mtd_apexe/board/bin/cacert.pem
+ 
+ ifeq ($(BR2_TOOLCHAIN_HAS_LIBATOMIC),y)
+ GNUTLS_LIBS += -latomic
+diff --git a/package/libsoup3/Config.in b/package/libsoup3/Config.in
+new file mode 100644
+index 00000000..d3a18ff0
+--- /dev/null
++++ b/package/libsoup3/Config.in
+@@ -0,0 +1,34 @@
++config BR2_PACKAGE_LIBSOUP3
++	bool "libsoup3"
++	depends on BR2_USE_WCHAR # glib2, libpsl
++	depends on BR2_TOOLCHAIN_HAS_THREADS # glib2
++	depends on BR2_USE_MMU # glib2
++	select BR2_PACKAGE_LIBGLIB2
++	select BR2_PACKAGE_LIBPSL
++	select BR2_PACKAGE_NGHTTP2
++	select BR2_PACKAGE_SQLITE
++	help
++	  libsoup3 is an HTTP client/server library. It uses GObject
++	  and the GLib main loop, to integrate well with GNOME
++	  applications.
++
++	  https://gitlab.gnome.org/GNOME/libsoup
++
++if BR2_PACKAGE_LIBSOUP3
++
++config BR2_PACKAGE_LIBSOUP3_SSL
++	bool "https support"
++	depends on !BR2_STATIC_LIBS # glib-networking, gnutls
++	select BR2_PACKAGE_GLIB_NETWORKING # runtime
++	select BR2_PACKAGE_GNUTLS # runtime
++	help
++	  Enable HTTPS (SSL) support.
++
++comment "libsoup3 https support needs a toolchain w/ dynamic library"
++	depends on BR2_STATIC_LIBS
++
++endif
++
++comment "libsoup3 needs a toolchain w/ wchar, threads"
++	depends on BR2_USE_MMU
++	depends on !BR2_USE_WCHAR || !BR2_TOOLCHAIN_HAS_THREADS
+diff --git a/package/libsoup3/libsoup3.hash b/package/libsoup3/libsoup3.hash
+new file mode 100644
+index 00000000..588390b9
+--- /dev/null
++++ b/package/libsoup3/libsoup3.hash
+@@ -0,0 +1,4 @@
++# From https://download.gnome.org/sources/libsoup/3.7/libsoup-3.7.3.sha256sum
++sha256  4e6a67fb8ff1376577afc24a26c842a347b0034eabf71ef13d0382b1c5bc05e7  libsoup-3.7.3.tar.xz
++# Locally calculated
++sha256  b7993225104d90ddd8024fd838faf300bea5e83d91203eab98e29512acebd69c  COPYING
+diff --git a/package/libsoup3/libsoup3.mk b/package/libsoup3/libsoup3.mk
+new file mode 100644
+index 00000000..a850fbaa
+--- /dev/null
++++ b/package/libsoup3/libsoup3.mk
+@@ -0,0 +1,61 @@
++################################################################################
++#
++# libsoup3
++#
++################################################################################
++
++LIBSOUP3_VERSION_MAJOR = 3.7
++LIBSOUP3_VERSION = $(LIBSOUP3_VERSION_MAJOR).3
++LIBSOUP3_SOURCE = libsoup-$(LIBSOUP3_VERSION).tar.xz
++LIBSOUP3_SITE = https://download.gnome.org/sources/libsoup/$(LIBSOUP3_VERSION_MAJOR)
++LIBSOUP3_LICENSE = LGPL-2.0+
++LIBSOUP3_LICENSE_FILES = COPYING
++LIBSOUP3_CPE_ID_VENDOR = gnome
++LIBSOUP3_INSTALL_STAGING = YES
++LIBSOUP3_DEPENDENCIES = \
++	host-intltool \
++	host-libglib2 \
++	host-pkgconf \
++	libglib2 \
++	libpsl \
++	nghttp2 \
++	sqlite \
++	$(TARGET_NLS_DEPENDENCIES)
++
++LIBSOUP3_LDFLAGS = $(TARGET_LDFLAGS) $(TARGET_NLS_LIBS)
++
++LIBSOUP3_CONF_OPTS = \
++	-Dntlm=disabled \
++	-Dsysprof=disabled \
++	-Dtests=false \
++	-Dtls_check=false
++
++ifeq ($(BR2_PACKAGE_BROTLI),y)
++LIBSOUP3_CONF_OPTS += -Dbrotli=enabled
++LIBSOUP3_DEPENDENCIES += brotli
++else
++LIBSOUP3_CONF_OPTS += -Dbrotli=disabled
++endif
++
++ifeq ($(BR2_PACKAGE_GOBJECT_INTROSPECTION),y)
++LIBSOUP3_CONF_OPTS += -Dintrospection=enabled -Dvapi=enabled
++LIBSOUP3_DEPENDENCIES += host-vala gobject-introspection
++else
++LIBSOUP3_CONF_OPTS += -Dintrospection=disabled -Dvapi=disabled
++endif
++
++ifeq ($(BR2_PACKAGE_LIBKRB5),y)
++LIBSOUP3_CONF_OPTS += -Dgssapi=enabled
++LIBSOUP3_DEPENDENCIES += libkrb5
++else
++LIBSOUP3_CONF_OPTS += -Dgssapi=disabled
++endif
++
++ifeq ($(BR2_PACKAGE_ZSTD),y)
++LIBSOUP3_CONF_OPTS += -Dzstd=enabled
++LIBSOUP3_DEPENDENCIES += zstd
++else
++LIBSOUP3_CONF_OPTS += -Dzstd=disabled
++endif
++
++$(eval $(meson-package))
+diff --git a/package/libwpe/libwpe.hash b/package/libwpe/libwpe.hash
+index 28b7685b..1c88105e 100644
+--- a/package/libwpe/libwpe.hash
++++ b/package/libwpe/libwpe.hash
+@@ -1,7 +1,7 @@
+-# From https://wpewebkit.org/releases/libwpe-1.14.0.tar.xz.sums
+-md5  f9737912975f979f9e4e01eec174a271  libwpe-1.14.0.tar.xz
+-sha1  7a5d51c99254fc14ffcbcca9e8550cc7940fe871  libwpe-1.14.0.tar.xz
+-sha256  c073305bbac5f4402cc1c8a4753bfa3d63a408901f86182051eaa5a75dd89c00  libwpe-1.14.0.tar.xz
++# From https://wpewebkit.org/releases/libwpe-1.16.3.tar.xz.sums
++md5  a26e3703d2a35ba3e57436cd6b76a656  libwpe-1.16.3.tar.xz
++sha1  969897ea9b908f92ef0b4f6feaaec74f23425c39  libwpe-1.16.3.tar.xz
++sha256  c880fa8d607b2aa6eadde7d6d6302b1396ebc38368fe2332fa20e193c7ee1420  libwpe-1.16.3.tar.xz
+ 
+ # Hashes for license files:
+ sha256  35bef295cedbbf179eaee14328002587a0e7dc08ebf3f15ea080a6f2815f0d7b  COPYING
+diff --git a/package/libwpe/libwpe.mk b/package/libwpe/libwpe.mk
+index e7b3ce9e..5d1ad27a 100644
+--- a/package/libwpe/libwpe.mk
++++ b/package/libwpe/libwpe.mk
+@@ -4,7 +4,8 @@
+ #
+ ################################################################################
+ 
+-LIBWPE_VERSION = 1.14.0
++# The middle number is even for stable releases, odd for development ones.
++LIBWPE_VERSION = 1.16.3
+ LIBWPE_SITE = https://wpewebkit.org/releases
+ LIBWPE_SOURCE = libwpe-$(LIBWPE_VERSION).tar.xz
+ LIBWPE_INSTALL_STAGING = YES
+@@ -15,10 +16,4 @@ LIBWPE_DEPENDENCIES = libegl libxkbcommon
+ LIBWPE_CFLAGS = $(TARGET_CFLAGS)
+ LIBWPE_CXXFLAGS = $(TARGET_CXXFLAGS)
+ 
+-# Workaround for https://github.com/raspberrypi/userland/issues/316
+-ifeq ($(BR2_PACKAGE_RPI_USERLAND),y)
+-LIBWPE_CFLAGS += -D_GNU_SOURCE
+-LIBWPE_CXXFLAGS += -D_GNU_SOURCE
+-endif
+-
+ $(eval $(meson-package))
+diff --git a/package/ruby/ruby.mk b/package/ruby/ruby.mk
+index 28b1ec13..5914a55f 100644
+--- a/package/ruby/ruby.mk
++++ b/package/ruby/ruby.mk
+@@ -101,5 +101,23 @@ define RUBY_REMOVE_RUBYGEMS
+ endef
+ RUBY_POST_INSTALL_TARGET_HOOKS += RUBY_REMOVE_RUBYGEMS
+ 
++# Local change: Ruby's build runs the build machine's Ruby with --disable=gems (so that
++# its own fake rbconfig takes effect). Where that Ruby only has erb as a gem, the
++# generator scripts fail with "cannot load such file -- erb". Keep --disable=gems and
++# add the erb gem's directories to its load path instead.
++define HOST_RUBY_BASERUBY_ERB_PATH
++	erb_dirs="$$(ruby -e 'puts Gem::Specification.find_by_name("erb").full_require_paths.map { |p| "-I" + p }.join(" ")' 2>/dev/null)"; \
++	if [ -n "$$erb_dirs" ] && ! ruby --disable=gems -e 'require "erb"' 2>/dev/null; then \
++		$(SED) "s|^\(BASERUBY = .* --disable=gems\)$$|\1 $$erb_dirs|" $(@D)/Makefile; \
++	fi
++endef
++HOST_RUBY_POST_CONFIGURE_HOOKS += HOST_RUBY_BASERUBY_ERB_PATH
++
++# Local change: installing the bundled gems builds their C extensions with the build
++# machine's compiler while LD_LIBRARY_PATH points at $(HOST_DIR)/lib, whose older mpfr
++# breaks a newer gcc ("cc1: undefined symbol: mpfr_asinpi"). Nothing in this build
++# needs the bundled gems (WebKit only runs Ruby scripts), so leave them out.
++HOST_RUBY_INSTALL_OPTS = install INSTRUBY_OPTS=--exclude=bundled-gems
++
+ $(eval $(autotools-package))
+ $(eval $(host-autotools-package))
+diff --git a/package/tar/tar.mk b/package/tar/tar.mk
+index dc17647b..99685856 100644
+--- a/package/tar/tar.mk
++++ b/package/tar/tar.mk
+@@ -45,7 +45,7 @@ define HOST_TAR_EXTRACT_CMDS
+ 	rmdir $(@D)/tar-$(HOST_TAR_VERSION)
+ endef
+ 
+-HOST_TAR_CONF_OPTS = --without-selinux
++HOST_TAR_CONF_OPTS = --without-selinux --without-posix-acls --without-xattrs
+ 
+ # we are built before ccache
+ HOST_TAR_CONF_ENV = \
+diff --git a/package/wpebackend-fdo/Config.in b/package/wpebackend-fdo/Config.in
+index 8a8c820c..5dfbf678 100644
+--- a/package/wpebackend-fdo/Config.in
++++ b/package/wpebackend-fdo/Config.in
+@@ -1,19 +1,20 @@
+-comment "wpebackend-fdo needs a toolchain w/ C++, wchar, threads, dynamic library and an OpenEGL-capable Wayland backend"
+-	depends on !BR2_PACKAGE_HAS_LIBEGL_WAYLAND || !BR2_INSTALL_LIBSTDCPP || !BR2_USE_WCHAR \
++comment "wpebackend-fdo needs a toolchain w/ C++, wchar, threads, dynamic library and EGL support"
++	depends on !BR2_PACKAGE_HAS_LIBEGL || !BR2_INSTALL_LIBSTDCPP || !BR2_USE_WCHAR \
+ 		|| !BR2_TOOLCHAIN_HAS_THREADS || BR2_STATIC_LIBS
+ 
+ config BR2_PACKAGE_WPEBACKEND_FDO
+ 	bool "wpebackend-fdo"
+-	depends on !BR2_STATIC_LIBS # wayland
++	depends on !BR2_STATIC_LIBS # libepoxy, wayland
+ 	depends on BR2_INSTALL_LIBSTDCPP
+-	depends on BR2_TOOLCHAIN_HAS_THREADS # wayland, libglib2
++	depends on BR2_TOOLCHAIN_HAS_THREADS # libepoxy, libglib2, wayland
+ 	depends on BR2_USE_WCHAR # libglib2
+ 	depends on BR2_USE_MMU # libglib2
+-	depends on BR2_PACKAGE_HAS_LIBEGL_WAYLAND
++	depends on BR2_PACKAGE_HAS_LIBEGL
+ 	select BR2_PACKAGE_LIBEPOXY
+ 	select BR2_PACKAGE_LIBGLIB2
+ 	select BR2_PACKAGE_LIBWPE
+ 	select BR2_PACKAGE_WAYLAND
++	select BR2_PACKAGE_MESA3D_LEGACY_BIND_WAYLAND_DISPLAY if BR2_PACKAGE_MESA3D
+ 	help
+ 	  WPEBackend interface using freedesktop.org API.
+ 
+diff --git a/package/wpebackend-fdo/wpebackend-fdo.hash b/package/wpebackend-fdo/wpebackend-fdo.hash
+index 26ba1217..5e361375 100644
+--- a/package/wpebackend-fdo/wpebackend-fdo.hash
++++ b/package/wpebackend-fdo/wpebackend-fdo.hash
+@@ -1,6 +1,7 @@
+-# From https://wpewebkit.org/releases/wpebackend-fdo-1.14.2.tar.xz.sums
+-sha1  f453f8d77e93f4ac6ac81c1874d4d6bdcb45c253  wpebackend-fdo-1.14.2.tar.xz
+-sha256  93c9766ae9864eeaeaee2b0a74f22cbca08df42c1a1bdb55b086f2528e380d38  wpebackend-fdo-1.14.2.tar.xz
++# From https://wpewebkit.org/releases/wpebackend-fdo-1.16.1.tar.xz.sums
++md5  a112358168e03abf4937c0cecfe1dc9d  wpebackend-fdo-1.16.1.tar.xz
++sha1  4ed9d1d568ef805f79b691baa0d1cbdff17ef453  wpebackend-fdo-1.16.1.tar.xz
++sha256  544ae14012f8e7e426b8cb522eb0aaaac831ad7c35601d1cf31d37670e0ebb3b  wpebackend-fdo-1.16.1.tar.xz
+ 
+ # Hashes for license files:
+ sha256  c9f6803371047fad3e72200ec6cd226329a5ee08ac61104c8211c2761fb46825  COPYING
+diff --git a/package/wpebackend-fdo/wpebackend-fdo.mk b/package/wpebackend-fdo/wpebackend-fdo.mk
+index 7ef347b6..6dbe6edf 100644
+--- a/package/wpebackend-fdo/wpebackend-fdo.mk
++++ b/package/wpebackend-fdo/wpebackend-fdo.mk
+@@ -4,7 +4,7 @@
+ #
+ ################################################################################
+ 
+-WPEBACKEND_FDO_VERSION = 1.14.2
++WPEBACKEND_FDO_VERSION = 1.16.1
+ WPEBACKEND_FDO_SITE = https://wpewebkit.org/releases
+ WPEBACKEND_FDO_SOURCE = wpebackend-fdo-$(WPEBACKEND_FDO_VERSION).tar.xz
+ WPEBACKEND_FDO_INSTALL_STAGING = YES
+diff --git a/package/wpewebkit/0001-FELightningNEON.cpp-fails-to-build-NEON-fast-path-se.patch b/package/wpewebkit/0001-FELightningNEON.cpp-fails-to-build-NEON-fast-path-se.patch
+deleted file mode 100644
+index ea1676ab..00000000
+--- a/package/wpewebkit/0001-FELightningNEON.cpp-fails-to-build-NEON-fast-path-se.patch
++++ /dev/null
+@@ -1,328 +0,0 @@
+-From da159b0150cba0e5e5251e4cc6a090440f73cb7c Mon Sep 17 00:00:00 2001
+-From: Adrian Perez de Castro <aperez@igalia.com>
+-Date: Thu, 2 Jun 2022 11:19:06 +0300
+-Subject: [PATCH] FELightningNEON.cpp fails to build, NEON fast path seems
+- unused https://bugs.webkit.org/show_bug.cgi?id=241182
+-
+-Reviewed by NOBODY (OOPS!).
+-
+-Move the NEON fast path for the SVG lighting filter effects into
+-FELightingSoftwareApplier, and arrange to actually use them by
+-forwarding calls to applyPlatformGeneric() into applyPlatformNeon().
+-
+-Some changes were needed to adapt platformApplyNeon() to the current
+-state of filters after r286140. This was not detected because the code
+-bitrotted due to it being guarded with CPU(ARM_TRADITIONAL), which does
+-not get used much these days: CPU(ARM_THUMB2) is more common. It should
+-be possible to use the NEON fast paths also in Thumb mode, but that is
+-left for a follow-up fix.
+-
+-* Source/WebCore/Sources.txt:
+-* Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.cpp:
+-(WebCore::FELightingSoftwareApplier::platformApplyNeonWorker):
+-(WebCore::FELightingSoftwareApplier::getPowerCoefficients):
+-(WebCore::FELighting::platformApplyNeonWorker): Deleted.
+-(WebCore::FELighting::getPowerCoefficients): Deleted.
+-* Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.h:
+-(WebCore::FELightingSoftwareApplier::applyPlatformNeon):
+-(WebCore::FELighting::platformApplyNeon): Deleted.
+-* Source/WebCore/platform/graphics/filters/DistantLightSource.h:
+-* Source/WebCore/platform/graphics/filters/FELighting.h:
+-* Source/WebCore/platform/graphics/filters/PointLightSource.h:
+-* Source/WebCore/platform/graphics/filters/SpotLightSource.h:
+-* Source/WebCore/platform/graphics/filters/software/FELightingSoftwareApplier.h:
+-
+-Signed-off-by: Adrian Perez de Castro <aperez@igalia.com>
+-[Upstream status: https://bugs.webkit.org/show_bug.cgi?id=241182]
+----
+- Source/WebCore/Sources.txt                    |  1 +
+- .../cpu/arm/filters/FELightingNEON.cpp        |  4 +-
+- .../graphics/cpu/arm/filters/FELightingNEON.h | 54 +++++++++----------
+- .../graphics/filters/DistantLightSource.h     |  4 ++
+- .../platform/graphics/filters/FELighting.h    |  7 ---
+- .../graphics/filters/PointLightSource.h       |  4 ++
+- .../graphics/filters/SpotLightSource.h        |  4 ++
+- .../software/FELightingSoftwareApplier.h      | 16 ++++++
+- 8 files changed, 58 insertions(+), 36 deletions(-)
+-
+-diff --git a/Source/WebCore/Sources.txt b/Source/WebCore/Sources.txt
+-index 8ce3510fe1a8..efd56bcb8746 100644
+---- a/Source/WebCore/Sources.txt
+-+++ b/Source/WebCore/Sources.txt
+-@@ -2136,6 +2136,7 @@ platform/graphics/WebMResourceClient.cpp
+- platform/graphics/WOFFFileFormat.cpp
+- platform/graphics/WidthIterator.cpp
+- platform/graphics/cpu/arm/filters/FEBlendNeonApplier.cpp
+-+platform/graphics/cpu/arm/filters/FELightingNEON.cpp
+- platform/graphics/displaylists/DisplayList.cpp
+- platform/graphics/displaylists/DisplayListDrawingContext.cpp
+- platform/graphics/displaylists/DisplayListItems.cpp
+-diff --git a/Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.cpp b/Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.cpp
+-index f6ff8c20a5a8..42a97ffc5372 100644
+---- a/Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.cpp
+-+++ b/Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.cpp
+-@@ -49,7 +49,7 @@ short* feLightingConstantsForNeon()
+-     return s_FELightingConstantsForNeon;
+- }
+- 
+--void FELighting::platformApplyNeonWorker(FELightingPaintingDataForNeon* parameters)
+-+void FELightingSoftwareApplier::platformApplyNeonWorker(FELightingPaintingDataForNeon* parameters)
+- {
+-     neonDrawLighting(parameters);
+- }
+-@@ -464,7 +464,7 @@ TOSTRING(neonDrawLighting) ":" NL
+-     "b .lightStrengthCalculated" NL
+- ); // NOLINT
+- 
+--int FELighting::getPowerCoefficients(float exponent)
+-+int FELightingSoftwareApplier::getPowerCoefficients(float exponent)
+- {
+-     // Calling a powf function from the assembly code would require to save
+-     // and reload a lot of NEON registers. Since the base is in range [0..1]
+-diff --git a/Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.h b/Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.h
+-index b17c603d40d3..c6d17f573eca 100644
+---- a/Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.h
+-+++ b/Source/WebCore/platform/graphics/cpu/arm/filters/FELightingNEON.h
+-@@ -24,14 +24,15 @@
+-  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-  */
+- 
+--#ifndef FELightingNEON_h
+--#define FELightingNEON_h
+-+#pragma once
+- 
+- #if CPU(ARM_NEON) && CPU(ARM_TRADITIONAL) && COMPILER(GCC_COMPATIBLE)
+- 
+--#include "FELighting.h"
+-+#include "FELightingSoftwareApplier.h"
+-+#include "ImageBuffer.h"
+- #include "PointLightSource.h"
+- #include "SpotLightSource.h"
+-+#include <wtf/ObjectIdentifier.h>
+- #include <wtf/ParallelJobs.h>
+- 
+- namespace WebCore {
+-@@ -93,14 +94,14 @@ extern "C" {
+- void neonDrawLighting(FELightingPaintingDataForNeon*);
+- }
+- 
+--inline void FELighting::platformApplyNeon(const LightingData& data, const LightSource::PaintingData& paintingData)
+-+inline void FELightingSoftwareApplier::applyPlatformNeon(const FELightingSoftwareApplier::LightingData& data, const LightSource::PaintingData& paintingData)
+- {
+--    alignas(16) FELightingFloatArgumentsForNeon floatArguments;
+--    FELightingPaintingDataForNeon neonData = {
+--        data.pixels->data(),
+-+    WebCore::FELightingFloatArgumentsForNeon alignas(16) floatArguments;
+-+    WebCore::FELightingPaintingDataForNeon neonData = {
+-+        data.pixels->bytes(),
+-         1,
+--        data.widthDecreasedByOne - 1,
+--        data.heightDecreasedByOne - 1,
+-+        data.width - 2,
+-+        data.height - 2,
+-         0,
+-         0,
+-         0,
+-@@ -111,23 +112,23 @@ inline void FELighting::platformApplyNeon(const LightingData& data, const LightS
+-     // Set light source arguments.
+-     floatArguments.constOne = 1;
+- 
+--    auto color = m_lightingColor.toColorTypeLossy<SRGBA<uint8_t>>().resolved();
+-+    auto color = data.lightingColor.toColorTypeLossy<SRGBA<uint8_t>>().resolved();
+- 
+-     floatArguments.colorRed = color.red;
+-     floatArguments.colorGreen = color.green;
+-     floatArguments.colorBlue = color.blue;
+-     floatArguments.padding4 = 0;
+- 
+--    if (m_lightSource->type() == LS_POINT) {
+-+    if (data.lightSource->type() == LS_POINT) {
+-         neonData.flags |= FLAG_POINT_LIGHT;
+--        PointLightSource& pointLightSource = static_cast<PointLightSource&>(m_lightSource.get());
+-+        const auto& pointLightSource = *static_cast<const PointLightSource*>(data.lightSource);
+-         floatArguments.lightX = pointLightSource.position().x();
+-         floatArguments.lightY = pointLightSource.position().y();
+-         floatArguments.lightZ = pointLightSource.position().z();
+-         floatArguments.padding2 = 0;
+--    } else if (m_lightSource->type() == LS_SPOT) {
+-+    } else if (data.lightSource->type() == LS_SPOT) {
+-         neonData.flags |= FLAG_SPOT_LIGHT;
+--        SpotLightSource& spotLightSource = static_cast<SpotLightSource&>(m_lightSource.get());
+-+        const auto& spotLightSource = *static_cast<const SpotLightSource*>(data.lightSource);
+-         floatArguments.lightX = spotLightSource.position().x();
+-         floatArguments.lightY = spotLightSource.position().y();
+-         floatArguments.lightZ = spotLightSource.position().z();
+-@@ -145,7 +146,7 @@ inline void FELighting::platformApplyNeon(const LightingData& data, const LightS
+-         if (spotLightSource.specularExponent() == 1)
+-             neonData.flags |= FLAG_CONE_EXPONENT_IS_1;
+-     } else {
+--        ASSERT(m_lightSource->type() == LS_DISTANT);
+-+        ASSERT(data.lightSource->type() == LS_DISTANT);
+-         floatArguments.lightX = paintingData.initialLightingData.lightVector.x();
+-         floatArguments.lightY = paintingData.initialLightingData.lightVector.y();
+-         floatArguments.lightZ = paintingData.initialLightingData.lightVector.z();
+-@@ -155,38 +156,39 @@ inline void FELighting::platformApplyNeon(const LightingData& data, const LightS
+-     // Set lighting arguments.
+-     floatArguments.surfaceScale = data.surfaceScale;
+-     floatArguments.minusSurfaceScaleDividedByFour = -data.surfaceScale / 4;
+--    if (m_lightingType == FELighting::DiffuseLighting)
+--        floatArguments.diffuseConstant = m_diffuseConstant;
+-+    if (data.filterType == FilterEffect::Type::FEDiffuseLighting)
+-+        floatArguments.diffuseConstant = data.diffuseConstant;
+-     else {
+-         neonData.flags |= FLAG_SPECULAR_LIGHT;
+--        floatArguments.diffuseConstant = m_specularConstant;
+--        neonData.specularExponent = getPowerCoefficients(m_specularExponent);
+--        if (m_specularExponent == 1)
+-+        floatArguments.diffuseConstant = data.specularConstant;
+-+        neonData.specularExponent = getPowerCoefficients(data.specularExponent);
+-+        if (data.specularExponent == 1)
+-             neonData.flags |= FLAG_SPECULAR_EXPONENT_IS_1;
+-     }
+-     if (floatArguments.diffuseConstant == 1)
+-         neonData.flags |= FLAG_DIFFUSE_CONST_IS_1;
+- 
+--    int optimalThreadNumber = ((data.widthDecreasedByOne - 1) * (data.heightDecreasedByOne - 1)) / s_minimalRectDimension;
+-+    static constexpr int minimalRectDimension = 100 * 100; // Empirical data limit for parallel jobs
+-+    int optimalThreadNumber = ((data.width - 2) * (data.height - 2)) / minimalRectDimension;
+-     if (optimalThreadNumber > 1) {
+-         // Initialize parallel jobs
+--        ParallelJobs<FELightingPaintingDataForNeon> parallelJobs(&WebCore::FELighting::platformApplyNeonWorker, optimalThreadNumber);
+-+        ParallelJobs<FELightingPaintingDataForNeon> parallelJobs(&FELightingSoftwareApplier::platformApplyNeonWorker, optimalThreadNumber);
+- 
+-         // Fill the parameter array
+-         int job = parallelJobs.numberOfJobs();
+-         if (job > 1) {
+-             int yStart = 1;
+--            int yStep = (data.heightDecreasedByOne - 1) / job;
+-+            int yStep = (data.height - 2) / job;
+-             for (--job; job >= 0; --job) {
+-                 FELightingPaintingDataForNeon& params = parallelJobs.parameter(job);
+-                 params = neonData;
+-                 params.yStart = yStart;
+--                params.pixels += (yStart - 1) * (data.widthDecreasedByOne + 1) * 4;
+-+                params.pixels += (yStart - 1) * data.width * 4;
+-                 if (job > 0) {
+-                     params.absoluteHeight = yStep;
+-                     yStart += yStep;
+-                 } else
+--                    params.absoluteHeight = data.heightDecreasedByOne - yStart;
+-+                    params.absoluteHeight = (data.height - 1) - yStart;
+-             }
+-             parallelJobs.execute();
+-             return;
+-@@ -199,5 +201,3 @@ inline void FELighting::platformApplyNeon(const LightingData& data, const LightS
+- } // namespace WebCore
+- 
+- #endif // CPU(ARM_NEON) && COMPILER(GCC_COMPATIBLE)
+--
+--#endif // FELightingNEON_h
+-diff --git a/Source/WebCore/platform/graphics/filters/DistantLightSource.h b/Source/WebCore/platform/graphics/filters/DistantLightSource.h
+-index 0660143fc1cf..2b1e86d99fa4 100644
+---- a/Source/WebCore/platform/graphics/filters/DistantLightSource.h
+-+++ b/Source/WebCore/platform/graphics/filters/DistantLightSource.h
+-@@ -25,6 +25,10 @@
+- #include "LightSource.h"
+- #include <wtf/Ref.h>
+- 
+-+namespace WTF {
+-+class TextStream;
+-+} // namespace WTF
+-+
+- namespace WebCore {
+- 
+- class DistantLightSource : public LightSource {
+-diff --git a/Source/WebCore/platform/graphics/filters/FELighting.h b/Source/WebCore/platform/graphics/filters/FELighting.h
+-index 0c073bc13f8c..e0db00545c17 100644
+---- a/Source/WebCore/platform/graphics/filters/FELighting.h
+-+++ b/Source/WebCore/platform/graphics/filters/FELighting.h
+-@@ -35,8 +35,6 @@
+- 
+- namespace WebCore {
+- 
+--struct FELightingPaintingDataForNeon;
+--
+- class FELighting : public FilterEffect {
+- public:
+-     const Color& lightingColor() const { return m_lightingColor; }
+-@@ -67,11 +65,6 @@ protected:
+- 
+-     std::unique_ptr<FilterEffectApplier> createSoftwareApplier() const override;
+- 
+--#if CPU(ARM_NEON) && CPU(ARM_TRADITIONAL) && COMPILER(GCC_COMPATIBLE)
+--    static int getPowerCoefficients(float exponent);
+--    inline void platformApplyNeon(const LightingData&, const LightSource::PaintingData&);
+--#endif
+--
+-     Color m_lightingColor;
+-     float m_surfaceScale;
+-     float m_diffuseConstant;
+-diff --git a/Source/WebCore/platform/graphics/filters/PointLightSource.h b/Source/WebCore/platform/graphics/filters/PointLightSource.h
+-index 126b3b2350f6..d906db21aa9c 100644
+---- a/Source/WebCore/platform/graphics/filters/PointLightSource.h
+-+++ b/Source/WebCore/platform/graphics/filters/PointLightSource.h
+-@@ -26,6 +26,10 @@
+- #include "LightSource.h"
+- #include <wtf/Ref.h>
+- 
+-+namespace WTF {
+-+class TextStream;
+-+} // namespace WTF
+-+
+- namespace WebCore {
+- 
+- class PointLightSource : public LightSource {
+-diff --git a/Source/WebCore/platform/graphics/filters/SpotLightSource.h b/Source/WebCore/platform/graphics/filters/SpotLightSource.h
+-index 641b205f986d..64380d9b6eb8 100644
+---- a/Source/WebCore/platform/graphics/filters/SpotLightSource.h
+-+++ b/Source/WebCore/platform/graphics/filters/SpotLightSource.h
+-@@ -26,6 +26,10 @@
+- #include "LightSource.h"
+- #include <wtf/Ref.h>
+- 
+-+namespace WTF {
+-+class TextStream;
+-+} // namespace WTF
+-+
+- namespace WebCore {
+- 
+- class SpotLightSource : public LightSource {
+-diff --git a/Source/WebCore/platform/graphics/filters/software/FELightingSoftwareApplier.h b/Source/WebCore/platform/graphics/filters/software/FELightingSoftwareApplier.h
+-index c974d92115ff..e2896660cfbd 100644
+---- a/Source/WebCore/platform/graphics/filters/software/FELightingSoftwareApplier.h
+-+++ b/Source/WebCore/platform/graphics/filters/software/FELightingSoftwareApplier.h
+-@@ -36,6 +36,7 @@
+- namespace WebCore {
+- 
+- class FELighting;
+-+struct FELightingPaintingDataForNeon;
+- 
+- class FELightingSoftwareApplier final : public FilterEffectConcreteApplier<FELighting> {
+-     WTF_MAKE_FAST_ALLOCATED;
+-@@ -132,8 +133,23 @@ private:
+- 
+-     static void applyPlatformGenericPaint(const LightingData&, const LightSource::PaintingData&, int startY, int endY);
+-     static void applyPlatformGenericWorker(ApplyParameters*);
+-+
+-+#if CPU(ARM_NEON) && CPU(ARM_TRADITIONAL) && COMPILER(GCC_COMPATIBLE)
+-+    static int getPowerCoefficients(float exponent);
+-+    static void platformApplyNeonWorker(FELightingPaintingDataForNeon*);
+-+    inline static void applyPlatformNeon(const LightingData&, const LightSource::PaintingData&);
+-+
+-+    inline static void applyPlatformGeneric(const LightingData& data, const LightSource::PaintingData& paintingData)
+-+    {
+-+        applyPlatformNeon(data, paintingData);
+-+    }
+-+#else
+-     static void applyPlatformGeneric(const LightingData&, const LightSource::PaintingData&);
+-+#endif
+-+
+-     static void applyPlatform(const LightingData&);
+- };
+- 
+- } // namespace WebCore
+-+
+-+#include "FELightingNEON.h"
+--- 
+-2.37.3
+-
+diff --git a/package/wpewebkit/0002-GTK-2.42.5-LowLevelInterpreter.cpp-339-21-error-t6-w.patch b/package/wpewebkit/0002-GTK-2.42.5-LowLevelInterpreter.cpp-339-21-error-t6-w.patch
+deleted file mode 100644
+index a15d9e64..00000000
+--- a/package/wpewebkit/0002-GTK-2.42.5-LowLevelInterpreter.cpp-339-21-error-t6-w.patch
++++ /dev/null
+@@ -1,39 +0,0 @@
+-From 3d5373575695b293b8559155431d0079a6153aff Mon Sep 17 00:00:00 2001
+-From: Michael Catanzaro <mcatanzaro@redhat.com>
+-Date: Mon, 5 Feb 2024 11:00:49 -0600
+-Subject: [PATCH] =?UTF-8?q?[GTK]=20[2.42.5]=20LowLevelInterpreter.cpp:339:?=
+- =?UTF-8?q?21:=20error:=20=E2=80=98t6=E2=80=99=20was=20not=20declared=20in?=
+- =?UTF-8?q?=20this=20scope=20https://bugs.webkit.org/show=5Fbug.cgi=3Fid?=
+- =?UTF-8?q?=3D268739?=
+-MIME-Version: 1.0
+-Content-Type: text/plain; charset=UTF-8
+-Content-Transfer-Encoding: 8bit
+-
+-Unreviewed build fix. Seems a backport went badly, and we didn't notice
+-because the code is architecture-specific.
+-
+-* Source/JavaScriptCore/llint/LowLevelInterpreter.cpp:
+-(JSC::CLoop::execute):
+-
+-Upstream: https://github.com/WebKit/WebKit/commit/3d5373575695b293b8559155431d0079a6153aff
+-Signed-off-by: Adrian Perez de Castro <aperez@igalia.com>
+----
+- Source/JavaScriptCore/llint/LowLevelInterpreter.cpp | 2 --
+- 1 file changed, 2 deletions(-)
+-
+-diff --git a/Source/JavaScriptCore/llint/LowLevelInterpreter.cpp b/Source/JavaScriptCore/llint/LowLevelInterpreter.cpp
+-index 5064ead6cd2e..9a2e2653b121 100644
+---- a/Source/JavaScriptCore/llint/LowLevelInterpreter.cpp
+-+++ b/Source/JavaScriptCore/llint/LowLevelInterpreter.cpp
+-@@ -336,8 +336,6 @@ JSValue CLoop::execute(OpcodeID entryOpcodeID, void* executableAddress, VM* vm,
+-     UNUSED_VARIABLE(t2);
+-     UNUSED_VARIABLE(t3);
+-     UNUSED_VARIABLE(t5);
+--    UNUSED_VARIABLE(t6);
+--    UNUSED_VARIABLE(t7);
+-
+-     struct StackPointerScope {
+-         StackPointerScope(CLoopStack& stack)
+---
+-2.43.1
+-
+diff --git a/package/wpewebkit/0006-MediaPlayerPrivateGStreamer-avdec-threads-and-direct-rendering.patch b/package/wpewebkit/0006-MediaPlayerPrivateGStreamer-avdec-threads-and-direct-rendering.patch
+new file mode 100644
+index 00000000..6ffc0c07
+--- /dev/null
++++ b/package/wpewebkit/0006-MediaPlayerPrivateGStreamer-avdec-threads-and-direct-rendering.patch
+@@ -0,0 +1,34 @@
++Subject: [PATCH] MediaPlayerPrivateGStreamer: keep avdec out of GPU-mapped buffers
++
++Local patch for the TPN256E WPE runtime. avdec_h264 with direct rendering decoded
++into GstGL allocator memory (/dev/mali0 mappings) and ran at about 3 fps at 720p.
++Also lets WEBKIT_GST_AVDEC_MAX_THREADS override the fixed two decoder threads.
++---
++--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++@@ -3787,7 +3787,24 @@
++         // Set the decoder maximum number of threads to a low, fixed value, not depending on the
++         // platform. This also helps with processing metrics gathering. When using the default value
++         // the decoder introduces artificial processing latency reflecting the maximum number of threads.
++-        g_object_set(decoder, "max-threads", 2, nullptr);
+++        // WEBKIT_GST_AVDEC_MAX_THREADS overrides the fixed value on platforms where software
+++        // decoding needs every core.
+++        int maxThreads = 2;
+++        if (const char* maxThreadsFromEnvironment = g_getenv("WEBKIT_GST_AVDEC_MAX_THREADS")) {
+++            int value = atoi(maxThreadsFromEnvironment);
+++            if (value >= 0 && value <= 16)
+++                maxThreads = value;
+++        }
+++        g_object_set(decoder, "max-threads", maxThreads, nullptr);
+++
+++        // With direct rendering the decoder writes its pictures into buffers from the downstream
+++        // pool, and reads them back as reference frames. When the GL sink offers GPU-mapped
+++        // memory those reads are very slow (uncached mappings on Mali), so decode into libav's
+++        // own buffers and copy each finished picture out instead.
+++        // WEBKIT_GST_AVDEC_DIRECT_RENDERING=1 restores the default.
+++        const char* directRendering = g_getenv("WEBKIT_GST_AVDEC_DIRECT_RENDERING");
+++        if (!(directRendering && !strcmp(directRendering, "1")) && gstObjectHasProperty(decoder, "direct-rendering"_s))
+++            g_object_set(decoder, "direct-rendering", FALSE, nullptr);
++     }
++ 
++     if (gstObjectHasProperty(decoder, "max-errors"_s))
+diff --git a/package/wpewebkit/0007-GStreamer-run-time-hole-punch-quirk-for-a-named-sink.patch b/package/wpewebkit/0007-GStreamer-run-time-hole-punch-quirk-for-a-named-sink.patch
+new file mode 100644
+index 00000000..e34abc51
+--- /dev/null
++++ b/package/wpewebkit/0007-GStreamer-run-time-hole-punch-quirk-for-a-named-sink.patch
+@@ -0,0 +1,90 @@
++From: local TPN256E build
++Subject: [PATCH] GStreamer: a run-time selectable hole-punch quirk for a named
++ video sink
++
++WEBKIT_GST_HOLE_PUNCH_QUIRK=titan uses the video sink element named by
++WEBKIT_GST_HOLEPUNCH_SINK (default "titanvideosink") for hole punching, with
++playbin and playbin3, and passes the video rectangle to its string "rectangle"
++property ("x,y,width,height"), as the Westeros quirk does for westerossink.
++
++Replaces the 2.42 patch "run-time hole-punch sink": 2.54 already selects the
++hole-punch path at run time through GStreamerQuirksManager.
++---
++--- a/Source/WebCore/platform/gstreamer/GStreamerHolePunchQuirkTitan.h
+++++ b/Source/WebCore/platform/gstreamer/GStreamerHolePunchQuirkTitan.h
++@@ -0,0 +1,47 @@
+++/*
+++ * Hole-punch quirk for a video sink chosen at run time (WEBKIT_GST_HOLE_PUNCH_QUIRK=titan).
+++ * The sink element is WEBKIT_GST_HOLEPUNCH_SINK (default "titanvideosink"); it gets the video
+++ * rectangle through a string "rectangle" property ("x,y,width,height"), as westerossink does.
+++ * Unlike the Westeros quirk it is used with playbin as well as playbin3.
+++ */
+++
+++#pragma once
+++
+++#if USE(GSTREAMER)
+++
+++#include "GStreamerCommon.h"
+++#include "GStreamerQuirks.h"
+++#include <wtf/text/MakeString.h>
+++
+++namespace WebCore {
+++
+++class GStreamerHolePunchQuirkTitan final : public GStreamerHolePunchQuirk {
+++public:
+++    const ASCIILiteral identifier() const final { return "TitanHolePunch"_s; }
+++
+++    GstElement* createHolePunchVideoSink(bool, const MediaPlayer*) final
+++    {
+++        const char* name = g_getenv("WEBKIT_GST_HOLEPUNCH_SINK");
+++        if (!name || !*name)
+++            name = "titanvideosink";
+++        GstElement* sink = gst_element_factory_make(name, nullptr);
+++        if (!sink)
+++            GST_WARNING("Hole-punch video sink %s is not available", name);
+++        return sink;
+++    }
+++
+++    bool setHolePunchVideoRectangle(GstElement* videoSink, const IntRect& rect) final
+++    {
+++        if (!videoSink || !gstObjectHasProperty(videoSink, "rectangle"_s))
+++            return false;
+++        auto rectString = makeString(rect.x(), ',', rect.y(), ',', rect.width(), ',', rect.height());
+++        g_object_set(videoSink, "rectangle", rectString.ascii().data(), nullptr);
+++        return true;
+++    }
+++
+++    bool requiresClockSynchronization() const final { return false; }
+++};
+++
+++} // namespace WebCore
+++
+++#endif // USE(GSTREAMER)
++--- a/Source/WebCore/platform/gstreamer/GStreamerQuirks.cpp
+++++ b/Source/WebCore/platform/gstreamer/GStreamerQuirks.cpp
++@@ -27,6 +27,7 @@
++ #include "GStreamerHolePunchQuirkBcmNexus.h"
++ #include "GStreamerHolePunchQuirkFake.h"
++ #include "GStreamerHolePunchQuirkRialto.h"
+++#include "GStreamerHolePunchQuirkTitan.h"
++ #include "GStreamerHolePunchQuirkWesteros.h"
++ #include "GStreamerQuirkAmLogic.h"
++ #include "GStreamerQuirkBcmNexus.h"
++@@ -145,7 +146,7 @@
++         return;
++ 
++     if (WTF::equalLettersIgnoringASCIICase(identifierString.span(), "help"_s)) {
++-        gst_printerrln("Supported quirks for WEBKIT_GST_HOLE_PUNCH_QUIRK are: fake, bcmnexus, rialto, westeros");
+++        gst_printerrln("Supported quirks for WEBKIT_GST_HOLE_PUNCH_QUIRK are: fake, bcmnexus, rialto, titan, westeros");
++         return;
++     }
++ 
++@@ -156,6 +157,8 @@
++         m_holePunchQuirk = WTF::makeUnique<GStreamerHolePunchQuirkRialto>();
++     else if (WTF::equalLettersIgnoringASCIICase(identifierString.span(), "westeros"_s))
++         m_holePunchQuirk = WTF::makeUnique<GStreamerHolePunchQuirkWesteros>();
+++    else if (WTF::equalLettersIgnoringASCIICase(identifierString.span(), "titan"_s))
+++        m_holePunchQuirk = WTF::makeUnique<GStreamerHolePunchQuirkTitan>();
++     else if (WTF::equalLettersIgnoringASCIICase(identifierString.span(), "fake"_s))
++         m_holePunchQuirk = WTF::makeUnique<GStreamerHolePunchQuirkFake>();
++     else
+diff --git a/package/wpewebkit/0008-Local-TPN256E-media-and-process-settings.patch b/package/wpewebkit/0008-Local-TPN256E-media-and-process-settings.patch
+new file mode 100644
+index 00000000..868c8119
+--- /dev/null
++++ b/package/wpewebkit/0008-Local-TPN256E-media-and-process-settings.patch
+@@ -0,0 +1,143 @@
++From: local TPN256E build
++Subject: [PATCH] Local TPN256E media and process settings for 2.54
++
++Ports of the 2.42 local patches 0009-0012, on top of 0006 and 0007:
++
++- WebKitWebContext: WEBKIT_PROCESS_SWAP_ON_NAVIGATION=0 turns process swap on
++  navigation (and prewarming) off; outside GTK3 the context property is ignored.
++- MediaPlayerPrivateGStreamer:
++  - WEBKIT_GST_STREAM_BUFFER_MB (1-64) sets uridecodebin's buffer size;
++  - a hole-punch sink that takes compressed video (one that contains the
++    hardware decoder) gets the stream undecoded with playbin3 too: its non-raw
++    formats are added to uridecodebin3/decodebin3's "caps", also after the
++    video sink is set (uridecodebin3 is configured before it exists);
++  - the natural size comes from the caps that reach the hole-punch sink, so
++    videoWidth/videoHeight are right outside MSE.
++
++The 2.42 patch for the fdo audio extension is gone: 2.54 has no such code.
++---
++--- a/Source/WebKit/UIProcess/API/glib/WebKitWebContext.cpp
+++++ b/Source/WebKit/UIProcess/API/glib/WebKitWebContext.cpp
++@@ -448,7 +448,10 @@
++     configuration->setUseSystemAppearanceForScrollbars(priv->useSystemAppearanceForScrollbars);
++ #endif
++ #else
++-    configuration->setProcessSwapsOnNavigation(true);
+++    // Local: WEBKIT_PROCESS_SWAP_ON_NAVIGATION=0 keeps every navigation in the same web process
+++    // (and with it turns web process prewarming off).
+++    const char* processSwap = g_getenv("WEBKIT_PROCESS_SWAP_ON_NAVIGATION");
+++    configuration->setProcessSwapsOnNavigation(!processSwap || strcmp(processSwap, "0"));
++ #endif
++     if (priv->memoryPressureSettings) {
++         configuration->setMemoryPressureHandlerConfiguration(webkitMemoryPressureSettingsGetMemoryPressureHandlerConfiguration(priv->memoryPressureSettings));
++--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
++@@ -311,6 +311,7 @@
++ 
++     bool isHolePunchRenderingEnabled() const;
++     GstElement* createHolePunchVideoSink();
+++    void configureDecodebinForCompressedHolePunchSink(GstElement*);
++     void pushNextHolePunchBuffer();
++     bool shouldIgnoreIntrinsicSize() final;
++ 
++--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++@@ -2749,8 +2749,21 @@
++         webkitGstTraceProcessingTimeForElement(element);
++ 
++     // This will set the multiqueue size to the default value.
++-    if (startsWith(name.span(), "uridecodebin"_s))
++-        g_object_set(element, "buffer-size", 2 * MB, nullptr);
+++    // Local: WEBKIT_GST_STREAM_BUFFER_MB (1-64) sets it instead.
+++    if (startsWith(name.span(), "uridecodebin"_s)) {
+++        static const int bufferSizeMB = [] {
+++            const char* value = g_getenv("WEBKIT_GST_STREAM_BUFFER_MB");
+++            gint64 megabytes = value ? g_ascii_strtoll(value, nullptr, 10) : 0;
+++            return (megabytes >= 1 && megabytes <= 64) ? static_cast<int>(megabytes) : 2;
+++        }();
+++        g_object_set(element, "buffer-size", bufferSizeMB * MB, nullptr);
+++    }
+++
+++    // Local: a hole-punch sink that takes compressed video (one that contains the hardware
+++    // decoder) must get the stream undecoded. playbin does that by itself for such a sink;
+++    // uridecodebin3/decodebin3 only stop decoding at the formats in their "caps".
+++    if (startsWith(name.span(), "uridecodebin3"_s) || startsWith(name.span(), "decodebin3"_s))
+++        configureDecodebinForCompressedHolePunchSink(element);
++ 
++     if (classifiers.contains("Decoder"_s)) {
++         if (classifiers.contains("Video"_s))
++@@ -3583,6 +3596,12 @@
++ 
++     g_object_set(m_pipeline.get(), "audio-sink", m_audioSink.get(), "video-sink", createVideoSink(), nullptr);
++ 
+++    // Local: uridecodebin3 was configured above, before the video sink existed.
+++    if (!m_isLegacyPlaybin) {
+++        if (GRefPtr uriDecodeBin3 = adoptGRef(gst_bin_get_by_name(GST_BIN_CAST(m_pipeline.get()), "uridecodebin3")))
+++            configureDecodebinForCompressedHolePunchSink(uriDecodeBin3.get());
+++    }
+++
++     if (m_shouldPreservePitch && !isMediaStream && !GStreamerQuirksManager::singleton().needsCustomInstantRateChange()) {
++         if (auto* scale = makeGStreamerElement("scaletempo"_s))
++             g_object_set(m_pipeline.get(), "audio-filter", scale, nullptr);
++@@ -4409,6 +4428,29 @@
++         m_videoSink = createHolePunchVideoSink();
++         // Do not check the m_videoSink value. The nullptr case will trigger auto-plugging in playbin.
++         pushNextHolePunchBuffer();
+++        // Local: a hole-punch sink never hands frames back, so outside MSE the natural size stays
+++        // at the placeholder. Take it from the caps that reach the sink instead; a sink that
+++        // contains the decoder gets the stream's own caps, with size and pixel aspect ratio.
+++        if (m_videoSink) {
+++            if (GRefPtr pad = adoptGRef(gst_element_get_static_pad(m_videoSink.get(), "sink"))) {
+++                g_signal_connect(pad.get(), "notify::caps", G_CALLBACK(+[](GstPad* pad, GParamSpec*, MediaPlayerPrivateGStreamer* player) {
+++                    GRefPtr caps = adoptGRef(gst_pad_get_current_caps(pad));
+++                    if (!caps)
+++                        return;
+++                    auto size = getVideoResolutionFromCaps(caps.get());
+++                    if (!size || size->isEmpty())
+++                        return;
+++                    RunLoop::mainSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *player }, size = *size] {
+++                        RefPtr self = weakThis.get();
+++                        if (!self || self->m_videoSize == size)
+++                            return;
+++                        self->m_videoSize = size;
+++                        if (RefPtr mediaPlayer = self->m_player.get())
+++                            mediaPlayer->sizeChanged();
+++                    });
+++                }), this);
+++            }
+++        }
++         return m_videoSink.get();
++     }
++ 
++@@ -4434,6 +4476,31 @@
++     return m_videoSink.get();
++ }
++ 
+++void MediaPlayerPrivateGStreamer::configureDecodebinForCompressedHolePunchSink(GstElement* element)
+++{
+++    if (!isHolePunchRenderingEnabled() || !m_videoSink || !gstObjectHasProperty(element, "caps"_s))
+++        return;
+++    GRefPtr sinkPad = adoptGRef(gst_element_get_static_pad(m_videoSink.get(), "sink"));
+++    GRefPtr sinkCaps = sinkPad ? adoptGRef(gst_pad_query_caps(sinkPad.get(), nullptr)) : nullptr;
+++    if (!sinkCaps || gst_caps_is_any(sinkCaps.get()) || gst_caps_is_empty(sinkCaps.get()))
+++        return;
+++    GRefPtr<GstCaps> currentCaps;
+++    g_object_get(element, "caps", &currentCaps.outPtr(), nullptr);
+++    GRefPtr stopCaps = currentCaps ? adoptGRef(gst_caps_copy(currentCaps.get())) : adoptGRef(gst_caps_new_empty());
+++    bool hasCompressedFormats = false;
+++    for (unsigned i = 0; i < gst_caps_get_size(sinkCaps.get()); i++) {
+++        auto* structure = gst_caps_get_structure(sinkCaps.get(), i);
+++        if (g_str_has_prefix(gst_structure_get_name(structure), "video/x-raw"))
+++            continue;
+++        gst_caps_append_structure(stopCaps.get(), gst_structure_copy(structure));
+++        hasCompressedFormats = true;
+++    }
+++    if (!hasCompressedFormats)
+++        return;
+++    GST_INFO_OBJECT(pipeline(), "%s stops decoding at the video sink's formats", GST_ELEMENT_NAME(element));
+++    g_object_set(element, "caps", stopCaps.get(), nullptr);
+++}
+++
++ bool MediaPlayerPrivateGStreamer::updateVideoSinkStatistics()
++ {
++     if (!m_videoSink)
+diff --git a/package/wpewebkit/0009-WPE-build-web-extension-API-only-for-the-2022-API.patch b/package/wpewebkit/0009-WPE-build-web-extension-API-only-for-the-2022-API.patch
+new file mode 100644
+index 00000000..24e76fa4
+--- /dev/null
++++ b/package/wpewebkit/0009-WPE-build-web-extension-API-only-for-the-2022-API.patch
+@@ -0,0 +1,27 @@
++WPE: build the web extension API sources only for the 2022 GLib API
++
++Their headers are generated only when ENABLE_2022_GLIB_API is on, so a
++WPE 1.1 API build fails. Same arrangement as in 2.54.
++
++--- a/Source/WebKit/SourcesWPE.txt	2026-12-22 00:29:44.954096271 +0200
+++++ b/Source/WebKit/SourcesWPE.txt	2026-12-22 00:29:44.977488099 +0200
++@@ -189,7 +189,6 @@
++ UIProcess/API/glib/WebKitUserMediaPermissionRequest.cpp @no-unify
++ UIProcess/API/glib/WebKitVersion.cpp @no-unify
++ UIProcess/API/glib/WebKitWebContext.cpp @no-unify
++-UIProcess/API/glib/WebKitWebExtensionMatchPattern.cpp @no-unify
++ UIProcess/API/glib/WebKitWebResource.cpp @no-unify
++ UIProcess/API/glib/WebKitWebResourceLoadManager.cpp @no-unify
++ UIProcess/API/glib/WebKitWebView.cpp @no-unify
++--- a/Source/WebKit/PlatformWPE.cmake	2026-12-22 00:29:44.955110526 +0200
+++++ b/Source/WebKit/PlatformWPE.cmake	2026-12-22 00:29:44.977605459 +0200
++@@ -245,6 +245,9 @@
++         ${WEBKIT_DIR}/UIProcess/API/glib/WebKitWebExtensionMatchPattern.h.in
++     )
++     list(APPEND WebKit_SOURCES
+++        ${WEBKIT_DIR}/UIProcess/API/glib/WebKitWebExtensionMatchPattern.cpp
+++    )
+++    list(APPEND WebKit_SOURCES
++         ${WEBKIT_DIR}/UIProcess/API/glib/WebKitWebExtension.cpp
++     )
++ endif ()
+diff --git a/package/wpewebkit/0010-GStreamer-no-seamless-looping-with-a-hole-punch-sink.patch b/package/wpewebkit/0010-GStreamer-no-seamless-looping-with-a-hole-punch-sink.patch
+new file mode 100644
+index 00000000..ea98ac64
+--- /dev/null
++++ b/package/wpewebkit/0010-GStreamer-no-seamless-looping-with-a-hole-punch-sink.patch
+@@ -0,0 +1,19 @@
++GStreamer: no seamless looping with a hole-punch sink
++
++With it, 2.52 cuts the queued end of the clip, and with the 2.54 fix for that the
++TV hardware decoder shows no new frames from the second loop on.
++
++--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++@@ -4009,6 +4009,11 @@
++     if (!player) [[unlikely]]
++         return false;
++ 
+++    // Local: a hole-punch sink with a hardware decoder does not survive a restart without a flush
+++    // (picture stuck on the second loop). Play to the real end and restart with a normal seek.
+++    if (isHolePunchRenderingEnabled())
+++        return false;
+++
++     // Seamless seeking makes more sense for videos, in order to avoid a frame flushing when looping
++     // back to the beginning of the media.
++     if (!player->isVideoPlayer())
+diff --git a/package/wpewebkit/0011-GStreamer-do-not-undo-the-end-of-buffering.patch b/package/wpewebkit/0011-GStreamer-do-not-undo-the-end-of-buffering.patch
+new file mode 100644
+index 00000000..6baf40ef
+--- /dev/null
++++ b/package/wpewebkit/0011-GStreamer-do-not-undo-the-end-of-buffering.patch
+@@ -0,0 +1,51 @@
++GStreamer: do not lose the end of buffering during a state change
++
++If the buffer filled up while the pause for buffering was still in progress, the
++change was reverted to wait for a later message. With the whole file read there
++is none, and the video stayed paused. The condition is the one in WPE WebKit
++2.54.5; the flag is ours, for further messages (88%, 94%...) that arrive before
++the state change completes and hide the transition.
++
++--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++@@ -2933,6 +2933,11 @@
++ 
++         m_shouldResetPipeline = m_currentState <= GST_STATE_READY;
++ 
+++        // Buffering ended while the state change was in progress, and later buffering messages have
+++        // overwritten m_wasBuffering since. Restore it so that the end is handled below.
+++        if (std::exchange(m_didBufferingEndDuringStateChange, false) && !m_isBuffering)
+++            m_wasBuffering = true;
+++
++         // Update ready and network states.
++         switch (m_currentState) {
++         case GST_STATE_NULL:
++@@ -3045,12 +3050,17 @@
++ 
++         // Delay the m_isBuffering change by returning it to its previous value. Without this, the false --> true change
++         // would go unnoticed by the code that should trigger a pause.
++-        if (m_wasBuffering != m_isBuffering && !m_isPaused && m_playbackRate) {
+++        if (!m_wasBuffering && m_isBuffering && !m_isPaused && m_playbackRate) {
++             GST_TRACE_OBJECT(pipeline(), "[Buffering] Delaying m_isBuffering %s --> %s to force the proper change from not buffering to buffering when the async state change completes.", boolForPrinting(m_wasBuffering), boolForPrinting(m_isBuffering));
++             m_isBuffering = m_wasBuffering;
++             m_bufferingPercentage = m_previousBufferingPercentage;
++         }
++ 
+++        if (m_isBuffering)
+++            m_didBufferingEndDuringStateChange = false;
+++        else if (m_wasBuffering)
+++            m_didBufferingEndDuringStateChange = true;
+++
++         break;
++     case GST_STATE_CHANGE_FAILURE:
++         GST_DEBUG_OBJECT(pipeline(), "Failure: State: %s, pending: %s", gst_element_state_get_name(m_currentState), gst_element_state_get_name(pending));
++--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
++@@ -610,6 +610,7 @@
++     // hysteresis level detection consistent between buffer percentage update cycles.
++     bool m_wasBuffering { false };
++     bool m_isBuffering { false };
+++    bool m_didBufferingEndDuringStateChange { false };
++     int m_previousBufferingPercentage { 0 };
++     int m_bufferingPercentage { 0 };
++ 
+diff --git a/package/wpewebkit/0012-GStreamer-pause-for-buffering-only-if-it-lasts.patch b/package/wpewebkit/0012-GStreamer-pause-for-buffering-only-if-it-lasts.patch
+new file mode 100644
+index 00000000..26d13bba
+--- /dev/null
++++ b/package/wpewebkit/0012-GStreamer-pause-for-buffering-only-if-it-lasts.patch
+@@ -0,0 +1,79 @@
++GStreamer: pause for buffering only if the buffer stays low
++
++Local change. With a hole-punch sink that takes compressed video, the queues run
++low for some 20-50 ms after a start even with the whole file at hand. Pausing the
++pipeline for that restarts the hardware decoder and loses about 25 frames. Pause
++only when the level has stayed low for 500 ms. MSE is not affected.
++
++--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++@@ -170,6 +170,7 @@
++     , m_cachedDuration(MediaTime::invalidTime())
++     , m_timeOfOverlappingSeek(MediaTime::invalidTime())
++     , m_fillTimer(*this, &MediaPlayerPrivateGStreamer::fillTimerFired)
+++    , m_lowBufferTimer(*this, &MediaPlayerPrivateGStreamer::lowBufferTimerFired)
++     , m_maxTimeLoaded(MediaTime::zeroTime())
++     , m_preload(player.preload())
++     , m_maxTimeLoadedAtLastDidLoadingProgress(MediaTime::zeroTime())
++@@ -232,6 +233,7 @@
++ 
++     if (m_fillTimer.isActive())
++         m_fillTimer.stop();
+++    m_lowBufferTimer.stop();
++ 
++     if (m_eosTimerHandler.isActive())
++         m_eosTimerHandler.stop();
++@@ -376,6 +378,7 @@
++     syncOnClock(true);
++     if (m_fillTimer.isActive())
++         m_fillTimer.stop();
+++    m_lowBufferTimer.stop();
++ 
++     ASSERT(m_pipeline);
++     setPlaybinURL(url);
++@@ -2441,9 +2444,26 @@
++     if (quirksManager.isEnabled() && quirksManager.needsBufferingPercentageCorrection())
++         percentage = quirksManager.correctBufferingPercentage(this, percentage, mode);
++ 
+++    // Local: a queue that runs low for a moment during playback is normal with a sink that takes
+++    // compressed video quickly. Pausing for it costs more than the dip, so wait and see if it lasts.
+++    if (mode == GST_BUFFERING_STREAM && percentage < 100 && m_currentState == GST_STATE_PLAYING
+++        && !m_isBuffering && !m_isSeeking && !isMediaSource()) {
+++        m_lowBufferPercentage = percentage;
+++        if (!m_lowBufferTimer.isActive())
+++            m_lowBufferTimer.startOneShot(500_ms);
+++        return;
+++    }
+++    m_lowBufferTimer.stop();
+++
++     updateBufferingStatus(mode, static_cast<double>(percentage));
++ }
++ 
+++void MediaPlayerPrivateGStreamer::lowBufferTimerFired()
+++{
+++    GST_DEBUG_OBJECT(pipeline(), "[Buffering] Buffer stayed low (%f%%)", m_lowBufferPercentage);
+++    updateBufferingStatus(GST_BUFFERING_STREAM, m_lowBufferPercentage);
+++}
+++
++ void MediaPlayerPrivateGStreamer::updateMaxTimeLoaded(double percentage)
++ {
++     MediaTime mediaDuration = duration();
++--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
++@@ -532,6 +532,7 @@
++ 
++     virtual void updateDownloadBufferingFlag();
++     void processBufferingStats(GstMessage*);
+++    void lowBufferTimerFired();
++     void updateBufferingStatus(GstBufferingMode, double percentage, bool resetHistory = false, bool shouldUpdateStates = true);
++     void updateMaxTimeLoaded(double percentage);
++ 
++@@ -591,6 +592,8 @@
++     // Last playback rate sent through a GStreamer seek.
++     float m_lastPlaybackRate { 1 };
++     Timer m_fillTimer;
+++    Timer m_lowBufferTimer;
+++    double m_lowBufferPercentage { 0 };
++     MediaTime m_maxTimeLoaded;
++     bool m_loadingStalled { false };
++     MediaPlayer::Preload m_preload;
+diff --git a/package/wpewebkit/Config.in b/package/wpewebkit/Config.in
+index ed282169..91de3868 100644
+--- a/package/wpewebkit/Config.in
++++ b/package/wpewebkit/Config.in
+@@ -16,49 +16,50 @@ config BR2_PACKAGE_WPEWEBKIT_ARCH_SUPPORTS
+ 	depends on BR2_TOOLCHAIN_HAS_SYNC_4
+ 	depends on BR2_PACKAGE_LIBGPG_ERROR_ARCH_SUPPORTS # libgcrypt
+ 
+-comment "wpewebkit needs a toolchain w/ C++, wchar, threads, dynamic library, gcc >= 10, host gcc >= 4.9"
++comment "wpewebkit needs a toolchain w/ C++, wchar, NPTL, dynamic library, gcc >= 11, host gcc >= 7"
+ 	depends on BR2_PACKAGE_WPEWEBKIT_ARCH_SUPPORTS
+ 	depends on !BR2_BINFMT_FLAT
+ 	depends on !BR2_INSTALL_LIBSTDCPP || !BR2_USE_WCHAR \
+-		|| !BR2_TOOLCHAIN_HAS_THREADS || BR2_STATIC_LIBS \
+-		|| !BR2_TOOLCHAIN_GCC_AT_LEAST_10 \
+-		|| !BR2_HOST_GCC_AT_LEAST_4_9
++		|| !BR2_TOOLCHAIN_HAS_THREADS_NPTL || BR2_STATIC_LIBS \
++		|| !BR2_TOOLCHAIN_GCC_AT_LEAST_11 \
++		|| !BR2_HOST_GCC_AT_LEAST_7
+ 
+ comment "wpewebkit needs an OpenGL ES w/ EGL-capable Wayland backend"
+ 	depends on BR2_PACKAGE_WPEWEBKIT_ARCH_SUPPORTS
+ 	depends on !BR2_BINFMT_FLAT
+-	depends on !BR2_PACKAGE_HAS_LIBGLES || !BR2_PACKAGE_HAS_LIBEGL \
+-		|| !BR2_PACKAGE_HAS_LIBEGL_WAYLAND
++	depends on !BR2_PACKAGE_HAS_LIBGLES || !BR2_PACKAGE_HAS_LIBEGL
+ 
+ config BR2_PACKAGE_WPEWEBKIT
+ 	bool "wpewebkit"
+-	depends on !BR2_STATIC_LIBS # wayland
++	depends on !BR2_STATIC_LIBS # libepoxy, wayland
+ 	depends on !BR2_BINFMT_FLAT # icu
+-	depends on BR2_HOST_GCC_AT_LEAST_4_9 # icu, host-ruby
++	depends on BR2_HOST_GCC_AT_LEAST_7 # icu
+ 	depends on BR2_INSTALL_LIBSTDCPP # harfbuzz, icu
+-	depends on BR2_TOOLCHAIN_HAS_THREADS # wayland, icu, libsoup
+-	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_10
+-	depends on BR2_USE_WCHAR # icu, libsoup
+-	depends on BR2_PACKAGE_HAS_LIBGLES # libepoxy
+-	depends on BR2_PACKAGE_HAS_LIBEGL # libepoxy
+-	depends on BR2_PACKAGE_HAS_LIBEGL_WAYLAND # wpebackend-fdo
++	depends on BR2_TOOLCHAIN_HAS_THREADS_NPTL
++	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_11
++	depends on BR2_USE_WCHAR # icu, libsoup3
++	depends on BR2_PACKAGE_HAS_LIBGLES
++	depends on BR2_PACKAGE_HAS_LIBEGL # wpebackend-fdo
+ 	depends on BR2_PACKAGE_WPEWEBKIT_ARCH_SUPPORTS
+-	select BR2_PACKAGE_CAIRO
+-	select BR2_PACKAGE_CAIRO_PNG
++	select BR2_HOST_CMAKE_AT_LEAST_3_20
++	select BR2_PACKAGE_CAIRO if BR2_ENDIAN = "BIG"
++	select BR2_PACKAGE_CAIRO_PNG if BR2_ENDIAN = "BIG"
++	select BR2_PACKAGE_FONTCONFIG if BR2_ENDIAN = "LITTLE"
++	select BR2_PACKAGE_FREETYPE if BR2_ENDIAN = "LITTLE"
+ 	select BR2_PACKAGE_HARFBUZZ
+ 	select BR2_PACKAGE_ICU
+ 	select BR2_PACKAGE_JPEG
+ 	select BR2_PACKAGE_LIBEPOXY
+ 	select BR2_PACKAGE_LIBGCRYPT
+ 	select BR2_PACKAGE_LIBPNG
+-	select BR2_PACKAGE_LIBSOUP
++	select BR2_PACKAGE_LIBSOUP3
+ 	select BR2_PACKAGE_LIBTASN1
+ 	select BR2_PACKAGE_LIBXSLT
+-	select BR2_PACKAGE_OPENJPEG
+ 	select BR2_PACKAGE_WAYLAND
+ 	select BR2_PACKAGE_WAYLAND_PROTOCOLS
+ 	select BR2_PACKAGE_WEBP
+ 	select BR2_PACKAGE_WEBP_DEMUX
++	select BR2_PACKAGE_WEBP_MUX
+ 	select BR2_PACKAGE_WPEBACKEND_FDO
+ 	help
+ 	  WPE (Web Platform for Embedded) port of the WebKit engine,
+@@ -72,7 +73,7 @@ if BR2_PACKAGE_WPEWEBKIT
+ config BR2_PACKAGE_WPEWEBKIT_SANDBOX
+ 	bool "sandboxing support"
+ 	depends on BR2_PACKAGE_LIBSECCOMP_ARCH_SUPPORTS # libseccomp
+-	depends on BR2_TOOLCHAIN_HEADERS_AT_LEAST_3_12 # libseccomp
++	depends on BR2_TOOLCHAIN_HEADERS_AT_LEAST_3_17 # libseccomp
+ 	select BR2_PACKAGE_BUBBLEWRAP # runtime
+ 	select BR2_PACKAGE_XDG_DBUS_PROXY # runtime
+ 	select BR2_PACKAGE_LIBSECCOMP
+@@ -80,12 +81,13 @@ config BR2_PACKAGE_WPEWEBKIT_SANDBOX
+ 	  Enable sandboxing of the processes used for network operation,
+ 	  disk asccess, and Web content rendering.
+ 
+-comment "sandboxing supports needs a toolchain w/ headers >= 3.12"
++comment "sandboxing supports needs a toolchain w/ headers >= 3.17"
+ 	depends on BR2_PACKAGE_LIBSECCOMP_ARCH_SUPPORTS
+-	depends on !BR2_TOOLCHAIN_HEADERS_AT_LEAST_3_12
++	depends on !BR2_TOOLCHAIN_HEADERS_AT_LEAST_3_17
+ 
+ config BR2_PACKAGE_WPEWEBKIT_MULTIMEDIA
+ 	bool "multimedia support"
++	depends on BR2_PACKAGE_FFMPEG_ARCH_SUPPORTS # gst1-libav
+ 	select BR2_PACKAGE_GSTREAMER1
+ 	select BR2_PACKAGE_GST1_PLUGINS_BAD
+ 	select BR2_PACKAGE_GST1_PLUGINS_BAD_PLUGIN_DEBUGUTILS
+diff --git a/package/wpewebkit/wpewebkit.hash b/package/wpewebkit/wpewebkit.hash
+index 71e41bb1..4e4a975b 100644
+--- a/package/wpewebkit/wpewebkit.hash
++++ b/package/wpewebkit/wpewebkit.hash
+@@ -1,7 +1,4 @@
+-# From https://wpewebkit.org/releases/wpewebkit-2.42.5.tar.xz.sums
+-sha1  50a18f43452520e9f34f84c04bc0166af655ffff  wpewebkit-2.42.5.tar.xz
+-sha256  4dbab6c5e6dc0c65a3d7dffc1c2390be5f9abd423faf983fe3a55fe081df0532  wpewebkit-2.42.5.tar.xz
+-
+-# Hashes for license files:
++# From https://wpewebkit.org/releases/wpewebkit-2.52.6.tar.xz.sums
++sha256  b2bafef2751625b7fdf530f230ff0f542ff0eeba3590c3a989d931b2a55c858e  wpewebkit-2.52.6.tar.xz
+ sha256  0b5d3a7cc325942567373b0ecd757d07c132e0ebd7c97bfc63f7e1a76094edb4  Source/WebCore/LICENSE-APPLE
+ sha256  f2b3bd09663381deb99721109d22b47af1213bb43007a8b56a06c6375c8050ce  Source/WebCore/LICENSE-LGPL-2.1
+diff --git a/package/wpewebkit/wpewebkit.mk b/package/wpewebkit/wpewebkit.mk
+index 6f469c5d..501f6abd 100644
+--- a/package/wpewebkit/wpewebkit.mk
++++ b/package/wpewebkit/wpewebkit.mk
+@@ -5,7 +5,7 @@
+ ################################################################################
+ 
+ # The middle number is even for stable releases, odd for development ones.
+-WPEWEBKIT_VERSION = 2.42.5
++WPEWEBKIT_VERSION = 2.52.6
+ WPEWEBKIT_SITE = https://wpewebkit.org/releases
+ WPEWEBKIT_SOURCE = wpewebkit-$(WPEWEBKIT_VERSION).tar.xz
+ WPEWEBKIT_INSTALL_STAGING = YES
+@@ -16,19 +16,54 @@ WPEWEBKIT_LICENSE_FILES = \
+ WPEWEBKIT_CPE_ID_VENDOR = wpewebkit
+ WPEWEBKIT_CPE_ID_PRODUCT = wpe_webkit
+ WPEWEBKIT_DEPENDENCIES = host-gperf host-python3 host-ruby host-unifdef \
+-	harfbuzz cairo icu jpeg libepoxy libgcrypt libgles libsoup libtasn1 \
+-	libpng libxslt openjpeg wayland-protocols webp wpebackend-fdo
++	harfbuzz icu jpeg libepoxy libgcrypt libgles libsoup3 libtasn1 \
++	libpng libxslt wayland-protocols webp wpebackend-fdo
++
++WPEWEBKIT_CMAKE_BACKEND = ninja
++
++# TPN256E local change: this Buildroot's cmake-package ignores <PKG>_CMAKE_BACKEND
++# and always configures with -G"Unix Makefiles", which WPE 2.54 refuses. A later -G
++# on the command line wins, so ask for Ninja here and build and install with cmake.
++WPEWEBKIT_DEPENDENCIES += host-ninja
++WPEWEBKIT_CONF_OPTS_NINJA = -GNinja
++define WPEWEBKIT_BUILD_CMDS
++	$(TARGET_MAKE_ENV) $(WPEWEBKIT_BUILD_ENV) $(BR2_CMAKE) --build $(WPEWEBKIT_BUILDDIR) -j$(PARALLEL_JOBS) -- -k 30
++endef
++define WPEWEBKIT_INSTALL_STAGING_CMDS
++	$(TARGET_MAKE_ENV) DESTDIR=$(STAGING_DIR) $(BR2_CMAKE) --install $(WPEWEBKIT_BUILDDIR)
++endef
++define WPEWEBKIT_INSTALL_TARGET_CMDS
++	$(TARGET_MAKE_ENV) DESTDIR=$(TARGET_DIR) $(BR2_CMAKE) --install $(WPEWEBKIT_BUILDDIR)
++endef
++
++# Buildroot adds support for ccache through its
++# toolchain-wrapper, so tell wpewebkit not to mess with it.
++WPEWEBKIT_CONF_ENV = WK_USE_CCACHE=NO
++WPEWEBKIT_BUILD_ENV = WK_USE_CCACHE=NO
+ 
+ WPEWEBKIT_CONF_OPTS = \
+ 	-DPORT=WPE \
+-	-DENABLE_ACCESSIBILITY=OFF \
+ 	-DENABLE_API_TESTS=OFF \
+ 	-DENABLE_DOCUMENTATION=OFF \
+ 	-DENABLE_INTROSPECTION=OFF \
+ 	-DENABLE_MINIBROWSER=OFF \
+ 	-DENABLE_WEB_RTC=OFF \
+-	-DUSE_AVIF=OFF \
+-	-DUSE_SOUP2=ON
++	-DUSE_ATK=OFF \
++	-DUSE_LIBHYPHEN=OFF \
++	-DENABLE_WPE_PLATFORM=OFF \
++	-DENABLE_WPE_LEGACY_API=ON \
++	-DENABLE_WPE_1_1_API=ON \
++	-DENABLE_SPELLCHECK=OFF
++
++# WPE WebKit uses a bundled copy of Skia since 2.46.0 for
++# little-endian targets, and Cairo for big-endian ones.
++ifeq ($(BR2_ENDIAN),"BIG")
++WPEWEBKIT_DEPENDENCIES += cairo
++WPEWEBKIT_CONF_OPTS += -DUSE_SKIA=OFF
++else
++WPEWEBKIT_DEPENDENCIES += fontconfig freetype
++WPEWEBKIT_CONF_OPTS += -DUSE_SKIA=ON
++endif
+ 
+ ifeq ($(BR2_PACKAGE_WPEWEBKIT_SANDBOX),y)
+ WPEWEBKIT_CONF_OPTS += \
+@@ -43,12 +78,14 @@ endif
+ ifeq ($(BR2_PACKAGE_WPEWEBKIT_MULTIMEDIA),y)
+ WPEWEBKIT_CONF_OPTS += \
+ 	-DENABLE_VIDEO=ON \
+-	-DENABLE_WEB_AUDIO=ON
++	-DENABLE_WEB_AUDIO=ON \
++	-DENABLE_WEB_CODECS=ON
+ WPEWEBKIT_DEPENDENCIES += gstreamer1 gst1-libav gst1-plugins-base
+ else
+ WPEWEBKIT_CONF_OPTS += \
+ 	-DENABLE_VIDEO=OFF \
+-	-DENABLE_WEB_AUDIO=OFF
++	-DENABLE_WEB_AUDIO=OFF \
++	-DENABLE_WEB_CODECS=OFF
+ endif
+ 
+ ifeq ($(BR2_PACKAGE_WPEWEBKIT_MEDIA_STREAM),y)
+@@ -58,6 +95,8 @@ else
+ WPEWEBKIT_CONF_OPTS += -DENABLE_MEDIA_STREAM=OFF
+ endif
+ 
++WPEWEBKIT_CONF_OPTS += -DUSE_AVIF=OFF
++
+ ifeq ($(BR2_PACKAGE_WPEWEBKIT_USE_GSTREAMER_GL),y)
+ WPEWEBKIT_CONF_OPTS += -DUSE_GSTREAMER_GL=ON
+ else
+@@ -70,6 +109,13 @@ else
+ WPEWEBKIT_CONF_OPTS += -DENABLE_WEBDRIVER=OFF
+ endif
+ 
++ifeq ($(BR2_PACKAGE_FLITE),y)
++WPEWEBKIT_CONF_OPTS += -DENABLE_SPEECH_SYNTHESIS=ON
++WPEWEBKIT_DEPENDENCIES += flite
++else
++WPEWEBKIT_CONF_OPTS += -DENABLE_SPEECH_SYNTHESIS=OFF
++endif
++
+ ifeq ($(BR2_PACKAGE_LCMS2),y)
+ WPEWEBKIT_CONF_OPTS += -DUSE_LCMS=ON
+ WPEWEBKIT_DEPENDENCIES += lcms2
+@@ -77,6 +123,20 @@ else
+ WPEWEBKIT_CONF_OPTS += -DUSE_LCMS=OFF
+ endif
+ 
++ifeq ($(BR2_PACKAGE_LIBBACKTRACE),y)
++WPEWEBKIT_CONF_OPTS += -DUSE_LIBBACKTRACE=ON
++WPEWEBKIT_DEPENDENCIES += libbacktrace
++else
++WPEWEBKIT_CONF_OPTS += -DUSE_LIBBACKTRACE=OFF
++endif
++
++ifeq ($(BR2_PACKAGE_LIBDRM),y)
++WPEWEBKIT_CONF_OPTS += -DUSE_LIBDRM=ON
++WPEWEBKIT_DEPENDENCIES += libdrm
++else
++WPEWEBKIT_CONF_OPTS += -DUSE_LIBDRM=OFF
++endif
++
+ ifeq ($(BR2_PACKAGE_WOFF2),y)
+ WPEWEBKIT_CONF_OPTS += -DUSE_WOFF2=ON
+ WPEWEBKIT_DEPENDENCIES += woff2
+@@ -91,6 +151,13 @@ else
+ WPEWEBKIT_CONF_OPTS += -DUSE_JPEGXL=OFF
+ endif
+ 
++ifeq ($(BR2_PACKAGE_SYSPROF),y)
++WPEWEBKIT_CONF_OPTS += -DUSE_SYSPROF_CAPTURE=ON
++WPEWEBKIT_DEPENDENCIES += sysprof
++else
++WPEWEBKIT_CONF_OPTS += -DUSE_SYSPROF_CAPTURE=OFF
++endif
++
+ ifeq ($(BR2_INIT_SYSTEMD),y)
+ WPEWEBKIT_CONF_OPTS += -DENABLE_JOURNALD_LOG=ON
+ WPEWEBKIT_DEPENDENCIES += systemd
+@@ -105,37 +172,74 @@ else
+ WPEWEBKIT_CONF_OPTS += -DUSE_GBM=OFF
+ endif
+ 
+-# JIT is not supported for MIPS r6, but the WebKit build system does not
+-# have a check for these processors. The same goes for ARMv5 and ARMv6.
+-# Disable JIT forcibly here and use the CLoop interpreter instead.
++# JIT is not supported for MIPS, ARMv5, and ARMv6, but the WebKit build
++# system does not have a check for some of these target processors.
+ #
+-# Also, we have to disable the sampling profiler, which does NOT work
+-# with ENABLE_C_LOOP.
++# Disable JIT forcibly here and use the CLoop interpreter instead.
++# Also, we have to disable the sampling profiler and WebAssembly, which
++# do NOT work with ENABLE_C_LOOP.
+ #
+-# Upstream bugs: https://bugs.webkit.org/show_bug.cgi?id=191258
+-#                https://bugs.webkit.org/show_bug.cgi?id=172765
++# Upstream bug: https://bugs.webkit.org/show_bug.cgi?id=278559
+ #
+-ifeq ($(BR2_ARM_CPU_ARMV5)$(BR2_ARM_CPU_ARMV6)$(BR2_MIPS_CPU_MIPS32R6)$(BR2_MIPS_CPU_MIPS64R6),y)
+-WPEWEBKIT_CONF_OPTS += -DENABLE_JIT=OFF -DENABLE_C_LOOP=ON -DENABLE_SAMPLING_PROFILER=OFF
++ifeq ($(BR2_ARM_CPU_ARMV5)$(BR2_ARM_CPU_ARMV6)$(BR2_mips)$(BR2_mipsel),y)
++WPEWEBKIT_CONF_OPTS += \
++	-DENABLE_JIT=OFF \
++	-DENABLE_C_LOOP=ON \
++	-DENABLE_SAMPLING_PROFILER=OFF \
++	-DENABLE_WEBASSEMBLY=OFF
+ endif
+ 
+-# wpewebkit needs cmake >= 3.20 when building with the make backend, which is
+-# above our minimal version in
+-# support/dependencies/check-host-cmake.mk, so use the ninja backend:
+-# https://github.com/WebKit/WebKit/commit/6cd89696b5d406c1a3d9a7a9bbb18fda9284fa1f
+-WPEWEBKIT_CONF_OPTS += -GNinja
+-WPEWEBKIT_DEPENDENCIES += host-ninja
++# TPN256E local change: JavaScriptCore only has a JIT for Thumb-2 on ARMv7; build WPE WebKit
++# as Thumb-2 when the rest of the system is built in ARM mode.
++ifeq ($(BR2_ARM_CPU_ARMV7A)$(BR2_ARM_INSTRUCTIONS_ARM),yy)
++WPEWEBKIT_CONF_OPTS += \
++	-DCMAKE_C_FLAGS="$(TARGET_CFLAGS) -mthumb" \
++	-DCMAKE_CXX_FLAGS="$(TARGET_CXXFLAGS) -mthumb"
++endif
+ 
+-define WPEWEBKIT_BUILD_CMDS
+-	$(TARGET_MAKE_ENV) $(BR2_CMAKE) --build $(WPEWEBKIT_BUILDDIR)
++# TPN256E local change: patches kept outside this tree. Every *.patch in
++# WPEWEBKIT_LOCAL_PATCH_DIR is applied, in name order, after the tree's own patches.
++WPEWEBKIT_LOCAL_PATCH_DIR ?= $(TOPDIR)/../local-patches-254
++define WPEWEBKIT_APPLY_LOCAL_PATCHES
++	if [ -d "$(WPEWEBKIT_LOCAL_PATCH_DIR)" ]; then \
++		$(APPLY_PATCHES) $(@D) $(WPEWEBKIT_LOCAL_PATCH_DIR) \*.patch || exit 1; \
++	fi
+ endef
+-
+-define WPEWEBKIT_INSTALL_STAGING_CMDS
+-	$(TARGET_MAKE_ENV) DESTDIR=$(STAGING_DIR) $(BR2_CMAKE) --install $(WPEWEBKIT_BUILDDIR)
++WPEWEBKIT_POST_PATCH_HOOKS += WPEWEBKIT_APPLY_LOCAL_PATCHES
++
++# TPN256E local change: Widevine EME through our OpenCDM shim (libocdm.so.0). The shim
++# is built from WPEWEBKIT_OCDM_SHIM_DIR with this toolchain and installed to staging
++# and target before WebKit's CMake configure looks for it.
++WPEWEBKIT_OCDM_SHIM_DIR ?= $(TOPDIR)/../../m4-opencdm-shim
++ifneq ($(wildcard $(WPEWEBKIT_OCDM_SHIM_DIR)/libThunder.cpp),)
++WPEWEBKIT_CONF_OPTS += -DENABLE_ENCRYPTED_MEDIA=ON -DENABLE_THUNDER=ON
++define WPEWEBKIT_BUILD_OCDM_SHIM
++	mkdir -p $(@D)/ocdm-shim
++	cd $(WPEWEBKIT_OCDM_SHIM_DIR) && $(TARGET_CXX) $(TARGET_CXXFLAGS) -std=c++17 -fPIC -I. \
++		$$($(PKG_CONFIG_HOST_BINARY) --cflags gstreamer-1.0) \
++		-Wl,--version-script=libThunder.ver -shared -Wl,-soname,libocdm.so.0 \
++		-o $(@D)/ocdm-shim/libocdm.so.0.1.0 \
++		libThunder.cpp widevine_cdm.cpp https_post.cpp \
++		$$($(PKG_CONFIG_HOST_BINARY) --libs gstreamer-1.0) -ldl -pthread
++	for d in $(STAGING_DIR) $(TARGET_DIR); do \
++		$(INSTALL) -d $$d/usr/include $$d/usr/lib/pkgconfig && \
++		$(INSTALL) -m 0644 $(WPEWEBKIT_OCDM_SHIM_DIR)/open_cdm.h $(WPEWEBKIT_OCDM_SHIM_DIR)/open_cdm_adapter.h $$d/usr/include/ && \
++		$(INSTALL) -m 0755 $(@D)/ocdm-shim/libocdm.so.0.1.0 $$d/usr/lib/ && \
++		ln -sfn libocdm.so.0.1.0 $$d/usr/lib/libocdm.so.0 && \
++		ln -sfn libocdm.so.0 $$d/usr/lib/libocdm.so && \
++		sed -e 's|@PREFIX@|/usr|g' -e 's|-lThunder|-locdm|' $(WPEWEBKIT_OCDM_SHIM_DIR)/thunder.pc.in > $$d/usr/lib/pkgconfig/thunder.pc || exit 1; \
++	done
+ endef
++WPEWEBKIT_PRE_CONFIGURE_HOOKS += WPEWEBKIT_BUILD_OCDM_SHIM
++endif
+ 
+-define WPEWEBKIT_INSTALL_TARGET_CMDS
+-	$(TARGET_MAKE_ENV) DESTDIR=$(TARGET_DIR) $(BR2_CMAKE) --install $(WPEWEBKIT_BUILDDIR)
+-endef
++# TPN256E local change: Buildroot's flags carry its global -Os (BR2_OPTIMIZE_S) and its
++# Release flags add no -O level. Build the engine for speed; this comes after -Os and wins.
++WPEWEBKIT_CONF_OPTS += \
++	-DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG" \
++	-DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG"
++
++# Last on the CMake command line, after cmake-package's own -G (see the top of this file).
++WPEWEBKIT_CONF_OPTS += $(WPEWEBKIT_CONF_OPTS_NINJA)
+ 
+ $(eval $(cmake-package))

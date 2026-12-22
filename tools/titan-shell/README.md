@@ -39,11 +39,15 @@ The launcher also runs WPE WebKit 2.52.6, installed next to the 2.42.5 runtime i
 to use; the engine library in it (1.1 or 1.0 API) is picked automatically.
 `tools/env-252.sh` is its environment, `tools/demo1-shell-252.sh` starts the home
 page on it, and `tools/demo1-slot.sh` is what the app manager's slot runs: 2.52.6,
-or 2.42.5 after three starts in a row that ended within 25 s.
+or 2.42.5 after three starts in a row that died within 25 s.
 
 Checked hidden and muted: file playback, MSE, looping, HEVC 4K60 and H.264 4K30
-with 0 dropped frames, Widevine (VP9 576p), recovery from a network stall. The home
-page on 2.52.6 in its real slot, with the remote, is not tested yet.
+with 0 dropped frames, Widevine (VP9 576p), recovery from a network stall. In
+its real slot, with the remote: the home page after a cold boot, HEVC 4K60, starting
+Netflix and coming back to the home page after it, Home and Back.
+
+Back goes to the previous page unless the page handles the key itself; on the home
+page it does nothing (`test-pages/back-test.html` checks this).
 
 OPEN: a real launcher page, the TV's own UI page with its back end and the
 remote, secure (L1) decode path, HDR signalling, Dolby audio, an error instead

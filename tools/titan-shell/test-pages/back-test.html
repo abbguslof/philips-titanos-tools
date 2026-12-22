@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>back test</title><body style="background:#123;color:#fff;font:30px sans-serif"><script>
+// Home (?p=home) -> page 2 -> Back returns -> Back on home stays -> page 3 keeps Back for itself.
+const p = new URLSearchParams(location.search).get("p"), say = (m) => console.log("[BACK] " + p + ": " + m);
+const key = () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "GoBack", keyCode: 166, bubbles: true, cancelable: true }));
+addEventListener("pageshow", () => {
+  const n = +(sessionStorage.n || 0) + 1; sessionStorage.n = n; say("shown, visit " + n);
+  if (p === "home" && n === 1) setTimeout(() => location.href = "?p=2", 500);
+  if (p === "2") setTimeout(key, 500);
+  if (p === "home" && n === 3) { setTimeout(() => { say("Back on home"); key(); }, 500); setTimeout(() => { say("still here"); location.href = "?p=3"; }, 1500); }
+  if (p === "3") { addEventListener("keydown", (e) => e.preventDefault()); setTimeout(key, 500); setTimeout(() => { say("still here, own Back respected"); location.href = "?p=home"; }, 1500); }
+  if (p === "home" && n === 5) { setTimeout(() => { say("Back on home, page 3 before it"); key(); }, 500); setTimeout(() => say("still home: PASS"), 1500); }
+});
+</script>

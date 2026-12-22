@@ -516,6 +516,11 @@ static int page_is_home_origin(void) {
     return now && n && origin_length(now) == n && strncmp(now, g_home_url, n) == 0;
 }
 
+/* Marker for the Home hook in the TV's UI page (titan-home.js): an app was started from the shell,
+ * so when the TV's UI comes back to the front after it, the hook brings the shell back. Written
+ * just before the switch-on, deleted when the shell starts and when the switch-on fails. */
+#define LAUNCHED_APP_MARKER "/tmp/titan-shell.launched-app"
+
 static int app_is_allowed(const char *app) {
     char needle[48];
     size_t n = strlen(app);
@@ -563,7 +568,11 @@ static void on_script_message(void *manager, void *js_result, void *data) {
         const char *app = message + 7;
         int rc = -1;
         if (app_is_allowed(app)) {
+            FILE *marker = fopen(LAUNCHED_APP_MARKER, "w");
+            if (marker) { fprintf(marker, "%s\n", app); fclose(marker); }
+            else printf("  [shell] cannot write %s: %s\n", LAUNCHED_APP_MARKER, strerror(errno));
             rc = namapps_switch_on(app, "");
+            if (rc != 0) unlink(LAUNCHED_APP_MARKER);
             printf("  [shell] switch on %s -> %d\n", app, rc);
             snprintf(script, sizeof script, "window.titanShell&&titanShell.onLaunch&&titanShell.onLaunch(\"%s\",%d)", app, rc);
             run_in_page(script);
@@ -1262,6 +1271,7 @@ int main(int argc, char **argv) {
         jsc_value_to_string_p = (char *(*)(void*))dlsym(libwk, "jsc_value_to_string");
         webkit_web_view_run_javascript_p = (void (*)(WebKitWebView*, const char*, void*, void*, void*))dlsym(libwk, "webkit_web_view_run_javascript");
         g_free_p = (void (*)(void*))dlsym(glib, "g_free");
+        unlink(LAUNCHED_APP_MARKER); /* a new shell: any app started from the last one is over */
         if (apps_env && *apps_env && strlen(apps_env) < sizeof g_apps - 3 && get_manager && register_handler
             && namapps_init("/mtd_apexe/board/lib/nlib/libnam.so", "/mtd_apexe/board/lib/nlib/libnpc.so") == 0) {
             snprintf(g_apps, sizeof g_apps, ",%s,", apps_env);
@@ -1271,6 +1281,33 @@ int main(int argc, char **argv) {
                 printf("  [shell] the home page may switch on: %s\n", apps_env);
             }
         }
+    }
+
+    /* Back on the remote goes to the previous page, unless the page handles the key itself
+     * (preventDefault) or it is the home page. The TV's own UI page has its own Back. */
+    if (!g_phi_host && view && webkit_user_script_new && webkit_user_content_manager_add_script) {
+        void *(*get_ucm)(WebKitWebView*) = (void *(*)(WebKitWebView*))dlsym(libwk, "webkit_web_view_get_user_content_manager");
+        char home[1024]; /* the home page's address as the inside of a JavaScript string */
+        size_t used = 0;
+        for (const char *c = test_url; *c && used < sizeof home - 8; c++) {
+            if (*c == '"' || *c == '\\' || (unsigned char)*c < 0x20) used += (size_t)snprintf(home + used, 8, "\\x%02x", (unsigned char)*c);
+            else home[used++] = *c;
+        }
+        home[used] = 0;
+        char back_js[2048];
+        snprintf(back_js, sizeof back_js,
+            "(function () {"
+            "  var home = \"%s\"; try { home = new URL(home).href; } catch (e) {}"
+            "  function isBack(e) { return e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 166; }"
+            "  addEventListener('keydown', function (e) {"
+            "    if (!isBack(e) || e.repeat || location.href === home) return;"
+            "    setTimeout(function () { if (!e.defaultPrevented && history.length > 1) history.back(); }, 0);"
+            "  });"
+            "})();", home);
+        void *ucm = get_ucm ? get_ucm(view) : NULL;
+        void *script = ucm ? webkit_user_script_new(back_js, 1 /* TOP_FRAME */, 0 /* AT_DOCUMENT_START */, NULL, NULL) : NULL;
+        if (script) webkit_user_content_manager_add_script(ucm, script);
+        printf("  [shell] Back goes to the previous page: %s\n", script ? "on" : "off");
     }
 
     g_home_url = test_url;

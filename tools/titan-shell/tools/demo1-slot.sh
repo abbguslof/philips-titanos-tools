@@ -6,10 +6,12 @@ R2=/mtd_rwarea/apdat/titan-shell-252
 F=$R2/var/run-once
 if [ -f "$F" ] && rm "$F" && [ ! -f "$F" ]; then exec /bin/sh $R2/demo1-once.sh; fi
 # Home page on WPE 2.52.6. The 2.42 one runs instead if $R2/home.disabled exists, if MODE=phi is set,
-# or if the last 3 starts on 2.52.6 all ended within 25 s (delete $R2/var/home-fails to try again).
+# or if the last 3 starts on 2.52.6 all died within 25 s (delete $R2/var/home-fails to try again).
 if [ -x $R2/titan-render ] && [ -f $R2/demo1-shell-252.sh ] && [ ! -f $R2/home.disabled ] && ! grep -q '^MODE=phi' $R/var/demo1.conf; then
   N=$(cat $R2/var/home-fails 2>/dev/null)
   case "$N" in ''|*[!0-9]*) N=0 ;; esac
+  # A start that closed normally (Home, TV / EXIT, an app came up) is not a failure.
+  grep -q '^\[done\]' $R2/var/log/demo1-shell.log 2>/dev/null && N=0
   if [ "$N" -lt 3 ] && echo $((N+1)) > $R2/var/home-fails; then
     P=$$
     ( sleep 25; kill -0 $P 2>/dev/null && rm $R2/var/home-fails ) >/dev/null 2>&1 &

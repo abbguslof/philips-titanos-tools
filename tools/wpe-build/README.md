@@ -33,7 +33,8 @@ Files:
   `package/gnutls/gnutls.mk` trust-store patch.
 - `patches/m4/` — host-m4 `config.hin` C23 `[[nodiscard]]` fix.
 - `patches/wpewebkit/` — `WebKitMacros.cmake` CMake 4 quoted-variable fix,
-  `CDMThunder.cpp` null-message fix for `MediaKeySession.load()`, the avdec
+  `CDMThunder.cpp` null-message fix for `MediaKeySession.load()`, closing the
+  OpenCDM session when its owner is destroyed, the avdec
   direct-rendering/thread controls, run-time hole-punch sink selection
   (`WEBKIT_GST_HOLEPUNCH_SINK`), the WPEBackend-fdo-only audio extension guard
   for non-fdo libwpe backends, the `WEBKIT_PROCESS_SWAP_ON_NAVIGATION=0`

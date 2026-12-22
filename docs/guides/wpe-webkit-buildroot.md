@@ -388,6 +388,13 @@ TV-specific details:
   after the fix it rejects with `NotSupportedError` and the page continues.
   This is the upstream-equivalent fix (WebKit main has the same check);
   `build-wpe.sh` copies it into `package/wpewebkit/`.
+- **OpenCDM session closed with its owner**
+  (`patches/wpewebkit/0005-CDMThunder-close-the-OpenCDM-session-with-its-owner.patch`):
+  the session was only closed in `closeSession()`. An object destroyed without
+  that call left the session open, with callbacks that still pointed at it. The
+  destructor now closes it. The `wpe-armhf-runtime-eme-tls.tar.gz` build below
+  already contains this patch.
+
 Verified on the TV: the EME smoke page loaded its
 licence and media directly over HTTPS and played; valid hosts load while
 expired, wrong-host and self-signed test hosts are refused with

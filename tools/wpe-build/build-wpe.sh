@@ -80,6 +80,10 @@ cp -f "$SCRIPT_DIR/patches/wpewebkit/0003-WebKitMacros-quote-cmake-vars.patch" \
 #      null failure message (fixed the same way on WebKit main).
 cp -f "$SCRIPT_DIR/patches/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch" \
       "$SRC/package/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch"
+#    - wpewebkit 2.42.5 CDMThunder.cpp: close the OpenCDM session when its owner
+#      is destroyed, so that no callback reaches the destroyed object.
+cp -f "$SCRIPT_DIR/patches/wpewebkit/0005-CDMThunder-close-the-OpenCDM-session-with-its-owner.patch" \
+      "$SRC/package/wpewebkit/0005-CDMThunder-close-the-OpenCDM-session-with-its-owner.patch"
 #    - wpewebkit 2.42.5 MediaPlayerPrivateGStreamer: avoid avdec direct rendering
 #      into GPU-mapped buffers and allow the video sink to be selected at run time.
 cp -f "$SCRIPT_DIR/patches/wpewebkit/0006-MediaPlayerPrivateGStreamer-avdec-threads-and-direct-rendering.patch" \

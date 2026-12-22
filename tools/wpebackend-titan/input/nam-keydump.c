@@ -128,7 +128,6 @@ int main(int argc, char **argv)
             }
         }
     }
-    printf("request BACKGROUND -> %d\n", namkeys_request_state(NAMKEYS_STATE_BACKGROUND));
-    namkeys_stop();
+    namkeys_leave();
     return 0;
 }

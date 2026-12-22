@@ -72,6 +72,14 @@ bool namkeys_read(struct namkeys_event *out);
 /* Asks appmgr for a new state (LIBNAM_APP_ChangeState): FOREGROUND, BACKGROUND or KILL. */
 int namkeys_request_state(uint32_t state);
 
+/* Signs off for good. appmgr waits forever, and with it every app switch on the
+ * TV, if it is about to send us something when we unregister. So: when appmgr
+ * has already told us to go to the background or to end, ask for nothing more;
+ * otherwise ask for BACKGROUND and wait (at most 1 s) until appmgr has passed it
+ * on. Then give the last reply time to leave, and unregister. */
+void namkeys_leave(void);
+
+/* Unregisters at once. Only safe when appmgr has nothing to send. */
 void namkeys_stop(void);
 
 #endif /* NAMKEYS_H */

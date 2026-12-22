@@ -42,6 +42,8 @@ enum {
 #define DWET_KEYDOWN 0x100u
 #define DWET_KEYUP 0x200u
 
+#define LAST_REPLY_US 200000
+
 static uint32_t rd32(const uint8_t *p, size_t offset)
 {
     uint32_t v;
@@ -95,6 +97,7 @@ static struct {
     int (*app_change_state)(int);
     pthread_mutex_t lock; /* orders callbacks against namkeys_stop */
     bool accepting;
+    bool told_to_leave; /* appmgr's last SET_STATE was BACKGROUND or KILL */
     int pipe_read, pipe_write;
 } g = { .lock = PTHREAD_MUTEX_INITIALIZER, .pipe_read = -1, .pipe_write = -1 };
 
@@ -106,6 +109,8 @@ static int32_t on_send_command(uint32_t command, void *payload, int32_t timeout)
     if (!namkeys_decode(command, payload, &ev))
         return 0;
     pthread_mutex_lock(&g.lock);
+    if (ev.type == NAMKEYS_STATE)
+        g.told_to_leave = ev.state == NAMKEYS_STATE_BACKGROUND || ev.state == NAMKEYS_STATE_KILL;
     if (g.accepting) {
         ssize_t n;
         do
@@ -173,6 +178,7 @@ int namkeys_start(const char *app_name, const char *libnam_path, const char *lib
     g.pipe_write = fds[1];
     pthread_mutex_lock(&g.lock);
     g.accepting = true;
+    g.told_to_leave = false;
     pthread_mutex_unlock(&g.lock);
 
     nam_app_cb cb = { on_send_command, on_get_parameter, on_set_parameter };
@@ -220,4 +226,26 @@ void namkeys_stop(void)
     pthread_mutex_unlock(&g.lock);
     g.app_unregister();
     close_pipe();
+}
+
+void namkeys_leave(void)
+{
+    if (g.pipe_read < 0)
+        return;
+    pthread_mutex_lock(&g.lock);
+    bool told = g.told_to_leave;
+    pthread_mutex_unlock(&g.lock);
+    if (!told && namkeys_request_state(NAMKEYS_STATE_BACKGROUND) == 0) {
+        for (int i = 0; i < 100 && !told; i++) {
+            usleep(10000);
+            pthread_mutex_lock(&g.lock);
+            told = g.told_to_leave;
+            pthread_mutex_unlock(&g.lock);
+        }
+        if (!told)
+            fprintf(stderr, "[namkeys] appmgr did not answer the BACKGROUND request\n");
+    }
+    /* We learn of a command before libnam has sent the reply to it. */
+    usleep(LAST_REPLY_US);
+    namkeys_stop();
 }

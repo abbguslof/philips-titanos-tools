@@ -16,6 +16,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <time.h>
 
 static int g_failures;
 #define CHECK(cond, ...) do { if (!(cond)) { g_failures++;                       \
@@ -195,6 +197,53 @@ static void test_namkeys_delivers_from_the_libnam_thread(const char *fake_path)
     CHECK(namkeys_fd() < 0, "fd still open after stop");
 }
 
+/* The freeze of 2026-12-22: told to end, we still asked for BACKGROUND and unregistered at once. */
+static void test_leave_does_not_race_appmgr(const char *fake_path)
+{
+    void *fake = dlopen(fake_path, RTLD_NOW);
+    void (*deliver)(uint32_t, const void *, uint32_t, int) = (void (*)(uint32_t, const void *, uint32_t, int))dlsym(fake, "fake_nam_deliver");
+    void (*answer_after)(int) = (void (*)(int))dlsym(fake, "fake_nam_answer_after");
+    uint32_t (*requests)(void) = (uint32_t (*)(void))dlsym(fake, "fake_nam_state_requests");
+    uint32_t (*early)(void) = (uint32_t (*)(void))dlsym(fake, "fake_nam_unregistered_too_early");
+    uint32_t (*unregistered)(void) = (uint32_t (*)(void))dlsym(fake, "fake_nam_unregistered");
+    uint32_t before, gone;
+    uint8_t state[8] = { 0 };
+    const uint32_t told[] = { NAMKEYS_STATE_KILL, NAMKEYS_STATE_BACKGROUND };
+
+    answer_after(100);
+    for (int i = 0; i < 2; i++) { /* appmgr told us to go: nothing more to ask */
+        CHECK(namkeys_start("demo1", fake_path, NULL) == 0, "start");
+        before = requests(); gone = unregistered();
+        memcpy(state, &told[i], 4);
+        deliver(NAMKEYS_CMD_SET_STATE, state, sizeof state, 1);
+        namkeys_leave();
+        CHECK(requests() == before, "asked for a state after being told %u", told[i]);
+        CHECK(unregistered() == gone + 1 && namkeys_fd() < 0, "did not sign off");
+        usleep(200000);
+    }
+    /* our own exit, also after having been told BACKGROUND and then FOREGROUND */
+    CHECK(namkeys_start("demo1", fake_path, NULL) == 0, "start");
+    before = requests(); gone = unregistered();
+    deliver(NAMKEYS_CMD_SET_STATE, state, sizeof state, 1);
+    uint32_t fg = NAMKEYS_STATE_FOREGROUND;
+    memcpy(state, &fg, 4);
+    deliver(NAMKEYS_CMD_SET_STATE, state, sizeof state, 1);
+    namkeys_leave();
+    CHECK(requests() == before + 1, "BACKGROUND not asked for on our own exit");
+    CHECK(unregistered() == gone + 1, "did not sign off");
+    CHECK(early() == 0, "unregistered while appmgr was sending (%u)", early());
+    usleep(200000);
+    /* appmgr never answers: still end, within a bounded time */
+    answer_after(-1);
+    CHECK(namkeys_start("demo1", fake_path, NULL) == 0, "start");
+    struct timespec a, b;
+    clock_gettime(CLOCK_MONOTONIC, &a);
+    namkeys_leave();
+    clock_gettime(CLOCK_MONOTONIC, &b);
+    CHECK((b.tv_sec - a.tv_sec) * 1000 + (b.tv_nsec - a.tv_nsec) / 1000000 < 2000, "leave took too long");
+    namkeys_leave(); /* a second call does nothing */
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2 || argv[1][0] != '/') {
@@ -207,6 +256,7 @@ int main(int argc, char **argv)
     test_decode_keeps_unknown_commands_raw();
     test_keymap_matches_the_remote();
     test_namkeys_delivers_from_the_libnam_thread(argv[1]);
+    test_leave_does_not_race_appmgr(argv[1]);
     if (g_failures) {
         fprintf(stderr, "%d check(s) failed\n", g_failures);
         return 1;

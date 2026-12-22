@@ -1460,10 +1460,8 @@ int main(int argc, char **argv) {
     else printf("\n[loop] run %u ms...\n", timeout_ms);
     g_main_loop_run(g_loop);
     g_main_loop_unref(g_loop);
-    if (nam_on) {
-        namkeys_request_state(NAMKEYS_STATE_BACKGROUND);
-        namkeys_stop();
-    }
+    if (nam_on)
+        namkeys_leave();
 
     print_meminfo("end");
     printf("\n[done] total frames (EGL/wl/dmabuf/shm combined): %d\n", g_frame_count);

@@ -750,8 +750,8 @@ replace the bootloader, kernel, or TEE.
 ### 10.1 SSH / telnet commands run against the live TV
 
 All via `ssh tv` (OpenSSH → dropbear on `:2222`). Short-lived, one at a
-time; output redirected to a local file under
-`/home/teemu/sorsa/telkkari/evidence/tpn256e-50pus7810-v010026/`.
+time; output went to local files that became the redacted evidence set under
+[`evidence/tpn256e-50pus7810-v010026/`](https://github.com/abbguslof/philips-titanos-tools/tree/main/evidence/tpn256e-50pus7810-v010026).
 
 - Batch A (`fw-integrity-runtime-A.txt`): `cat /proc/cmdline`,
   `cat /proc/mounts`, `cat /proc/filesystems`, `uname -r`,
@@ -782,11 +782,11 @@ time; output redirected to a local file under
 (Already in the extracted-OTA tree — no live pull needed, confirmed
 byte-identical to the live copies by `sha256sum`.)
 
-- `/home/teemu/sorsa/telkkari/firmware/extracted_010026/10_ap_root/board/lib/libfwup.so.4.0`
-  → copied to `research/firmware-integrity-2026-12-12/libfwup.so.4.0`.
+- `10_ap_root/board/lib/libfwup.so.4.0` from the extracted OTA tree,
+  kept locally for analysis (not committed).
   SHA-256 `2f260407609cc5b209b6c3890ea5acd2880721df7355725c391a928d68874989`.
-- `/home/teemu/sorsa/telkkari/firmware/extracted_010026/10_ap_root/board/lib/libmgr_cust.so`
-  → copied to `research/firmware-integrity-2026-12-12/libmgr_cust.so`.
+- `10_ap_root/board/lib/libmgr_cust.so` from the extracted OTA tree,
+  kept locally for analysis (not committed).
   SHA-256 (live) `ec01a2083496a92b5d75b62b1bb57240def1b3eaccf54d14595230e341ea5f1a`.
 
 ### 10.3 Shell tool outputs (saved under research dir)

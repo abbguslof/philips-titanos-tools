@@ -106,6 +106,9 @@ nav:
       - 50PUS7810/12 appmgr SHORTCUT null-deref: research/65-appmgr-shortcut-null-deref-stop-workaround-2026-12-18.md
       - 50PUS7810/12 appmgr debug CLI unlock: research/66-appmgr-debug-cli-unlock-stdin-eof-2026-12-18.md
       - 43PUS7608/12 stick-free nbrowser CDP: research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md
+      - OpenCDM / Widevine shim: research/68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md
+      - Panfrost option research: research/69-panfrost-option-research-2026-12-21.md
+      - WPE WebKit 2.42.5 bring-up: research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md
       - Firmware container: research/03-firmware-container-timg-pimg-nfsb.md
       - Verified findings: research/12-verified-findings-and-dead-ends.md
   - Reference:

@@ -7,16 +7,16 @@ kernel `6.1.124-gd063554eebf5-ab6`, userspace 32-bit armhf glibc 2.36
 authorized research. No keys, certificates, or device identifiers are
 reproduced here (ADR 0001/0004/0007).
 
-Status: **EME WORKS ON THE SOFTWARE-DECODE PATH**. `libocdm.so.0` (the
-OpenCDM / Thunder C API expected by WPE WebKit 2.42.5) drives the stock
-CE CDM 16.3 through provisioning, licence exchange and decryption. Verified
-on the author's unit on 2026-12-21, inside a WPE WebView: a Widevine test
-stream (Shaka's Angel One, VP9/WebM, 144p) was licensed through Shaka's
-test proxy, all five keys reported `usable` to JavaScript, and the encrypted
-video was decrypted by `Cdm::decrypt` and decoded by GStreamer's `vp9dec`.
-Section 9 has the run and what it does not cover (audio, H.264, the secure
-video path). Sections 1 to 8 are the standalone bring-up
-that preceded it.
+Status: **REPORTED** (live-reproduced on the author's unit; not independently
+reproduced by this repo's maintainer). EME works on the software-decode path.
+`libocdm.so.0` (the OpenCDM / Thunder C API expected by WPE WebKit 2.42.5)
+drives the stock CE CDM 16.3 through provisioning, licence exchange, and
+decryption. On the author's unit on 2026-12-21, inside a WPE WebView, a
+Widevine test stream (Shaka's Angel One, VP9/WebM, 144p) was licensed through
+Shaka's test proxy. All five keys reported `usable` to JavaScript, and
+GStreamer's `vp9dec` decoded the output of `Cdm::decrypt`. Section 9 has the
+run and its limits (audio, H.264, the secure video path). Sections 1 to 8
+cover the standalone bring-up that preceded it.
 
 ## 1. Verdict
 
@@ -36,7 +36,8 @@ The shim:
   instead hand the request to the page as an `IndividualizationRequest`
   message (section 9.2).
 
-Companion repo artifacts in `tools/opencdm-shim/`.
+The implementation and standalone test tools live in
+[`tools/opencdm-shim/`](https://github.com/abbguslof/philips-titanos-tools/tree/main/tools/opencdm-shim).
 
 ## 2. API surface the shim exports
 
@@ -80,7 +81,7 @@ Build-side: `thunder.pc` for WPE's `FindThunder.cmake` + a version-scripted
 `thunder` is only the pkg-config module name — matches upstream
 Thunder / OpenCDM naming). The shim's ELF SONAME is `libocdm.so.0`.
 
-## 3. Widevine CDM vtable layout (peer-verified from both 16.3 and 16.4)
+## 3. Widevine CDM vtable layout (verified from both 16.3 and 16.4)
 
 The `widevine::Cdm` abstract class in `cdm_v16.3/cdm.h` derives from
 `ITimerClient` (one inherited virtual `onTimerExpired`). The Itanium C++
@@ -209,13 +210,12 @@ listed in section 9.7.
 
 ## 8. Credits
 
-Peer session binary-RE'd both the 16.3 and 16.4 CDM vtables, confirming
-slot 18/19 for createSession/generateRequest from the raw
-`_ZTVN8widevine12_GLOBAL__N_17CdmImplE` tables. Review-a7 identified
-the dangling-callback-object SIGSEGV and the vtable destructor slot
-mislayout in one pass. The M1 CDM harness (`m1-cdm-harness-p6.c` in the
-author's local tree) provided the dlopen + manual-vtable recipe that
-became the shim's `widevine_cdm.cpp` core.
+An independent binary review disassembled the 16.3 and 16.4 CDM vtables and
+confirmed slot 18 for `createSession` and slot 19 for `generateRequest` in the
+raw `_ZTVN8widevine12_GLOBAL__N_17CdmImplE` tables. The same review found the
+dangling callback-object SIGSEGV and the misplaced vtable destructor slots.
+Earlier standalone CDM probing supplied the dlopen and manual-vtable recipe
+that became the core of `widevine_cdm.cpp`.
 
 ## 9. End-to-end EME in WPE WebKit (2026-12-21, later the same day)
 
@@ -359,15 +359,21 @@ it. What it did find and what changed as a result:
   only returns that system's sessions.
 - The test harness allowed every permission request; it now allows the
   media-key-system request and denies the rest.
-- Two defects in WPE 2.42.5's own Thunder glue, outside the shim. They need
-  small patches to WPE and are tracked separately.
+- Two defects in WPE 2.42.5's own Thunder glue, outside the shim. The WPE
+  2.42.5 recipe patches both
+  (`tools/wpe-build/patches/wpewebkit/0004-CDMThunder-check-the-load-failure-message-for-null.patch`
+  and `0005-CDMThunder-close-the-OpenCDM-session-with-its-owner.patch`); the
+  2.52.6 recipe carries the session-lifetime fix.
 
 ### 9.7 Not covered
 
-- **HTTPS in the published recipe.** The runtime on the TV has it (9.1);
-  the Buildroot recipe and the released runtime tarball do not yet.
-- **Audio, H.264, HEVC.** Only VP9 video was played. The build's
-  `gst-libav` does not load (note 67), so there is no H.264 decoder.
+- **HTTPS/TLS in the Buildroot recipe.** The runtime on the TV has it (9.1).
+  Both Buildroot defconfigs now set `BR2_PACKAGE_LIBSOUP_SSL=y` and patch
+  GnuTLS to use the firmware CA bundle; see the
+  [WPE WebKit Buildroot guide](../guides/wpe-webkit-buildroot.md).
+- **Audio, H.264, HEVC.** Only VP9 video was played. The initial 2.42.5
+  tarball's `gst-libav` did not load (note 70), so there was no H.264 decoder
+  in that harness.
 - **The secure video path.** Content whose licence requires it cannot use a
   software decoder; that needs the TV's hardware decoder and secure buffers.
 - **Privacy mode.** The CDM is created without it, so licence requests

@@ -1,4 +1,4 @@
-# 67 — WPE WebKit 2.42.5 bring-up on TPN256E: first frame, libwpe activity-state off-by-one, and a setns-wrap gdb recipe for mount-namespaced inferiors
+# 70 — WPE WebKit 2.42.5 bring-up on TPN256E: first frame, libwpe activity-state off-by-one, and a setns-wrap gdb recipe
 
 Date: 2026-12-21
 Target: Philips 50PUS7810/12, chassis TPN256E, Novatek NT72690 SoC, Titan OS,
@@ -7,12 +7,13 @@ kernel `6.1.124-gd063554eebf5-ab6`, userspace 32-bit armhf glibc 2.36
 are from the author's own unit under authorized research. No keys, certificates,
 or device identifiers are reproduced here (ADR 0001/0004/0007).
 
-Status: **VERIFIED** on the author's unit. WPE WebKit 2.42.5 WebView delivers
-its first composited frame via both the EGL path (Mali) and the SHM path
-(Mesa swrast fallback). Companion tools in `tools/titan-shell/`; the
-Buildroot recipe, defconfigs, host patches and prebuilt tarballs ship in the
-sibling [PR #32](https://github.com/abbguslof/philips-titanos-tools/pull/32)
-and its [release assets](https://github.com/teepean/philips-titanos-tools/releases/tag/wpe-webkit-2.42.5-runtime-2026-12-21).
+Status: **REPORTED** (live-reproduced on the author's unit; not independently
+reproduced by this repo's maintainer). WPE WebKit 2.42.5 WebView delivers its
+first composited frame via both the EGL path (Mali) and the SHM path (Mesa
+swrast fallback). Companion tools live in
+[`tools/titan-shell/`](https://github.com/abbguslof/philips-titanos-tools/tree/main/tools/titan-shell).
+The Buildroot recipe, defconfigs, host patches, and runtime packaging scripts
+are in the [WPE WebKit Buildroot guide](../guides/wpe-webkit-buildroot.md).
 
 ## 1. Verdict
 
@@ -462,28 +463,26 @@ GStreamer-WARNING: Failed to load plugin
 The `gst-libav` plugin in the current Buildroot WPE tarball is built against a
 newer `libavutil` than the bundled `libav` libraries ship. Means **no H.264,
 no H.265, no AAC decode** via the libav plugin path. VP8 and VP9 in WebM work
-via `libgstvpx` (a separate plugin, not affected). A future Buildroot rebuild
-that pins matching `gst-libav` + `ffmpeg` versions will close the gap.
+via `libgstvpx` (a separate plugin, not affected). The recipe in the
+[WPE WebKit Buildroot guide](../guides/wpe-webkit-buildroot.md) pins the
+matching package set and closes this gap.
 
-Practical workaround for production content: encode VP8/VP9 WebM or use
-MSE-fed streaming in a browser-managed container; once M4 (EME) lands,
-Widevine CENC payloads typically carry H.264/H.265 which will need the libav
-fix.
+For content playback, encode VP8/VP9 WebM or feed MSE from a browser-managed
+container. M4 adds Widevine CENC; see
+[note 68](68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md).
 
 ## 10. What comes next
 
-- M4 (EME/CDM): WPE 2.42 ships `CDMFactoryThunder` behind
-  `ENABLE_THUNDER=ON`. This TV has no Thunder, but it has a stock Widevine CDM
-  16.3/16.4 TA that responds to `TEEC_InvokeCommand`. An OpenCDM shim that
-  presents a Thunder-compatible API while routing opcodes to the TA is drafted
-  separately.
-- `gst-libav` rebuild for H.264 / H.265 / AAC coverage.
+- EME/Widevine: the OpenCDM shim in
+  [`tools/opencdm-shim/`](https://github.com/abbguslof/philips-titanos-tools/tree/main/tools/opencdm-shim)
+  connects WPE's `CDMFactoryThunder` path to the stock Widevine CE CDM.
+  Results are in [note 68](68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md).
+- H.264 / H.265 / AAC playback through the WPE 2.52.6 runtime and the hardware
+  video sink in `tools/titan-shell/`.
 
 ## 11. Credits
 
-The debug cycle that located the activity-state off-by-one took three
-collaborating Claude Code sessions: one owning the live hardware
-(this author), one doing offline source-level review against WPE 2.42.5 and
-WPEBackend-fdo 1.14.2, and one running an independent code-review pass. The
-root-cause writeup, the three-encodings diagram, and the setns-wrap workaround
-all emerged from the cross-session follow-ups. Credit to each.
+The activity-state off-by-one took three parallel passes: live hardware,
+offline source review against WPE 2.42.5 and WPEBackend-fdo 1.14.2, and an
+independent code-review pass. The root-cause writeup, the activity-state
+diagram, and the setns-wrap workaround came out of those reviews.

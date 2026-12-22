@@ -9,7 +9,7 @@ Novatek NT72690.**
 [Check your model](models.md){ .md-button }
 [Read the deep roadmap](research/25-deep-jailbreak-roadmap.md){ .md-button }
 
-**Verified on `55PUS8000/12` · 127 tests · release `0.4.30`**
+**Verified on `55PUS8000/12` · 130 tests · release `0.4.30`**
 
 !!! warning "Scope"
     This is an owner-authorized repository for TVs you own. The tested root
@@ -23,6 +23,8 @@ Novatek NT72690.**
 | :--- | :--- |
 | Get a root shell from a cold boot | [USB autoroot](guides/usb-autoroot.md) |
 | Keep root after a reboot | [Persistent root](guides/persistent-root.md) |
+| Make a web page the TV's home screen | [Make your own launcher](guides/custom-launcher.md) |
+| Install a ready-made local home and phone remote | [FreeTitan](https://github.com/abbguslof/freetitan) |
 | Remove root and return to stock | [Restore to stock](guides/restore-to-stock.md) |
 | Check whether my model is supported | [Supported models](models.md) |
 | Understand the boot chain | [Boot chain: XBoot to ATF to Linux](research/01-boot-chain-xboot-atf.md) |
@@ -52,6 +54,16 @@ If your model is missing, open a
 
 ## Latest research
 
+- [WPE WebKit 2.42.5 bring-up on TPN256E](research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md):
+  first composited frames through Mali EGL and Mesa swrast, the `1 << 0`
+  activity-state off-by-one, ABI traps, and the setns-wrap gdb recipe.
+- [OpenCDM shim over the stock Widevine CE CDM](research/68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md):
+  `libocdm.so.0` drives the TV's Widevine CE CDM 16.3/16.4 from WPE EME,
+  covers provisioning, licence exchange, key statuses, and software-path
+  decryption, without touching the CDM.
+- [Panfrost option research for Mali-G52](research/69-panfrost-option-research-2026-12-21.md):
+  offline assessment of Mesa Panfrost on TPN256E, the kernel helper gaps, and
+  the one-GPU conflict with stock Weston and streaming apps.
 - [43PUS7608/12 stick-free CDP on resident `nbrowser`](research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md):
   on the 2023 `TPN236E` unit the PHI launcher is `nbrowser`; a `WRAPPER` shim
   adds `--remote-debugging-port=7788` (no address flag), with four pitfalls and
@@ -147,6 +159,19 @@ If your model is missing, open a
   Level 3 verified, Level 3.5 complete, Level 4 boot chain mapped; the A/B
   switch to slot 0 is TESTED-NEGATIVE; the old slot 1 is licensed; the recovery
   is the p9/`EXT_CSD`.
+
+## Custom launcher and FreeTitan
+
+The toolkit ships the building blocks for a custom home page on WPE WebKit: the
+[WPE WebKit Buildroot recipe](guides/wpe-webkit-buildroot.md), `titan-render`,
+a direct Wayland backend, remote input, TV settings, and the OpenCDM shim.
+Read [Make your own launcher](guides/custom-launcher.md) to build a page.
+
+[FreeTitan](https://github.com/abbguslof/freetitan) is the product layer for a
+rooted Titan OS TV: local home, first-run setup, phone remote, Apple Home, and
+app launchers. It uses this toolkit's root path and static BusyBox. Choose
+FreeTitan for a ready-made local home, or use the toolkit's launcher guide and
+examples to build your own.
 
 ## Documentation
 

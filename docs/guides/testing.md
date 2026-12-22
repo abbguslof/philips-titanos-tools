@@ -8,7 +8,7 @@ python3 -m pip install -r requirements.txt
 python3 -m unittest discover tests -v
 ```
 
-Current coverage (118 tests):
+Current coverage (130 tests):
 
 | Test file | Covers |
 | :--- | :--- |
@@ -31,6 +31,10 @@ Current coverage (118 tests):
 | `test_build_carrier.py` | ELF section/symbol parsing, relocation-safe entry patching, and a gated real-module carrier build. |
 | `test_carrier_ctl.py` | Symbol/address validation, command scripts, safety gates, and mocked carrier flows. |
 | `test_nfsb_verity.py` | NFSB header parsing, SHA-256 hash-tree rebuild, root/tree verification, modified-block detection, and CLI overwrite safety. |
+| `test_evp_hook.py` | Host compile and trace-surface checks for the EVP/TEE interposer. |
+| `test_gst_harness.py` | Host compile and runtime-probe markers for the GStreamer harness. |
+| `test_nam_shortcut.py` | Clean-room NAM probe compile and launch flow against a fake `libnam.so`. |
+| `test_wpe_build.py` | OpenCDM shim staging, catalogue generation, and launcher data filtering. |
 
 ## What is not in CI
 
@@ -52,6 +56,8 @@ update `evidence/README.md`.
 python3 -m compileall -q tools tests
 sh -n payloads/autoroot.sh payloads/persist_root.sh payloads/nfsb_raw_mount.sh payloads/emmc_backup.sh
 sh -n tools/usb_prep.sh tools/bootstrap/bootstrap.sh
+sh -n tools/opencdm-shim/build.sh tools/wpe-build/wpe-2.52/build.sh tools/titan-shell/tools/*.sh
+bash -n tools/wpe-build/build-wpe.sh tools/wpe-build/package-runtime.sh tools/wpe-build/stage-opencdm-shim.sh
 ```
 
 ## Adding a test

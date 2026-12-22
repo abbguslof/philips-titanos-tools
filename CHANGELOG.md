@@ -1,9 +1,48 @@
 # Changelog
 
-## 0.4.30 - 2026-12-20
+## 0.4.30 - 2026-12-22
 
 ### Added
 
+- [doc 68](docs/research/68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md)
+  and `tools/opencdm-shim/`: `libocdm.so.0` exports the OpenCDM C API that WPE
+  WebKit's Thunder EME backend expects and drives the stock Widevine CE CDM
+  16.3/16.4. Provisioning, licence exchange, key statuses, and `Cdm::decrypt`
+  to ordinary memory work in a WPE WebView on the author's `50PUS7810/12`.
+  Audio, H.264/HEVC, `cbcs`, persistent sessions, and the secure video path
+  remain open. The shim drives the stock CDM through its own API and does not
+  bypass Widevine.
+- [doc 69](docs/research/69-panfrost-option-research-2026-12-21.md): offline
+  feasibility research for Mesa Panfrost on the TV's Mali-G52 r1. The render
+  path exists, but the 6.1 kernel lacks Panfrost helper selects, a custom
+  module bundle is needed, and one-GPU ownership conflicts with stock Weston,
+  UI, and streaming apps. No TV changes made; status **INFERRED**.
+- [doc 70](docs/research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md)
+  and `tools/titan-shell/`: WPE WebKit 2.42.5 bring-up on `50PUS7810/12`.
+  Documents first composited frames through Mali EGL and Mesa swrast, the
+  `enum wpe_view_activity_state` `1 << 0` off-by-one that stalls the
+  compositor, client-struct ABI traps, the mount-namespace gdb workaround, and
+  early video checks.
+- [WPE WebKit Buildroot guide](docs/guides/wpe-webkit-buildroot.md) and
+  `tools/wpe-build/`: Buildroot 2023.02.11 recipe, defconfigs, host-toolchain
+  workarounds, WebKit patches, GLIBC check, runtime packaging, and OpenCDM
+  staging for the WPE WebKit 2.42.5 armhf runtime (GStreamer 1.22.9, EME,
+  HTTPS/TLS).
+- [Make your own launcher](docs/guides/custom-launcher.md),
+  `tools/wpebackend-titan/`, and the WPE WebKit 2.52.6 recipe in
+  `tools/wpe-build/wpe-2.52/`: `titan-render` hosts a web page as the TV's
+  home screen, draws directly to stock Weston, receives remote keys through
+  the app manager, starts the TV's apps, and exposes TV settings. Includes the
+  page message API, install and rollback steps, and the engine's security
+  limits (root, no WebKit sandbox, open only trusted sites).
+- `tools/titan-shell/example-home/index.html` (minimal page) and
+  `tools/titan-shell/launcher/` (proof-of-concept home page with app tiles,
+  the Titan OS catalogue, and up to 58 TV settings; Outfit font under OFL,
+  notice in `THIRD_PARTY_NOTICES.md`).
+- README and docs now link [FreeTitan](https://github.com/abbguslof/freetitan)
+  as the product layer for a rooted Titan OS TV (local home, phone remote,
+  Apple Home, setup), while the toolkit keeps the research, root path, and
+  launcher building blocks.
 - [doc 64](docs/research/64-libfwup-signature-verify-bypass-035-2026-12-14.md):
   `libfwup` signature-verify analysis on `V056.010.035.001` (PR #25). The
   RSA-2048/PSS/SHA-256 whole-image check runs before parsing, and the device
@@ -32,6 +71,26 @@
 
 ### Changed
 
+- [Partition map](docs/reference/partition-map.md) explains the 55PUS8108/12
+  EDID backup on TPN236E `236.006.169.001`: the firmware requests types 1, 2,
+  and 7 at `0x2400`, `0x2500`, and `0x2600`, so the all-zero `0x2700` region
+  is outside the selection. It also records the zero-byte
+  `install_ambi_driver` marker checked by `install_fpga.sh`; live HDMI export,
+  physical mapping, and Ambilight operation after restore remain **OPEN**.
+- Notes 68–70 are numbered in the research index and MkDocs nav. The
+  pre-implementation M4 design draft from the same PR set was dropped because
+  note 68 documents the implemented shim; Panfrost is note 69 and the WPE
+  bring-up note is 70. Cross-links, README, STATE, model rows, the site home,
+  and the publication audit include the new notes.
+- OpenCDM staging and docs now use the final `libocdm.so.0` naming throughout.
+  `tools/wpe-build/stage-opencdm-shim.sh` installs `libocdm.so.0.1.0` and its
+  symlinks; `package-runtime.sh` reports `libocdm.so.0.1.0`. The 2.42.5 guide
+  marks the earlier `libThunder.so.0` build hashes as historical.
+- Removed workstation paths from `tools/opencdm-shim/build.sh` and the
+  reproduction notes in doc 57. The shim build requires `BR=/path/to/buildroot`.
+- CI and the contributing test commands syntax-check the new WPE, OpenCDM, and
+  launcher scripts. New `tests/test_wpe_build.py` covers shim staging and
+  launcher catalogue generation.
 - [doc 59](docs/research/59-swdl-override-persistence-ota-ver40-2026-12-13.md)
   §6 and §8 are corrected (PR #26): 035 is a full rebuild of the 032 tree
   under SDK `PPR5.027` → `028`, not "032 plus four files". A content diff
@@ -44,16 +103,23 @@
 - [Chrome DevTools guide](docs/guides/chrome-devtools-without-devview.md) adds
   the 2023 `TPN236E` `nbrowser` path and points at doc 67.
 - Model rows, STATE, the site home, the research index, the MkDocs nav, and the
-  publication audit include notes 64–67. The nav is ordered 59–67.
-- CI and the contributing test command syntax-check both wrapper payloads.
+  publication audit include notes 64–70. The nav is ordered 59–70.
+- CI and the contributing test command syntax-check both wrapper payloads and
+  the WPE, OpenCDM, and launcher scripts.
 
 ### Notes
 
-- Notes 64–66 come from the author's own `50PUS7810/12` on
-  `V056.010.035.001`; note 64 is static analysis only and its bypass remains
-  untested. Note 67 and the `TPN236E` `nbrowser` path are external reports and
-  not maintainer-reproduced.
-- Test coverage is 127 tests.
+- Notes 64–66 and 68–70 come from the author's own `50PUS7810/12` on
+  `V056.010.035.001`; they are external reports and not maintainer-reproduced.
+  Note 64 is static analysis only and its bypass remains untested. Note 69 is
+  offline **INFERRED** research. The WPE runtime has only been tested on
+  `TPN256E` units; do not install it on `TPN236E` without checking each piece.
+- The WPE 2.52.6 engine runs as root without WebKit's sandbox and still has
+  known unfixed WebKit advisories; read the recipe's security section before
+  opening sites you do not trust.
+- Note 67 and the `TPN236E` `nbrowser` path are external reports and not
+  maintainer-reproduced.
+- Test coverage is 130 tests.
 
 ## 0.4.29 - 2026-12-14
 

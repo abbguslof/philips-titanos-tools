@@ -911,3 +911,40 @@ Checks:
   127 tests; the unit suite, compile step, and shell syntax checks pass.
 
 Verdict: GO.
+
+## Addendum 2026-12-22 (PRs #30, #32-#35; PR #31 in #34)
+
+New material: docs 68-70, the doc 57 workstation-path cleanup, the partition
+map EDID/Ambilight update (PR #30), `tools/opencdm-shim/`, `tools/wpe-build/`,
+`tools/wpebackend-titan/`, `tools/titan-shell/` (including `example-home/` and
+`launcher/`), the 2.52.6 Buildroot recipe patch, `tests/test_wpe_build.py`,
+the launcher guide, and the FreeTitan cross-links in README, docs home,
+research index, and project docs.
+
+Checks:
+- PR #31's WPE WebKit 2.42.5 bring-up commits arrived through PR #34; its
+  research note is renumbered from 67 to 70 to avoid the existing doc 67. The
+  stale pre-implementation M4 design note is dropped and Panfrost is renumbered
+  from 70 to 69, so the research index stays contiguous through 70.
+- Labels follow `CONTRIBUTING.md`: notes 68 and 70 and the WPE guides are
+  **REPORTED** (external hardware on `50PUS7810/12`, not maintainer-reproduced
+  in this repo); note 69 is **INFERRED** offline research; open limits are
+  stated.
+- No real device data is added. `tools/opencdm-shim/build.sh` and doc 57 no
+  longer carry workstation paths; the shim carries no device keys,
+  certificates, identifiers, or message payloads. The OpenCDM shim drives the
+  stock CDM through its public API and does not bypass Widevine.
+- The example launcher adds the Outfit font with its OFL text and a
+  `THIRD_PARTY_NOTICES.md` entry. It ships no app logos, vendor files, or
+  binaries beyond the font asset and a screenshot.
+- OpenCDM naming is consistent at `libocdm.so.0`; staging, packaging, docs, and
+  the 2.52.6 recipe agree. Recorded 2.42.5 EME/TLS hashes carry a note that
+  they predate the SONAME rename.
+- FreeTitan is linked as the product layer in README, docs home, research
+  index, project page, launcher guide, and the example launcher. The toolkit
+  keeps root, research, and launcher building blocks.
+- Test coverage is 130 tests (new shim staging and catalogue tests). The unit
+  suite, compile step, shell syntax checks, and strict MkDocs build pass.
+- The changelog is cut to 0.4.30 (2026-12-22); `pyproject.toml` is 0.4.30.
+
+Verdict: GO.

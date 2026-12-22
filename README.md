@@ -10,7 +10,7 @@
   [![CI](https://github.com/abbguslof/philips-titanos-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/abbguslof/philips-titanos-tools/actions/workflows/ci.yml)
   [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue.svg)](https://abbguslof.github.io/philips-titanos-tools/)
   [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-  [![Tests](https://img.shields.io/badge/tests-127-brightgreen.svg)](tests/)
+  [![Tests](https://img.shields.io/badge/tests-130-brightgreen.svg)](tests/)
   [![Tested on](https://img.shields.io/badge/tested%20on-55PUS8000%2F12%20%C2%B7%20TPA256E-orange.svg)](docs/research/01-boot-chain-xboot-atf.md)
   [![SoC](https://img.shields.io/badge/SoC-Novatek%20NT72690-red.svg)](docs/research/01-boot-chain-xboot-atf.md)
   [![Help wanted](https://img.shields.io/badge/help%20wanted-other%20models-blue.svg)](https://github.com/abbguslof/philips-titanos-tools/issues)
@@ -24,6 +24,8 @@
 | :--- | :--- |
 | Get a root shell from a cold boot | [USB autoroot](docs/guides/usb-autoroot.md) |
 | Keep root after a reboot | [Persistent root](docs/guides/persistent-root.md) |
+| Make a web page the TV's home screen | [Make your own launcher](docs/guides/custom-launcher.md) |
+| Install a ready-made local home and phone remote | [FreeTitan](https://github.com/abbguslof/freetitan) |
 | Inspect or extract firmware | [Firmware extraction](docs/guides/firmware-extraction.md) |
 | Remove root and return to stock | [Restore to stock](docs/guides/restore-to-stock.md) |
 | See what is proven and what is dead | [Verified findings and dead ends](docs/research/12-verified-findings-and-dead-ends.md) |
@@ -55,8 +57,24 @@ It is built for owners, repair techs, and reverse engineers who want to inspect 
 | This repo is | This repo is not |
 | :--- | :--- |
 | A reproducible research repo for a TV you own: firmware parsing, boot-chain notes, NVM/channel-map tooling, a USB root path verified on `55PUS8000/12`, and a persistent root hook. | A remote exploit, a cloud bypass for third-party devices, or a vendor firmware mirror. |
-| A local-control toolkit: JointSpace, Ambilight `expert` mode, SAM export/import, and the `:2323` root shell. | A custom OS. Product/custom-OS work lives in a separate private project. |
+| A local-control toolkit: JointSpace, Ambilight `expert` mode, SAM export/import, and the `:2323` root shell. | A custom OS. Product work lives in [FreeTitan](https://github.com/abbguslof/freetitan). |
+| A WPE WebKit launcher harness: `titan-render`, a page backend, OpenCDM over the stock Widevine CDM, and example home pages. | A finished launcher product. The toolkit provides the building blocks; [FreeTitan](https://github.com/abbguslof/freetitan) provides the local home, remote, and setup. |
 | A physical-access path: USB stick + cold boot, with a documented restore. | A no-risk modification. Read the safety and restore notes first. |
+
+## Custom launcher and FreeTitan
+
+The toolkit includes the pieces for a custom home page on WPE WebKit: a Buildroot
+recipe, `titan-render`, a direct Wayland backend, remote input, TV settings, and
+the OpenCDM shim for Widevine. Start with [Make your own
+launcher](docs/guides/custom-launcher.md), or read the [WPE WebKit Buildroot
+recipe](docs/guides/wpe-webkit-buildroot.md).
+
+[FreeTitan](https://github.com/abbguslof/freetitan) is the product layer for a
+rooted Titan OS TV. It runs a local home, first-run setup, phone remote, Apple
+Home, and app launchers without the cloud dashboard. It builds on this
+toolkit's root path and static BusyBox. Use FreeTitan if you want a ready-made
+replacement; use this toolkit's launcher building blocks if you want to write
+your own page.
 
 ## Model support
 
@@ -68,7 +86,7 @@ External reports are read-only and not maintainer-reproduced. Do not copy the 80
 | :--- | :--- | :--- | :--- | :--- |
 | **55PUS8000/12** | `TPA256E` / `TPN256E` | `TPA256E_V056.002.236.191` | **VERIFIED (lab)** | [USB root](docs/guides/usb-autoroot.md), [persistence](docs/guides/persistent-root.md), [kernel carrier](docs/research/37-kernel-carrier-level-3-5.md), [backlight](docs/research/39-ndp-led-pwm-backlight-2026-11-20.md), [NFSB verifier](docs/research/40-nfsb-mount-check-2026-11-20.md), [NFSB dm mapping](docs/research/43-nfsb-dm-mapping-2026-11-22.md) |
 | 55PUS8450/12 | `TPN256E` | `TPN256E_V056.010.032.001` | **REPORTED** | [USB root evidence](evidence/tpn256e-variant/), [portability](docs/research/27-8450-portability.md); `/swdl` persistence is reported, not reproduced |
-| 50PUS7810/12 | `TPN256E` | `TPN256E_V056.010.026.001` | **REPORTED** | [field report](docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md), [CDP guide](docs/guides/chrome-devtools-without-devview.md); USB autoroot and `customer_env.sh` persistence work; `/swdl/telnet/telnetd` hook absent; CDP shim without the DevView PIN; `boot0 == boot1`; notes 51–66 cover DevView, permissive v33, UART, SSH, Cactarium, firmware integrity, OTA persistence (035 is a full rebuild of 032), the live raw eMMC dump on 035, key handling (TEE vs normal-world), [libfwup signature-verify](docs/research/64-libfwup-signature-verify-bypass-035-2026-12-14.md) (static analysis, untested), the [appmgr SHORTCUT null-deref workaround](docs/research/65-appmgr-shortcut-null-deref-stop-workaround-2026-12-18.md), and the [appmgr debug CLI unlock](docs/research/66-appmgr-debug-cli-unlock-stdin-eof-2026-12-18.md) |
+| 50PUS7810/12 | `TPN256E` | `TPN256E_V056.010.026.001` | **REPORTED** | [field report](docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md), [CDP guide](docs/guides/chrome-devtools-without-devview.md); USB autoroot and `customer_env.sh` persistence work; `/swdl/telnet/telnetd` hook absent; CDP shim without the DevView PIN; `boot0 == boot1`; notes 51–70 cover DevView, permissive v33, UART, SSH, Cactarium, firmware integrity, OTA persistence (035 is a full rebuild of 032), the live raw eMMC dump on 035, key handling (TEE vs normal-world), [libfwup signature-verify](docs/research/64-libfwup-signature-verify-bypass-035-2026-12-14.md) (static analysis, untested), the [appmgr SHORTCUT null-deref workaround](docs/research/65-appmgr-shortcut-null-deref-stop-workaround-2026-12-18.md), the [appmgr debug CLI unlock](docs/research/66-appmgr-debug-cli-unlock-stdin-eof-2026-12-18.md), [WPE WebKit 2.42.5 bring-up](docs/research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md), the [OpenCDM Widevine shim](docs/research/68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md), and [Panfrost option research](docs/research/69-panfrost-option-research-2026-12-21.md) |
 | 77OLED760/12 | `TPN258E` | `058.010.032.001` | **REPORTED** | [compatibility report](evidence/tpn258e-77oled760/); USB root, `/swdl`, SSH; recovery and update untested |
 | 55PUS9050/12 | `TPN258E` | `TPN258E_V058.010.032.001` | **REPORTED** | [field report](https://github.com/abbguslof/philips-titanos-tools/issues/18); USB autoroot, `uid=0`, SELinux Enforcing; key-only Dropbear SSH; JointSpace v6 pairing/remote, direct app launch TESTED-NEGATIVE; Apps key opens AppManager `generic` with a local backend; hardware VP9 video decode via OMX/MFC reported, Opus not established; device-tree `NT72676`; RAM-only after USB removal, no `/swdl` persistence; cold-boot persistence, deep standby, downgrade and full eMMC recovery open. Notes [60](docs/research/60-nam-generic-shortcut-local-launch-2026-12-14.md) and [61](docs/research/61-novatek-native-video-hdr-rect-clip-2026-12-14.md) record the NAM `generic` launch ABI and native HDR/rect-clip findings with static matches on the lab firmware |
 | 55PML9019/12 | `TPN248E` | `248.010.000.121` | **REPORTED (control)** | [Titan OS control report](docs/research/47-titanos-control-field-reports-2026-11-22.md); JointSpace 6.1, Titan OS MQTT, DIAL, Nagra DRM; root untested |
@@ -186,6 +204,7 @@ Status labels: **Verified** means reproduced on a tested TV or checked against t
 | JointSpace local control (keys, volume, input, Ambilight `expert` mode) | **Verified** | [JointSpace research](docs/research/08-jointspace-api.md) |
 | Opera/Chromium DevTools on TCP `:7788` | **Open on the LAN** | [webview research](docs/research/13-webview-launcher-ipc.md#chromium-devtools-on-7788) |
 | Stick-free CDP on the resident `nbrowser` (2023 `TPN236E`) | **Reported** | [doc 67](docs/research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md), [`nbrowser_wrap.sh`](payloads/nbrowser_wrap.sh) |
+| WPE WebKit launcher page with hardware video and Widevine (50PUS7810/12) | **Reported** | [launcher guide](docs/guides/custom-launcher.md), [note 70](docs/research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md), [note 68](docs/research/68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md), [`example launcher`](tools/titan-shell/launcher/README.md) |
 | Serial `SERV.U` interactive shell | **Dead** (`ttyS0` TX only; RX received nothing) | [hardware notes](docs/research/07-hardware-serv-u.md) |
 | JointSpace engineering routes (`/6/debug`, `/6/devtools`, ...) | **Dead** (`tvtype: consumer`) | [dead ends](docs/research/12-verified-findings-and-dead-ends.md) |
 
@@ -223,6 +242,10 @@ Once you have `uid=0`, you can inspect the live system, back up and verify NVM/E
 | `tools/bootchain_dump.py` | Read-only local pull of the 8000 boot areas and metadata partitions. |
 | `tools/bootchain_inspect.py` | Local uImage/CRC/entropy inspection of the boot dumps. |
 | `tools/boot_metadata.py` | Parses `PPCH`/`STBC`/`VTBL` and scans the `p9` boot metadata. |
+| `tools/wpe-build/` | Buildroot recipes for WPE WebKit 2.42.5 and 2.52.6. |
+| `tools/titan-shell/` | `titan-render`, hardware video sink, TV settings, and example launcher pages. |
+| `tools/wpebackend-titan/` | Direct Wayland page backend, remote input, and Home hook. |
+| `tools/opencdm-shim/` | OpenCDM C API over the stock Widevine CE CDM for WPE EME. |
 
 ## Documentation map
 
@@ -231,6 +254,9 @@ Once you have `uid=0`, you can inspect the live system, back up and verify NVM/E
 | [Documentation index](docs/research/index.md) | Full index with status labels |
 | [USB autorun hook](docs/research/05-usb-autorun-hook.md) | The exact boot-time eval chain |
 | [Persistent root](docs/guides/persistent-root.md) | Vendor boot hook to `root_boot.sh`, including the `/swdl` variant |
+| [Make your own launcher](docs/guides/custom-launcher.md) | Page messages, install steps, and rollback for `titan-render` |
+| [WPE WebKit Buildroot recipe](docs/guides/wpe-webkit-buildroot.md) | Build the 2.42.5 runtime with GStreamer, EME, and TLS |
+| [WPE WebKit 2.42.5 bring-up](docs/research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md) | First frame, libwpe activity-state bug, and gdb recipe |
 | [Restore to stock](docs/guides/restore-to-stock.md) | Remove the USB path, the persistence hook, or restore NVM |
 | [Boot chain: XBoot -> ATF -> Linux](docs/research/01-boot-chain-xboot-atf.md) | Why there is no interactive U-Boot |
 | [Flash layout and partitions](docs/research/02-flash-layout-and-partitions.md) | The canonical p9/p11/p20/p31/p36 map |

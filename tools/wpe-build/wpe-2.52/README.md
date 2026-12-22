@@ -18,6 +18,7 @@ WebKit patches of your own.
 
 | WebKit patch | Why |
 |---|---|
+| 0005 | close the OpenCDM (Widevine) session when its owner goes away |
 | 0006 | FFmpeg decoder threads and direct rendering |
 | 0007 | use the hole-punch sink named in the environment |
 | 0008 | media, buffer and process settings for this TV |

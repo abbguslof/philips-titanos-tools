@@ -706,6 +706,84 @@ index a15d9e64..00000000
 ---
 -2.43.1
 -
+diff --git a/package/wpewebkit/0005-CDMThunder-close-the-OpenCDM-session-with-its-owner.patch b/package/wpewebkit/0005-CDMThunder-close-the-OpenCDM-session-with-its-owner.patch
+new file mode 100644
+index 00000000..eb7d57eb
+--- /dev/null
++++ b/package/wpewebkit/0005-CDMThunder-close-the-OpenCDM-session-with-its-owner.patch
+@@ -0,0 +1,72 @@
++From: WPE build recipe for TPN256E
++Subject: [PATCH] CDMThunder: close the OpenCDM session with its owner
++
++A CDMInstanceSessionThunder only closed its OpenCDM session in
++closeSession(). If the object is destroyed without that call, the OpenCDM
++session lives on for as long as a key handle holds its box, and its
++callbacks still carry a raw pointer to the destroyed object. Run the body
++of closeSession() from the destructor as well.
++
++--- a/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.cpp
+++++ b/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.cpp
++@@ -313,6 +313,25 @@
++     };
++ }
++ 
+++CDMInstanceSessionThunder::~CDMInstanceSessionThunder()
+++{
+++    // The OpenCDM session outlives this object for as long as a key handle holds its box, and its
+++    // callbacks carry a raw pointer to this object. Close it here so that none is raised afterwards.
+++    closeThunderSession();
+++}
+++
+++void CDMInstanceSessionThunder::closeThunderSession()
+++{
+++    if (!m_session || m_sessionID.isEmpty())
+++        return;
+++
+++    opencdm_session_close(m_session->get());
+++    m_session = BoxPtr<OpenCDMSession>();
+++    if (auto instance = cdmInstanceThunder())
+++        instance->unrefAllKeysFrom(m_keyStore);
+++    m_keyStore.clear();
+++}
+++
++ RefPtr<CDMInstanceSession> CDMInstanceThunder::createSession()
++ {
++     RefPtr<CDMInstanceSessionThunder> newSession = adoptRef(new CDMInstanceSessionThunder(*this));
++@@ -717,15 +736,7 @@
++ {
++     ASSERT_UNUSED(sessionID, m_sessionID == sessionID);
++ 
++-    if (m_session && !m_sessionID.isEmpty()) {
++-        opencdm_session_close(m_session->get());
++-        m_session = BoxPtr<OpenCDMSession>();
++-        auto instance = cdmInstanceThunder();
++-        if (instance)
++-            instance->unrefAllKeysFrom(m_keyStore);
++-        m_keyStore.clear();
++-    }
++-
+++    closeThunderSession();
++     callback();
++ }
++ 
++--- a/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.h
+++++ b/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.h
++@@ -134,6 +134,7 @@
++ class CDMInstanceSessionThunder final : public CDMInstanceSessionProxy {
++ public:
++     CDMInstanceSessionThunder(CDMInstanceThunder&);
+++    ~CDMInstanceSessionThunder();
++ 
++     void requestLicense(LicenseType, KeyGroupingStrategy, const String& initDataType, Ref<SharedBuffer>&& initData, LicenseCallback&&) final;
++     void updateLicense(const String&, LicenseType, Ref<SharedBuffer>&&, LicenseUpdateCallback&&) final;
++@@ -149,6 +150,7 @@
++ 
++ private:
++     CDMInstanceThunder* cdmInstanceThunder() const;
+++    void closeThunderSession();
++ 
++     using Notification = void (CDMInstanceSessionThunder::*)(RefPtr<WebCore::SharedBuffer>&&);
++     using ChallengeGeneratedCallback = Function<void()>;
 diff --git a/package/wpewebkit/0006-MediaPlayerPrivateGStreamer-avdec-threads-and-direct-rendering.patch b/package/wpewebkit/0006-MediaPlayerPrivateGStreamer-avdec-threads-and-direct-rendering.patch
 new file mode 100644
 index 00000000..6ffc0c07
@@ -1304,7 +1382,7 @@ index 71e41bb1..4e4a975b 100644
  sha256  0b5d3a7cc325942567373b0ecd757d07c132e0ebd7c97bfc63f7e1a76094edb4  Source/WebCore/LICENSE-APPLE
  sha256  f2b3bd09663381deb99721109d22b47af1213bb43007a8b56a06c6375c8050ce  Source/WebCore/LICENSE-LGPL-2.1
 diff --git a/package/wpewebkit/wpewebkit.mk b/package/wpewebkit/wpewebkit.mk
-index 6f469c5d..501f6abd 100644
+index 6f469c5d..f14d7633 100644
 --- a/package/wpewebkit/wpewebkit.mk
 +++ b/package/wpewebkit/wpewebkit.mk
 @@ -5,7 +5,7 @@
@@ -1499,7 +1577,7 @@ index 6f469c5d..501f6abd 100644
 -	$(TARGET_MAKE_ENV) $(BR2_CMAKE) --build $(WPEWEBKIT_BUILDDIR)
 +# TPN256E local change: patches kept outside this tree. Every *.patch in
 +# WPEWEBKIT_LOCAL_PATCH_DIR is applied, in name order, after the tree's own patches.
-+WPEWEBKIT_LOCAL_PATCH_DIR ?= $(TOPDIR)/../local-patches-254
++WPEWEBKIT_LOCAL_PATCH_DIR ?= $(TOPDIR)/../local-patches-wpe252
 +define WPEWEBKIT_APPLY_LOCAL_PATCHES
 +	if [ -d "$(WPEWEBKIT_LOCAL_PATCH_DIR)" ]; then \
 +		$(APPLY_PATCHES) $(@D) $(WPEWEBKIT_LOCAL_PATCH_DIR) \*.patch || exit 1; \

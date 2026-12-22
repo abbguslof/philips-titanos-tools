@@ -965,25 +965,28 @@ Checks after the FreeTitan repo files were reviewed:
 
 Verdict: GO.
 
-## Addendum 2026-12-22 (service manual note)
+## Addendum 2026-12-22 (service manual notes)
 
-New material: doc 71
-(`docs/research/71-spn256e-service-manual-2026-12-22.md`), the service-manual
-hardware facts in README, model support, STATE, hardware/partition/recovery
-notes, site home, research index, MkDocs nav, project page, changelog, and
-this audit.
+New material: docs 71 and 72
+(`docs/research/71-spn256e-service-manual-2026-12-22.md` and
+`docs/research/72-tpn25-tpn23-service-manuals-2026-12-22.md`), the
+service-manual hardware facts in README, model support, STATE,
+hardware/partition/recovery notes, field reports, site home, research index,
+MkDocs nav, project page, changelog, and this audit.
 
 Checks:
-- The vendor service manual PDF is not committed. Doc 71 records only
-  extracted factual identifiers, power-rail designators, manual page numbers,
-  and stated limits. No serial, MAC, SSID, user path, or vendor binary is
-  added.
-- The status label distinguishes **VERIFIED (service manual)** from hardware
-  verification. The manual's missing component-level schematics, eMMC pinout,
-  eMMC part marking, and debug pin table are recorded as **OPEN**. The
-  page 20 `NT72564` label conflict is documented.
-- The changelog carries the next-version entry ahead of the full release.
-  `pyproject.toml`, the docs release label, and tags remain at 0.4.30 until
-  more material is ready. Test coverage remains 130 tests.
+- The vendor service manual PDFs are not committed. Docs 71 and 72 record only
+  extracted factual identifiers, board and part numbers, power-rail
+  designators, service-port nets, manual page numbers, and stated limits. No
+  serial, MAC, SSID, user path, or vendor binary is added.
+- The status labels distinguish **VERIFIED (service manual)** from hardware
+  verification. The lab manual's missing component-level schematics, eMMC
+  pinout, eMMC part marking, and debug pin table are recorded as **OPEN**. The
+  page 20 `NT72564` label conflict is documented. The field-unit manuals'
+  81x8 SSB mapping and the `715GBC542M`/`715GD542M` discrepancy are recorded
+  as **OPEN**.
+- The changelog carries these service-manual entries; `pyproject.toml`, the
+  docs release label, and tags remain at 0.4.30 until the full release. Test
+  coverage remains 130 tests.
 
 Verdict: GO.

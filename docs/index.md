@@ -55,6 +55,11 @@ If your model is missing, open a
 
 ## Latest research
 
+- [`TPN25.6E LA` and `TPN23.6E LA` full service manuals](research/72-tpn25-tpn23-service-manuals-2026-12-22.md):
+  map field-unit SSB boards, SoC variants, and eMMC parts. `50PUS7810/12` uses
+  `715GF061C` with `NT72690TBG-8C/W` and Samsung `KLM8G1GETF-B041` 8 GB eMMC;
+  the `TPN23.6E` SSBs use `KLM4G1FETE-B041` 4 GB eMMC. Includes `CN131`
+  service-port and EJTAG test-point notes.
 - [`SPN25.6E LA` service manual for the `55PUS8000/12`](research/71-spn256e-service-manual-2026-12-22.md):
   confirms the board `TPD.NT72690.PC762 (T)`, SoC `NT72690TBG-8C/S`, 8 GB
   eMMC designator `UE1`, and its `1V8_EMMC`/`3V3_EMMC` rails. The 32-page

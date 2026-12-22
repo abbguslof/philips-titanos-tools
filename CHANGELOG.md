@@ -13,6 +13,15 @@
   eMMC part marking, or debug pin table. Also flags the page 20 `NT72564`
   SoC label as a copy-paste conflict with the rest of the manual. The vendor
   PDF is not committed.
+- [doc 72](docs/research/72-tpn25-tpn23-service-manuals-2026-12-22.md): review
+  of the `TPN25.6E LA` (`3122 785 21970`, 2025-03-11) and `TPN23.6E LA`
+  (`3122 785 21680`, 2023-03-27) full service manuals. Maps the field-unit
+  SSBs and eMMC parts: `50PUS7810/12` uses `715GF061C` with
+  `NT72690TBG-8C/W` and Samsung `KLM8G1GETF-B041` 8 GB eMMC; the `TPN23.6E`
+  SSBs use Samsung `KLM4G1FETE-B041` 4 GB eMMC and either
+  `NT72690TBG-8H/S` or `NT72690TBG-8T/S`. Records the internal `CN131` service
+  port, EJTAG test points, eMMC rails, and the open 81x8 board-mapping
+  discrepancy. The vendor PDFs are not committed.
 
 ### Changed
 
@@ -21,16 +30,15 @@
   [recovery engineering](docs/research/26-recovery-engineering.md) now carry
   the service manual's confirmed board/SoC values and eMMC `UE1` power rails,
   while keeping ISP pinout recovery **OPEN**.
-- Research index, MkDocs navigation, site home, project page, and publication
-  audit include note 71.
+- Field-unit model rows, docs 41 and 50, hardware notes, verified findings,
+  research index, MkDocs navigation, site home, and publication audit include
+  the `TPN25.6E LA`/`TPN23.6E LA` service-manual facts and note 72.
 
 ### Notes
 
 - Status is **VERIFIED (service manual)** for the extracted hardware facts and
   **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. No new
   hardware test was run. Test coverage is 130 tests.
-- This entry is recorded ahead of the full release. `pyproject.toml`, the site
-  release label, and tags stay at `0.4.30` until the release is cut.
 
 ## 0.4.30 - 2026-12-22
 

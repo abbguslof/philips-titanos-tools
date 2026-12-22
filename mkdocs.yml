@@ -113,6 +113,7 @@ nav:
       - Panfrost option research: research/69-panfrost-option-research-2026-12-21.md
       - WPE WebKit 2.42.5 bring-up: research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md
       - SPN25.6E LA service manual: research/71-spn256e-service-manual-2026-12-22.md
+      - TPN25.6E LA and TPN23.6E LA service manuals: research/72-tpn25-tpn23-service-manuals-2026-12-22.md
       - Firmware container: research/03-firmware-container-timg-pimg-nfsb.md
       - Verified findings: research/12-verified-findings-and-dead-ends.md
   - Reference:

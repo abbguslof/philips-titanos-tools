@@ -23,6 +23,11 @@ The [`SPN25.6E LA` service manual](71-spn256e-service-manual-2026-12-22.md)
 shows UART in the system block diagram but gives no connector pinout or
 debug-pin table. The measured pinout above remains the source.
 
+The field-unit [`TPN25.6E LA` and `TPN23.6E LA` service manuals](72-tpn25-tpn23-service-manuals-2026-12-22.md)
+show an internal `CN131` service port with `UART_B_RX`/`UART_B_TX`, 3.3 V
+pull-ups, and EJTAG test points on some SSBs. Those are separate internal
+interfaces; they do not replace the measured external `SERV.U` pinout above.
+
 ## Raspberry Pi bridge
 
 A Pi Zero 2 W works as a stable 3.3 V bridge. Disable Bluetooth so `serial0`

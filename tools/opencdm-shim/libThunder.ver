@@ -1,0 +1,21 @@
+/* Only export the OpenCDM/Thunder C API WPE links against. */
+{
+    global:
+        opencdm_is_type_supported;
+        opencdm_create_system;
+        opencdm_destruct_system;
+        opencdm_system_supports_server_certificate;
+        opencdm_system_set_server_certificate;
+        opencdm_construct_session;
+        opencdm_get_system_session;
+        opencdm_destruct_session;
+        opencdm_session_id;
+        opencdm_session_update;
+        opencdm_session_load;
+        opencdm_session_close;
+        opencdm_session_remove;
+        opencdm_session_status;
+        opencdm_gstreamer_session_decrypt;
+    local:
+        *;
+};

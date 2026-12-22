@@ -27,11 +27,12 @@ WebKit patches of your own.
 | 0012 | pause for buffering only if the buffer stays low for 500 ms |
 | 0013 | WebKit's own 2.52 branch up to `03b8919f00ff` (2026-12-16): 113 changes after 2.52.6 |
 | 0014-0042 | security fixes from newer versions, see below |
+| 0043-0047 | five more memory-safety fixes from newer versions, without a CVE |
 
 ## Security fixes
 
 Checked on 2026-12-22 against the WPE advisories WSA-2026-0006, 0007 and 0008.
-Each of 0013-0042 names the upstream change in its header; some were adapted to
+Each of 0013-0047 names the upstream change in its header; some were adapted to
 2.52. 0035 is our own: it turns off WebAssembly tail calls, because the upstream
 fix (CVE-2026-113903) covers only 64-bit.
 
@@ -43,8 +44,7 @@ fix (CVE-2026-113903) covers only 64-bit.
   private: CVE-2026-64778, 64779, 64781, 64782, 65351, 112599, 112626, 112684,
   112693, 113897, 113904 and 132500.
 - The 211 Skia and ANGLE CVEs in WSA-2026-0006 were not checked one by one.
-- 29 later memory-safety fixes without a CVE that we looked at but have not
-  included. 5 of them apply as they are, 24 would need adapting.
+- 24 later memory-safety fixes without a CVE that would need adapting to 2.52.
 
 The runtime goes to `/mtd_rwarea/apdat/titan-shell-252` on the TV; see
 `docs/guides/custom-launcher.md`.

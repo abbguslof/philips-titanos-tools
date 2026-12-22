@@ -116,7 +116,7 @@ Test a page behind the stock UI first, with `TITAN_RENDER_ORDER=1` and
 
 **Open only sites you trust.** The engine runs as root, without WebKit's
 sandbox, so a page that breaks out of WebKit controls the TV. The recipe adds
-the 113 changes made on WebKit's 2.52 branch after 2.52.6 and 29 fixes taken
+the 113 changes made on WebKit's 2.52 branch after 2.52.6 and 34 fixes taken
 from newer versions, but it does not have every known fix: see "Security fixes"
 in the [recipe's README](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/wpe-build/wpe-2.52/README.md). 2.54 has
 more of them, but turns off the JavaScript JIT on 32-bit ARM. **OPEN:** running

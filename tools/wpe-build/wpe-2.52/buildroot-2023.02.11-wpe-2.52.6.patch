@@ -12659,6 +12659,215 @@ index 00000000..49458e93
 +     if (shouldBlockCookies)
 +         soup_message_disable_feature(soupMessage.get(), SOUP_TYPE_COOKIE_JAR);
 + 
+diff --git a/package/wpewebkit/0043-Use-after-free-in-HTMLCanvasElement-createContextWebGL-whe.patch b/package/wpewebkit/0043-Use-after-free-in-HTMLCanvasElement-createContextWebGL-whe.patch
+new file mode 100644
+index 00000000..4a9cc37e
+--- /dev/null
++++ b/package/wpewebkit/0043-Use-after-free-in-HTMLCanvasElement-createContextWebGL-whe.patch
+@@ -0,0 +1,22 @@
++Use-after-free in HTMLCanvasElement::createContextWebGL when webglcontextcreationerror re-enters
++
++no CVE known, bug 324896, from WebKit 07e053529
++---
++diff --git a/Source/WebCore/html/HTMLCanvasElement.cpp b/Source/WebCore/html/HTMLCanvasElement.cpp
++index 61a2ae4d1fa..db51f1ce31f 100644
++--- a/Source/WebCore/html/HTMLCanvasElement.cpp
+++++ b/Source/WebCore/html/HTMLCanvasElement.cpp
++@@ -435,7 +435,12 @@ WebGLRenderingContextBase* HTMLCanvasElement::createContextWebGL(WebGLVersion ty
++ 
++     // TODO(WEBXR): ensure the context is created in a compatible graphics
++     // adapter when there is an active immersive device.
++-    m_context = WebGLRenderingContextBase::create(*this, attrs, type);
+++    auto context = WebGLRenderingContextBase::create(*this, attrs, type);
+++    // Note: due to re-entrancy, m_context may have been assigned in the error case.
+++    if (!context)
+++        return nullptr;
+++    ASSERT(!m_context);
+++    m_context = WTF::move(context);
++     if (m_context) {
++         // Need to make sure a RenderLayer and compositing layer get created for the Canvas.
++         invalidateStyleAndLayerComposition();
+diff --git a/package/wpewebkit/0044-Use-after-free-of-WorkerOrWorkletThread-during-worker-thre.patch b/package/wpewebkit/0044-Use-after-free-of-WorkerOrWorkletThread-during-worker-thre.patch
+new file mode 100644
+index 00000000..03cff3b5
+--- /dev/null
++++ b/package/wpewebkit/0044-Use-after-free-of-WorkerOrWorkletThread-during-worker-thre.patch
+@@ -0,0 +1,40 @@
++Use-after-free of WorkerOrWorkletThread during worker thread startup
++
++no CVE known, bug 321872, from WebKit 0cd41270a
++---
++diff --git a/Source/WebCore/workers/WorkerThread.cpp b/Source/WebCore/workers/WorkerThread.cpp
++index ac9663edd6b..cafad924d09 100644
++--- a/Source/WebCore/workers/WorkerThread.cpp
+++++ b/Source/WebCore/workers/WorkerThread.cpp
++@@ -134,9 +134,11 @@ Ref<Thread> WorkerThread::createThread()
++         return Thread::currentSingleton();
++     }
++ 
++-    // WorkerOrWorkletThread::workerOrWorkletThread destroys the worker and expects a single reference to this.
++-    SUPPRESS_UNCOUNTED_LAMBDA_CAPTURE return Thread::create(threadName(), [this] {
++-        workerOrWorkletThread();
+++    return Thread::create(threadName(), [protectedThis = Ref { *this }] mutable {
+++        protectedThis->workerOrWorkletThread();
+++
+++        // Release this reference on the main thread, where the worker is destroyed.
+++        callOnMainThread([protectedThis = WTF::move(protectedThis)] { });
++     }, ThreadType::JavaScript);
++ }
++ 
++diff --git a/Source/WebCore/workers/shared/context/SharedWorkerContextManager.cpp b/Source/WebCore/workers/shared/context/SharedWorkerContextManager.cpp
++index 750ca6a090c..8ae26a4b4f5 100644
++--- a/Source/WebCore/workers/shared/context/SharedWorkerContextManager.cpp
+++++ b/Source/WebCore/workers/shared/context/SharedWorkerContextManager.cpp
++@@ -110,7 +110,11 @@ void SharedWorkerContextManager::registerSharedWorkerThread(Ref<SharedWorkerThre
++     RELEASE_LOG(SharedWorker, "SharedWorkerContextManager::registerSharedWorkerThread: sharedWorkerIdentifier=%" PRIu64, proxy->identifier().toUInt64());
++ 
++     auto result = m_workerMap.add(proxy->identifier(), proxy.copyRef());
++-    ASSERT_UNUSED(result, result.isNewEntry);
+++    if (!result.isNewEntry) {
+++        // Nothing took ownership of this proxy, so its thread must not be started.
+++        RELEASE_LOG_ERROR(SharedWorker, "SharedWorkerContextManager::registerSharedWorkerThread: sharedWorkerIdentifier=%" PRIu64 " is already registered", proxy->identifier().toUInt64());
+++        return;
+++    }
++ 
++     proxy->thread().start([](const String& /*exceptionMessage*/) { });
++ }
+diff --git a/package/wpewebkit/0045-IDBCursor-continuePrimaryKey-uses-cursor-state-validated-b.patch b/package/wpewebkit/0045-IDBCursor-continuePrimaryKey-uses-cursor-state-validated-b.patch
+new file mode 100644
+index 00000000..13d3bbdf
+--- /dev/null
++++ b/package/wpewebkit/0045-IDBCursor-continuePrimaryKey-uses-cursor-state-validated-b.patch
+@@ -0,0 +1,25 @@
++IDBCursor::continuePrimaryKey uses cursor state validated before key conversion
++
++no CVE known, bug 327178, from WebKit 1cdaf1427
++---
++diff --git a/Source/WebCore/Modules/indexeddb/IDBCursor.cpp b/Source/WebCore/Modules/indexeddb/IDBCursor.cpp
++index 8f78ccbfa6d..f02075cbe42 100644
++--- a/Source/WebCore/Modules/indexeddb/IDBCursor.cpp
+++++ b/Source/WebCore/Modules/indexeddb/IDBCursor.cpp
++@@ -214,6 +214,16 @@ ExceptionOr<void> IDBCursor::continuePrimaryKey(JSGlobalObject& state, JSValue k
++     if (!primaryKey->isValid())
++         return Exception { ExceptionCode::DataError, "Failed to execute 'continuePrimaryKey' on 'IDBCursor': The second parameter is not a valid key."_s };
++ 
+++    // Key conversion can run script that aborts the transaction or iterates this cursor.
+++    if (!transaction().isActive())
+++        return Exception { ExceptionCode::TransactionInactiveError, "Failed to execute 'continuePrimaryKey' on 'IDBCursor': The transaction is inactive or finished."_s };
+++
+++    if (sourcesDeleted())
+++        return Exception { ExceptionCode::InvalidStateError, "Failed to execute 'continuePrimaryKey' on 'IDBCursor': The cursor's source or effective object store has been deleted."_s };
+++
+++    if (!m_request || !m_gotValue)
+++        return Exception { ExceptionCode::InvalidStateError, "Failed to execute 'continuePrimaryKey' on 'IDBCursor': The cursor is being iterated or has iterated past its end."_s };
+++
++     IDBKeyData keyData = { key.get() };
++     IDBKeyData primaryKeyData = { primaryKey.get() };
++ 
+diff --git a/package/wpewebkit/0046-NEON-heap-buffer-overflow-in-FEBlendNeonApplier-for-odd-pi.patch b/package/wpewebkit/0046-NEON-heap-buffer-overflow-in-FEBlendNeonApplier-for-odd-pi.patch
+new file mode 100644
+index 00000000..bab104cb
+--- /dev/null
++++ b/package/wpewebkit/0046-NEON-heap-buffer-overflow-in-FEBlendNeonApplier-for-odd-pi.patch
+@@ -0,0 +1,70 @@
++NEON heap buffer overflow in FEBlendNeonApplier for odd pixel counts
++
++no CVE known, bug 328350, from WebKit 1f7d7f5af
++---
++diff --git a/Source/WebCore/platform/graphics/cpu/arm/filters/FEBlendNeonApplier.cpp b/Source/WebCore/platform/graphics/cpu/arm/filters/FEBlendNeonApplier.cpp
++index b504e89c3d2..bc8005838b3 100644
++--- a/Source/WebCore/platform/graphics/cpu/arm/filters/FEBlendNeonApplier.cpp
+++++ b/Source/WebCore/platform/graphics/cpu/arm/filters/FEBlendNeonApplier.cpp
++@@ -120,34 +120,39 @@ void FEBlendNeonApplier::applyPlatform(unsigned char* srcPixelArrayA, unsigned c
++     uint16x8_t sixteenConst255 = vdupq_n_u16(255);
++     uint16x8_t sixteenConstOne = vdupq_n_u16(1);
++ 
++-    unsigned colorOffset = 0;
++-    while (colorOffset < colorArrayLength) {
+++    for (unsigned colorOffset = 0; colorOffset < colorArrayLength; colorOffset += 8) {
+++        // Account for the odd pixel count.
+++        if (colorOffset + 8 > colorArrayLength) {
+++            ASSERT(colorArrayLength - colorOffset == 4);
+++            colorOffset = colorArrayLength - 8;
+++        }
+++
++         unsigned char alphaA1 = srcPixelArrayA[colorOffset + 3];
++         unsigned char alphaB1 = srcPixelArrayB[colorOffset + 3];
++         unsigned char alphaA2 = srcPixelArrayA[colorOffset + 7];
++         unsigned char alphaB2 = srcPixelArrayB[colorOffset + 7];
++ 
++-        uint16x8_t doubblePixelA = vmovl_u8(vld1_u8(sourcePixelA + colorOffset));
++-        uint16x8_t doubblePixelB = vmovl_u8(vld1_u8(sourcePixelB + colorOffset));
+++        uint16x8_t doublePixelA = vmovl_u8(vld1_u8(sourcePixelA + colorOffset));
+++        uint16x8_t doublePixelB = vmovl_u8(vld1_u8(sourcePixelB + colorOffset));
++         uint16x8_t alphaA = vcombine_u16(vdup_n_u16(alphaA1), vdup_n_u16(alphaA2));
++         uint16x8_t alphaB = vcombine_u16(vdup_n_u16(alphaB1), vdup_n_u16(alphaB2));
++ 
++         uint16x8_t result;
++         switch (m_effect->blendMode()) {
++         case BlendMode::Normal:
++-            result = FEBlendUtilitiesNEON::normal(doubblePixelA, doubblePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+++            result = FEBlendUtilitiesNEON::normal(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
++             break;
++         case BlendMode::Multiply:
++-            result = FEBlendUtilitiesNEON::multiply(doubblePixelA, doubblePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+++            result = FEBlendUtilitiesNEON::multiply(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
++             break;
++         case BlendMode::Screen:
++-            result = FEBlendUtilitiesNEON::screen(doubblePixelA, doubblePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+++            result = FEBlendUtilitiesNEON::screen(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
++             break;
++         case BlendMode::Darken:
++-            result = FEBlendUtilitiesNEON::darken(doubblePixelA, doubblePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+++            result = FEBlendUtilitiesNEON::darken(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
++             break;
++         case BlendMode::Lighten:
++-            result = FEBlendUtilitiesNEON::lighten(doubblePixelA, doubblePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
+++            result = FEBlendUtilitiesNEON::lighten(doublePixelA, doublePixelB, alphaA, alphaB, sixteenConst255, sixteenConstOne);
++             break;
++         default:
++             result = vdupq_n_u16(0);
++@@ -161,12 +166,6 @@ void FEBlendNeonApplier::applyPlatform(unsigned char* srcPixelArrayA, unsigned c
++ 
++         dstPixelArray[colorOffset + 3] = alphaR1;
++         dstPixelArray[colorOffset + 7] = alphaR2;
++-
++-        colorOffset += 8;
++-        if (colorOffset > colorArrayLength) {
++-            ASSERT(colorOffset - 4 == colorArrayLength);
++-            colorOffset = colorArrayLength - 8;
++-        }
++     }
++ }
++ 
+diff --git a/package/wpewebkit/0047-Use-after-free-in-Editor-setComposition.patch b/package/wpewebkit/0047-Use-after-free-in-Editor-setComposition.patch
+new file mode 100644
+index 00000000..38015c3b
+--- /dev/null
++++ b/package/wpewebkit/0047-Use-after-free-in-Editor-setComposition.patch
+@@ -0,0 +1,22 @@
++Use-after-free in Editor::setComposition
++
++no CVE known, bug 321232, from WebKit ded003866; the macOS part is left out
++---
++diff --git a/Source/WebCore/editing/Editor.cpp b/Source/WebCore/editing/Editor.cpp
++index 8b97b006940..90bb0ef657f 100644
++--- a/Source/WebCore/editing/Editor.cpp
+++++ b/Source/WebCore/editing/Editor.cpp
++@@ -2446,9 +2446,12 @@ public:
++     UserTypingGestureIndicator m_typingGestureIndicator;
++ };
++ 
++-void Editor::setComposition(const String& text, SetCompositionMode mode)
+++void Editor::setComposition(const String& passedText, SetCompositionMode mode)
++ {
++     ASSERT(mode == ConfirmComposition || mode == CancelComposition);
+++
+++    auto text = passedText;
+++
++     Ref document = this->document();
++     SetCompositionScope setCompositionScope(document.copyRef());
++ 
 diff --git a/package/wpewebkit/Config.in b/package/wpewebkit/Config.in
 index ed282169..91de3868 100644
 --- a/package/wpewebkit/Config.in

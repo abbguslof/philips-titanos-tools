@@ -112,6 +112,7 @@ nav:
       - OpenCDM / Widevine shim: research/68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md
       - Panfrost option research: research/69-panfrost-option-research-2026-12-21.md
       - WPE WebKit 2.42.5 bring-up: research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md
+      - SPN25.6E LA service manual: research/71-spn256e-service-manual-2026-12-22.md
       - Firmware container: research/03-firmware-container-timg-pimg-nfsb.md
       - Verified findings: research/12-verified-findings-and-dead-ends.md
   - Reference:

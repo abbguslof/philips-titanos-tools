@@ -964,3 +964,25 @@ Checks after the FreeTitan repo files were reviewed:
   or tag was pushed from this environment.
 
 Verdict: GO.
+
+## Addendum 2026-12-22 (0.4.31 service manual note)
+
+New material: doc 71
+(`docs/research/71-spn256e-service-manual-2026-12-22.md`), the service-manual
+hardware facts in README, model support, STATE, recovery gate, recovery
+engineering, site home, research index, MkDocs nav, project page, changelog,
+and this audit.
+
+Checks:
+- The vendor service manual PDF is not committed. Doc 71 records only
+  extracted factual identifiers, power-rail designators, manual page numbers,
+  and stated limits. No serial, MAC, SSID, user path, or vendor binary is
+  added.
+- The status label distinguishes **VERIFIED (service manual)** from hardware
+  verification. The manual's missing component-level schematics, eMMC pinout,
+  eMMC part marking, and debug pin table are recorded as **OPEN**. The
+  page 20 `NT72564` label conflict is documented.
+- The changelog is cut to 0.4.31 (2026-12-22); `pyproject.toml` is 0.4.31;
+  test coverage remains 130 tests.
+
+Verdict: GO.

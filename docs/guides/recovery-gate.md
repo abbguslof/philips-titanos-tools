@@ -111,8 +111,13 @@ The pre-failure live pair is slot 1/boot1. Recover it with:
 
 The write needs an eMMC programmer (RT809H, Easy JTAG, Medusa) through a
 BGA-153 socket or ISP adapter, or a shop. A soldering iron alone cannot
-program the eMMC. The eMMC is a BGA-153 under the front heatsink. The p9 image
-and the full backup stay local.
+program the eMMC. The eMMC is a BGA-153 under the front heatsink. The
+[`SPN25.6E LA` service manual note](../research/71-spn256e-service-manual-2026-12-22.md)
+identifies the eMMC as `UE1`, powered by `1V8_EMMC` from `UL11` and
+`3V3_EMMC` from the `UD1` 3V3 rail, and places `UE1` inside the heatsink
+outline. The manual has no component-level schematics or eMMC pinout, so ISP
+wiring still needs a full schematic/boardview or physical probing. The p9
+image and the full backup stay local.
 
 The A/B switch to the update slot 0 is TESTED-NEGATIVE; slot 0 fails
 `lnikauth`. Do not repeat it. See

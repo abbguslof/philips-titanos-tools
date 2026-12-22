@@ -1,6 +1,6 @@
 # Project
 
-Current release: `0.4.30` (2026-12-22). The repository is MIT-licensed.
+Current release: `0.4.31` (2026-12-22). The repository is MIT-licensed.
 
 | Page | Use it for |
 | :--- | :--- |

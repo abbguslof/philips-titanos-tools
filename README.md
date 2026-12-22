@@ -47,10 +47,10 @@ It is built for owners, repair techs, and reverse engineers who want to inspect 
 
 | Detail | Value |
 | :--- | :--- |
-| Tested model | `55PUS8000/12`, chassis `TPA256E` / `TPN256E`, mainboard `715GD542` |
+| Tested model | `55PUS8000/12`, chassis `TPA256E` / `TPN256E` (service manual `SPN25.6E LA`), mainboard `715GD542` / `TPD.NT72690.PC762 (T)` |
 | Tested firmware | `TPA256E_V056.002.236.191` |
 | Other models | See [Model support](#model-support). External reports have different limits. |
-| Platform | Novatek NT72690, Linux 6.1.124, ARM64 kernel with `armv7l` userspace |
+| Platform | Novatek `NT72690TBG-8C/S`, Linux 6.1.124, ARM64 kernel with `armv7l` userspace |
 | Root path | USB autoroot at boot, physical access required |
 | Persistence | `customer_env.sh` on the tested model; `/swdl/telnet/telnetd` on a reported later firmware. Check the live hook first. |
 | Restore | Remove the USB stick, or delete the selected persistence hook and cold boot |
@@ -70,7 +70,7 @@ External reports are read-only and not maintainer-reproduced. Do not copy the 80
 
 | Model | Chassis | Firmware | Status | Report |
 | :--- | :--- | :--- | :--- | :--- |
-| **55PUS8000/12** | `TPA256E` / `TPN256E` | `TPA256E_V056.002.236.191` | **VERIFIED (lab)** | [USB root](docs/guides/usb-autoroot.md), [persistence](docs/guides/persistent-root.md), [kernel carrier](docs/research/37-kernel-carrier-level-3-5.md), [backlight](docs/research/39-ndp-led-pwm-backlight-2026-11-20.md), [NFSB verifier](docs/research/40-nfsb-mount-check-2026-11-20.md), [NFSB dm mapping](docs/research/43-nfsb-dm-mapping-2026-11-22.md) |
+| **55PUS8000/12** | `TPA256E` / `TPN256E` | `TPA256E_V056.002.236.191` | **VERIFIED (lab)** | [USB root](docs/guides/usb-autoroot.md), [persistence](docs/guides/persistent-root.md), [kernel carrier](docs/research/37-kernel-carrier-level-3-5.md), [backlight](docs/research/39-ndp-led-pwm-backlight-2026-11-20.md), [NFSB verifier](docs/research/40-nfsb-mount-check-2026-11-20.md), [NFSB dm mapping](docs/research/43-nfsb-dm-mapping-2026-11-22.md), [service manual](docs/research/71-spn256e-service-manual-2026-12-22.md) |
 | 55PUS8450/12 | `TPN256E` | `TPN256E_V056.010.032.001` | **REPORTED** | [USB root evidence](evidence/tpn256e-variant/), [portability](docs/research/27-8450-portability.md); `/swdl` persistence is reported, not reproduced |
 | 50PUS7810/12 | `TPN256E` | `TPN256E_V056.010.026.001` | **REPORTED** | [field report](docs/research/50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md), [CDP guide](docs/guides/chrome-devtools-without-devview.md); USB autoroot and `customer_env.sh` persistence work; `/swdl/telnet/telnetd` hook absent; CDP shim without the DevView PIN; `boot0 == boot1`; notes 51–70 cover DevView, permissive v33, UART, SSH, Cactarium, firmware integrity, OTA persistence (035 is a full rebuild of 032), the live raw eMMC dump on 035, key handling (TEE vs normal-world), [libfwup signature-verify](docs/research/64-libfwup-signature-verify-bypass-035-2026-12-14.md) (static analysis, untested), the [appmgr SHORTCUT null-deref workaround](docs/research/65-appmgr-shortcut-null-deref-stop-workaround-2026-12-18.md), the [appmgr debug CLI unlock](docs/research/66-appmgr-debug-cli-unlock-stdin-eof-2026-12-18.md), [WPE WebKit 2.42.5 bring-up](docs/research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md), the [OpenCDM Widevine shim](docs/research/68-opencdm-thunder-shim-widevine-ce-cdm-2026-12-21.md), and [Panfrost option research](docs/research/69-panfrost-option-research-2026-12-21.md) |
 | 77OLED760/12 | `TPN258E` | `058.010.032.001` | **REPORTED** | [compatibility report](evidence/tpn258e-77oled760/); USB root, `/swdl`, SSH; recovery and update untested |

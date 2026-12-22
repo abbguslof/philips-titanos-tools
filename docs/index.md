@@ -10,7 +10,7 @@ Novatek NT72690.**
 [Read the deep roadmap](research/25-deep-jailbreak-roadmap.md){ .md-button }
 [Open FreeTitan](https://github.com/abbguslof/freetitan){ .md-button }
 
-**Verified on `55PUS8000/12` · 130 tests · release `0.4.30`**
+**Verified on `55PUS8000/12` · 130 tests · release `0.4.31`**
 
 !!! warning "Scope"
     This is an owner-authorized repository for TVs you own. The tested root
@@ -55,6 +55,10 @@ If your model is missing, open a
 
 ## Latest research
 
+- [`SPN25.6E LA` service manual for the `55PUS8000/12`](research/71-spn256e-service-manual-2026-12-22.md):
+  confirms the board `TPD.NT72690.PC762 (T)`, SoC `NT72690TBG-8C/S`, 8 GB
+  eMMC designator `UE1`, and its `1V8_EMMC`/`3V3_EMMC` rails. The 32-page
+  manual has no component-level schematics, eMMC pinout, or debug pin table.
 - [WPE WebKit 2.42.5 bring-up on TPN256E](research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md):
   first composited frames through Mali EGL and Mesa swrast, the `1 << 0`
   activity-state off-by-one, ABI traps, and the setns-wrap gdb recipe.

@@ -59,6 +59,9 @@ restore remains untested.
 4. **External eMMC recovery.**
    - Identify eMMC test points/package; determine whether an ISP/JTAG programmer
      can read and write the full device.
+   - The [`SPN25.6E LA` service manual](71-spn256e-service-manual-2026-12-22.md)
+     identifies the eMMC as `UE1` and gives its `1V8_EMMC`/`3V3_EMMC` rails,
+     but has no pinout or component-level schematics.
    - Capture a full image and verify a restore before any boot write.
 5. **UART RX.**
    - Revisit the `SERV.U` RX path and the three UART MMIO windows.

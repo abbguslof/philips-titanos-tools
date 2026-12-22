@@ -2,8 +2,9 @@
 
 Updated: 2026-12-22.
 
-Target: Philips `55PUS8000/12`, chassis `TPA256E` / `TPN256E`, mainboard
-`715GD542`, firmware `TPA256E_V056.002.236.191`.
+Target: Philips `55PUS8000/12`, chassis `TPA256E` / `TPN256E` (service manual
+`SPN25.6E LA`), mainboard `715GD542` / `TPD.NT72690.PC762 (T)`, SoC
+`NT72690TBG-8C/S`, firmware `TPA256E_V056.002.236.191`.
 
 The original lab mainboard is in the XBoot loop after the 2026-11-22 A/B test
 ([doc 48](docs/research/48-ab-switch-failure-2026-11-22.md)). A replacement
@@ -33,6 +34,7 @@ Status labels: **VERIFIED**, **REPORTED**, **TESTED-NEGATIVE**, **INFERRED**,
 | Boot areas | `boot0 == boot1` `eee415…30bd`; no boot-area, p9, boot-part, or NFSB write; `/swdl/autorun.upg` untouched | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
 | SSH | **VERIFIED.** Key-only Dropbear on `:2222` after a USB-less cold boot; `uid=0`, `initrc_t`; `opt/etc/profile.d` bind mount denied under stock enforcing policy | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
 | Deep probe | **VERIFIED read-only.** `modules_disabled=0`, `kptr_restrict=0`, `dmesg_restrict=0`, stock enforcing policy, hook lines 461/462 and 133/134 | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
+| Hardware reference | **VERIFIED (service manual).** `SPN25.6E LA` VSM0001 confirms board `TPD.NT72690.PC762 (T)`, SoC `NT72690TBG-8C/S`, 8 GB eMMC `UE1` on `1V8_EMMC`/`3V3_EMMC`; no component-level schematics, eMMC pinout, or debug pin table | [Service manual note](docs/research/71-spn256e-service-manual-2026-12-22.md) |
 | Kernel carrier | **VERIFIED on hardware.** Built carrier loads, probe magic and scratch self-test pass; `selinux_state` and `nfsb_verify` reads match; `rmmod` and cold boot clean | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
 | Backlight | **VERIFIED on hardware.** Channel 0 `Get_Duty` `20000`/offset `105`; `Set_Duty` `10000` then restore `20000` | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
 | Runtime NFSB | **VERIFIED on hardware.** Active `p19` raw SquashFS mounts read-only at offset `0x1000` and reads `S21idtv.sh` | [Baseline evidence](evidence/deep/2026-12-14-replacement-baseline.md) |
@@ -130,7 +132,10 @@ bootchain or kernel carrier to them.
   both times. See [backup evidence](evidence/deep/2026-11-14-emmc-backup.md).
 - [ ] Corrupted-image restore: prove recovery from a deliberately corrupted
   boot area. The vendor update wrote known-good boot0; boot1 is the recovery.
-  The eMMC boot-area selection/ISP/JTAG path is still untested.
+  The eMMC boot-area selection/ISP/JTAG path is still untested. The
+  `SPN25.6E LA` service manual identifies the eMMC as `UE1` and its supply
+  rails, but has no pinout or full schematic. See
+  [service manual note](docs/research/71-spn256e-service-manual-2026-12-22.md).
 - [x] App-layer USB update trigger: USB package -> `/swdl/autorun.upg` ->
   verify -> eburner flag -> reset. See
   [app-layer gate](docs/research/31-app-update-gate-2026-11-14.md).

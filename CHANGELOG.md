@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.4.31 - 2026-12-22
+
+### Added
+
+- [doc 71](docs/research/71-spn256e-service-manual-2026-12-22.md): review of
+  the 32-page `SPN25.6E LA` service manual (`VSM0001`, 2024-06-07) for the
+  `55PUS8000/12` family. Confirms service chassis `SPN25.6E LA`, board
+  `TPD.NT72690.PC762 (T)`, SoC `NT72690TBG-8C/S` (optional `/W`), 8 GB eMMC
+  designator `UE1`, and the `1V8_EMMC` (`UL11`) and `3V3_EMMC` (`UD1`) rails.
+  Records the manual's limits: no component-level schematics, eMMC pinout,
+  eMMC part marking, or debug pin table. Also flags the page 20 `NT72564`
+  SoC label as a copy-paste conflict with the rest of the manual. The vendor
+  PDF is not committed.
+
+### Changed
+
+- README, model support, `STATE.md`, the
+  [recovery gate](docs/guides/recovery-gate.md), and
+  [recovery engineering](docs/research/26-recovery-engineering.md) now carry
+  the service manual's confirmed board/SoC values and eMMC `UE1` power rails,
+  while keeping ISP pinout recovery **OPEN**.
+- Research index, MkDocs navigation, site home, project page, and publication
+  audit include note 71.
+
+### Notes
+
+- Status is **VERIFIED (service manual)** for the extracted hardware facts and
+  **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. No new
+  hardware test was run. Test coverage is 130 tests.
+
 ## 0.4.30 - 2026-12-22
 
 ### Added

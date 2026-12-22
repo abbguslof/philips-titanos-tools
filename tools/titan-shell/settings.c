@@ -23,12 +23,24 @@
 #define GIVE_UP_MS 6000  /* no answer by then: let the next command through */
 #define READ_MS 100      /* a client has this long to send its whole request */
 
+/* The same names and limits as in titan-settings.js, which checks each value again. */
 static const struct { const char *name; int min, max; } k_settings[] = {
     { "get", 0, 0 },
-    { "picture_style", 0, 64 }, { "contrast", 0, 100 }, { "brightness", 0, 100 }, { "colour", 0, 100 },
-    { "sharpness", 0, 10 }, { "light_sensor", 0, 1 }, { "sound_style", 0, 6 }, { "clear_dialogue", 0, 1 },
-    { "dolby_atmos", 0, 1 }, { "ai_equalizer", 0, 1 }, { "ambilight", 0, 6 }, { "ambilight_brightness", 0, 10 },
-    { "sleep_timer", 0, 180 },
+    { "contrast", 0, 100 }, { "brightness", 0, 100 }, { "video_contrast", 0, 100 }, { "gamma", 0, 8 },
+    { "light_sensor", 0, 1 }, { "colour", 0, 100 }, { "colour_enhancement", 0, 3 }, { "colour_temperature", 0, 3 },
+    { "sharpness", 0, 10 }, { "texture", 0, 1 }, { "noise_reduction", 0, 3 }, { "artefact_reduction", 0, 3 },
+    { "motion_style", 0, 5 }, { "dolby_vision_note", 0, 1 }, { "picture_format", 7, 10 },
+    { "motion_clarity", 0, 1 }, { "sound_style", 0, 6 }, { "clear_dialogue", 0, 1 }, { "dolby_atmos", 0, 2 },
+    { "ai_equalizer", 0, 1 }, { "auto_volume", 0, 2 }, { "delta_volume", 0, 24 }, { "tv_placement", 0, 1 },
+    { "earc", 0, 1 }, { "digital_format", 1, 4 }, { "digital_levelling", 0, 2 }, { "digital_delay", 0, 1 },
+    { "digital_offset", 0, 60 }, { "subwoofer_out", 0, 1 }, { "sleep_timer", 0, 180 }, { "switch_off_timer", 0, 8 },
+    { "no_signal_timer", 0, 2 }, { "power_on", 0, 1 }, { "screensaver", 0, 6 }, { "easylink", 0, 1 },
+    { "easylink_remote", 0, 1 }, { "auto_movie", 0, 1 }, { "daylight_saving", 0, 2 }, { "wake_lan", 0, 1 },
+    { "wake_home", 0, 1 }, { "media_renderer", 0, 1 }, { "universal_access", 0, 1 }, { "hearing_impaired", 0, 1 },
+    { "audio_description", 0, 1 }, { "mixed_volume", 0, 64 }, { "audio_effects", 0, 1 }, { "speech_type", 0, 1 },
+    { "dialogue_enhancement", 0, 9 }, { "voice_guidance", 0, 1 }, { "speech_rate", 0, 2 },
+    { "speech_volume", 0, 2 }, { "text_magnification", 0, 1 }, { "picture_style", 0, 64 }, { "hdmi_a", 0, 2 },
+    { "hdmi_b", 0, 2 }, { "hdmi_c", 0, 2 }, { "ambilight", 0, 6 }, { "ambilight_brightness", 0, 10 },
 };
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;

@@ -47,11 +47,14 @@ An app that is not in `APPS=` is ignored without an answer. `onSent` gives 0 for
 running. `titanShell.onHome()` is called when Home is pressed while the page is
 in front.
 
-Settings: `picture_style`, `contrast`, `brightness`, `colour` (0-100),
-`sharpness` (0-10), `light_sensor`, `sound_style`, `clear_dialogue`,
-`dolby_atmos`, `ai_equalizer` (0-1), `ambilight` (0-6), `ambilight_brightness`
-(0-10), `sleep_timer` (minutes). `values` is `name=value;name=value...` as read
-back from the TV.
+There are 58 settings: picture, sound, Ambilight, timers, HDMI, network wake-up
+and accessibility. Their names and limits are in
+[`settings.c`](../../tools/titan-shell/settings.c); which call each one makes is
+in [`titan-settings.js`](../../tools/wpebackend-titan/phi-hook/titan-settings.js).
+Values are whole numbers from 0: `gamma`, `delta_volume` and `mixed_volume` are
+sent with 4, 12 and 32 added. `values` is `name=value;name=value...` as read back
+from the TV. A setting the TV does not have is missing there, so show only what
+you get.
 
 **Send `ready`.** The start script counts starts that end without a working
 page, and after three it goes back to the older 2.42.5 runtime.
@@ -112,13 +115,12 @@ Test a page behind the stock UI first, with `TITAN_RENDER_ORDER=1` and
 ## Security
 
 **Open only sites you trust.** The engine runs as root, without WebKit's
-sandbox, and 2.52.6 lacks the fixes in
-[WSA-2026-0008](https://wpewebkit.org/security/WSA-2026-0008.html) (December
-2026), which came with 2.54.3 and 2.54.4. One of them is described as allowing
-a malicious page to run code, which here would mean control of the TV. 2.54
-turns off the JavaScript JIT on 32-bit ARM, which is why this recipe stays on
-2.52 for now. **OPEN:** bringing those fixes to 2.52.6, and running the engine
-as a user with fewer rights.
+sandbox, so a page that breaks out of WebKit controls the TV. The recipe adds
+the 113 changes made on WebKit's 2.52 branch after 2.52.6 and 29 fixes taken
+from newer versions, but it does not have every known fix: see "Security fixes"
+in the [recipe's README](../../tools/wpe-build/wpe-2.52/README.md). 2.54 has
+more of them, but turns off the JavaScript JIT on 32-bit ARM. **OPEN:** running
+the engine as a user with fewer rights.
 
 ## Limits
 

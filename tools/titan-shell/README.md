@@ -71,7 +71,8 @@ token, a file made on the TV.
 | Item | Result |
 |---|---|
 | Home page, app start, settings and channel keys on the TV | used with the remote by the TV's owner on 2026-12-22: works |
-| Reading the settings on the TV | 133-176 ms for all values |
+| Reading the settings on the TV | 133-176 ms for the first 13 values; not measured again with more |
+| Writing settings on the TV | 52 accepted when their current value was written back; `hdmi_*` not tried; Ambilight not testable, this TV has none |
 | 282 web apps from the Titan OS catalogue, hidden and muted, 12 s each | loading only: most load; about 20 did not finish or drew almost nothing |
 | Page process crashes in that run | 39 apps, none after two changes: the GStreamer `gio` plugin (sound effects) and `runtime/etc/fonts.conf` |
 | `.ogg` sound (Vorbis, Opus) | decodes; needs both the `ogg` and `vorbis` plugins |

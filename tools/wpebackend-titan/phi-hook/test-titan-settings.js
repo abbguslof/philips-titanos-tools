@@ -15,7 +15,7 @@ let out = '';
 srv.stdout.on('data', (d) => { out += d; }); srv.stderr.on('data', (d) => { out += d; });
 const send = async (line, wait) => { const from = out.length; srv.stdin.write(line + '\n'); await sleep(wait || 250); return out.slice(from); };
 
-const tv = { hang: null, calls: [], v: { constrast: 65, brightness: 50, colour: 78, sharpness: 5, sensor: 0, pmode: 24, style: 0, dlg: 1, atmos: 1, eq: 1, amb: 2, ambB: 10, sleep: 0 } };
+const tv = { hang: null, calls: [], v: { constrast: 65, brightness: 50, colour: 78, sharpness: 5, sensor: 0, pmode: 24, style: 0, dlg: 1, atmos: 1, eq: 1, amb: 2, ambB: 10, sleep: 0, mixed: -2, amb1: 0, hdmi: 0, rate: 1, light: 1 } };
 const v = tv.v;
 const rpc = (name, fn) => (a) => { tv.calls.push(name + ' ' + JSON.stringify(a && a.params || {})); return tv.hang === name ? new Promise(() => {}) : Promise.resolve(fn(a && a.params)); };
 const w = {
@@ -28,9 +28,17 @@ const w = {
   RpcPictureConstrastSet: rpc('contrast', (p) => { v.constrast = p.constrast; return 0; }),
   RpcPictureStyleSet: rpc('pstyle', (p) => { v.pmode = p.mode; return { result: 0 }; }),
   RpcPictureSharpnessSet: rpc('sharp', () => ({ result: 5 })),
-  RpcGeneralSrttingConfigRetrieve: () => Promise.resolve({ sleepTimer: v.sleep }),
+  RpcGeneralSrttingConfigRetrieve: () => Promise.resolve({ sleepTimer: v.sleep, HDMIUltraHD: [{ index: 0, mode: 0 }, { index: 1, mode: v.hdmi }, { index: 4, mode: 9 }] }),
   RpcTimeSleepTimeSet: rpc('sleep', (p) => { v.sleep = p.sleepTime; return 0; }),
-  RpcSetupAmbilightStyleSet: rpc('amb', (p) => { v.amb = p.style; return 0; }),
+  RpcSetupAmbilightStyleSet: rpc('amb', () => 0), // shows the style; only the next one changes what is read back
+  RpcSetupAmbilightFollowStyleSetConfig: rpc('ambcfg', (p) => { v.amb = p.mode; return 0; }),
+  RpcAmbilightBrightnessSet: rpc('ambbri', (p) => { v.ambB = p.brightness; return 0; }),
+  RpcSetupAmbilightPersonalBrightnessSet: rpc('ambpbri', () => 0),
+  OptionCode: { plf_opt_get_ambilight_type: () => v.light },
+  RpcMixedVolumeGet: () => Promise.resolve({ value: v.mixed }), RpcMixedVolumeSet: rpc('mixed', (p) => { v.mixed = p.value; return 0; }),
+  RpcGetEAAInfo: (a) => Promise.resolve(a.params.key === 'getTTSinfo' ? { speechRate: v.rate, speechVolume: 1, voiceGuidance: 0 } : {}),
+  RpcEAASet: rpc('eaa', (p) => { if (p.key === 'SpeechRate') v.rate = p.value; return 0; }),
+  RpcGeneralHDMIUltraHDSet: rpc('hdmi', (p) => { v.hdmi = p.mode; return 0; }),
 };
 class XHR {
   open(m, u) { this.m = m; this.u = u; this.h = { Origin: 'null' }; }
@@ -83,14 +91,21 @@ const req = (over) => {
   await sleep(300);
   check(!('__titanToken' in w), 'the token stayed in the page');
   let r = await send('get 0');
-  check(/answer \d+ ok \[picture_style=24;picture_styles=9:MAIN_PIC_PERSONAL\|24:MISC_ECOx;contrast=65|answer \d+ ok \[/.test(r) && /contrast=65;brightness=50/.test(r) && /sound_styles=0:Personal\|4:Spatial Music/.test(r) && /ambilight=2;ambilight_brightness=10/.test(r), 'get: ' + r);
+  check(/answer \d+ ok \[picture_style=24;picture_styles=9:MAIN_PIC_PERSONAL\|24:MISC_ECOx;contrast=65|answer \d+ ok \[/.test(r) && /contrast=65/.test(r) && /brightness=50/.test(r) && /mixed_volume=30/.test(r) && !/hdmi_e|gamma/.test(r) && /sound_styles=0:Personal\|4:Spatial Music/.test(r) && /ambilight=2;ambilight_brightness=10/.test(r), 'get: ' + r);
   r = await send('contrast 70'); check(/ok/.test(r) && /contrast=70/.test(r) && v.constrast === 70, 'set contrast: ' + r);
   r = await send('contrast 101'); check(/-> 0/.test(r) && v.constrast === 70, 'out of range was sent: ' + r);
   r = await send('factory_reset 1'); check(/-> 0/.test(r), 'an unknown name was sent: ' + r);
   r = await send('picture_style 26'); check(/refused/.test(r) && v.pmode === 24, 'a style that is not offered: ' + r);
   r = await send('picture_style 9'); check(/ ok /.test(r) && v.pmode === 9, 'picture style: ' + r);
   r = await send('sharpness 6'); check(/failed/.test(r) && /sharpness=5/.test(r), 'an error answer must read as failed: ' + r);
-  r = await send('ambilight 6'); check(/ ok /.test(r) && tv.calls.pop() === 'amb {"style":6,"mode":3}', 'ambilight music mode: ' + r);
+  r = await send('ambilight 6'); check(/ ok /.test(r) && /ambilight=6/.test(r) && tv.calls.slice(-2).join() === 'amb {"style":6,"mode":3},ambcfg {"mode":6}', 'ambilight music mode: ' + r + tv.calls.slice(-2));
+  r = await send('ambilight_brightness 4'); check(/ ok .*ambilight_brightness=4/.test(r) && tv.calls.slice(-2).join() === 'ambbri {"brightness":4},ambpbri {"index":6,"bri":4}', 'ambilight brightness: ' + r);
+  v.light = 0; r = await send('get 0'); check(!/ambilight/.test(r), 'ambilight on a TV without it: ' + r); v.light = 1;
+  r = await send('mixed_volume 2'); check(/ ok .*mixed_volume=2/.test(r) && v.mixed === -30, 'a negative value: ' + r);
+  r = await send('mixed_volume 65'); check(/-> 0/.test(r), 'mixed volume out of range: ' + r);
+  r = await send('speech_rate 2'); check(/ ok .*speech_rate=2/.test(r) && tv.calls.pop() === 'eaa {"key":"SpeechRate","value":2}', 'speech rate: ' + r);
+  r = await send('hdmi_b 1'); check(/ ok .*hdmi_b=1/.test(r) && !/hdmi_c/.test(r) && tv.calls.pop() === 'hdmi {"index":1,"mode":1}', 'hdmi 2: ' + r);
+  r = await send('digital_format 2'); check(/refused/.test(r), 'a format the TV does not have: ' + r);
   r = await send('sound_style 1'); check(/refused/.test(r), 'a function the TV lacks: ' + r);
   r = await send('sleep_timer 30'); check(/ ok /.test(r) && /sleep_timer=30/.test(r), 'sleep timer: ' + r);
   r = await send('sleep_timer 25'); check(/refused/.test(r) && v.sleep === 30, 'a sleep time the TV does not offer: ' + r);

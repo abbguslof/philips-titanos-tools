@@ -145,7 +145,7 @@ What the TV showed:
 
 Installing the hook: copy `titan-home.js` next to the UI page copy's `index.html` (`/swdl/UI/page/`, which the stock boot script mounts over the firmware's page), give it the neighbours' SELinux label (`default_t`), add `<script src="titan-home.js"></script>` before `</body>`, and cold boot. Keep the original `index.html`. Kill switch: `/mtd_rwarea/apdat/titan-shell/home-hook.disabled`.
 
-**`phi-hook/titan-settings.js`** lets the launcher page change 13 TV settings (picture, sound, Ambilight, sleep timer). It runs in the same UI page, asks `titan-render` on 127.0.0.1:28471 for commands and calls the page's own functions. Install it the same way, with its own `<script src="titan-settings.js"></script>` after `titan-home.js`, and make the token on the TV (never copy it anywhere):
+**`phi-hook/titan-settings.js`** lets the launcher page change 58 TV settings (picture, sound, Ambilight, timers, HDMI, accessibility). It runs in the same UI page, asks `titan-render` on 127.0.0.1:28471 for commands and calls the page's own functions. Install it the same way, with its own `<script src="titan-settings.js"></script>` after `titan-home.js`, and make the token on the TV (never copy it anywhere):
 
 ```sh
 T=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')

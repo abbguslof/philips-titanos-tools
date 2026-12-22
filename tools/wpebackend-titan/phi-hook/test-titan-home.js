@@ -439,6 +439,36 @@ async function testPowerOnDuringFirstRunDoesNothing() {
     }
 }
 
+async function testPageRestartDoesNotCoverAnApp() {
+    const MARKER = '/tmp/titan-shell.launched-app';
+    const phi = makePhi({ sourceType: 14, shellModel: true, files: [MARKER], processStates: { demo1: 0, idtv: 2, netflix: 3 } });
+    await phi.settleAll();
+    for (let i = 0; i < 10; i++) { phi.advance(1000); await phi.settleAll(); }
+    check(phi.calls.on.length === 0, 'a restarted page put the shell over a running app');
+    phi.world.processStates.idtv = 3; // the app is left
+    for (let i = 0; i < 6; i++) { phi.advance(1000); await phi.settleAll(); }
+    check(phi.calls.on.length === 1, 'the shell did not come back after the app: ' + phi.calls.on.length);
+}
+
+async function testPageRestartThenAppLeftAtOnce() {
+    for (const lost of [0, 1]) {
+        const phi = makePhi({ sourceType: 14, shellModel: true, files: ['/tmp/titan-shell.launched-app'], processStates: { demo1: 0, idtv: lost ? 'none' : 2 } });
+        await phi.settleAll();
+        phi.advance(1000); await phi.settleAll(); // the page has looked: an app is in front, or no answer
+        check(phi.calls.on.length === 0, 'the shell covered the app');
+        phi.world.processStates.idtv = 3; // left before the app watch looks
+        for (let i = 0; i < 10; i++) { phi.advance(1000); await phi.settleAll(); }
+        check(phi.calls.on.length === 1, 'app left right after a page restart (' + lost + '): the shell came back ' + phi.calls.on.length + ' times');
+    }
+}
+
+async function testPageRestartAfterTheAppOpensTheShell() {
+    const phi = makePhi({ sourceType: 9, shellModel: true, files: ['/tmp/titan-shell.launched-app'], processStates: { demo1: 0, idtv: 3 } });
+    await phi.settleAll();
+    for (let i = 0; i < 3; i++) { phi.advance(1000); await phi.settleAll(); }
+    check(phi.calls.on.length === 1, 'a left-over marker kept the shell away with the TV UI in front');
+}
+
 async function testWakeFromStandbyOpensTheShell() {
     const phi = makePhi({ sourceType: 9 });
     await phi.settleAll();
@@ -780,7 +810,7 @@ async function testVolumeDoesNotStandTheWatchdogDown() {
         testKillSwitchKeepsPhiRequestsStock, testAfterDoubleHomePhiRequestsStayStock,
         testFailedSwitchOnForPhiRequestRunsTheOriginal, testPowerOnWithHomeSourceOpensTheShell,
         testPowerOnWithInternetSourceOpensTheShell, testPowerOnWithTvSourceStaysOnTv,
-        testPowerOnDuringFirstRunDoesNothing, testWakeFromStandbyOpensTheShell,
+        testPowerOnDuringFirstRunDoesNothing, testPageRestartDoesNotCoverAnApp, testPageRestartAfterTheAppOpensTheShell, testPageRestartThenAppLeftAtOnce, testWakeFromStandbyOpensTheShell,
         testWatchdogFallsBackWhenTheShellDies, testWatchdogQuietWhileTheShellRuns,
         testPowerOnWaitsForTheTermsAnswer, testPowerOnWaitsForTheKillSwitchAnswer, testPowerOnKeepsTheSourceType,
         testPowerOnStaysStockWhenTheKillSwitchNeverAnswers, testPowerOnOpensTheShellWhenTheKillSwitchAnswersOffLate,

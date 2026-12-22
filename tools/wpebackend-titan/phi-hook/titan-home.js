@@ -504,7 +504,29 @@
                 return;
             }
             if (stockReason() || stockMode) return;
-            showShell(why, function () { enterStock(why + ' fallback', stockHome); }, type);
+            if (why !== 'power-on') { open(); return; }
+            /* This page may have been restarted while an app the shell started is
+             * in front: do not cover it, wait for it to be left. */
+            return exists(MARKER_FILE).then(function (marked) {
+                return marked ? stateOrAsk(3) : 3;
+            }).then(function (tv) {
+                if (stockReason() || stockMode) return;
+                if (tv === 3) { open(); return; }
+                log('page restarted with an app in front; waiting for it to be left');
+                if (tv !== null) appWatch = { since: Date.now(), appSeen: true, expired: false };
+                shellHome = true;
+                startAppWatch();
+            });
+            /* one missing answer says nothing: ask again a few times */
+            function stateOrAsk(times) {
+                return processState(TV_UI).then(function (tv) {
+                    if (tv !== null || times <= 1) return tv;
+                    return new Promise(function (resolve) { setTimeout(resolve, 500); }).then(function () { return stateOrAsk(times - 1); });
+                });
+            }
+            function open() {
+                showShell(why, function () { enterStock(why + ' fallback', stockHome); }, type);
+            }
         }, function () { /* no source: leave it */ });
     }
 

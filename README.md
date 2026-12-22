@@ -14,6 +14,7 @@
   [![Tested on](https://img.shields.io/badge/tested%20on-55PUS8000%2F12%20%C2%B7%20TPA256E-orange.svg)](docs/research/01-boot-chain-xboot-atf.md)
   [![SoC](https://img.shields.io/badge/SoC-Novatek%20NT72690-red.svg)](docs/research/01-boot-chain-xboot-atf.md)
   [![Help wanted](https://img.shields.io/badge/help%20wanted-other%20models-blue.svg)](https://github.com/abbguslof/philips-titanos-tools/issues)
+  [![Sister project](https://img.shields.io/badge/sister%20project-FreeTitan-3a7d44.svg)](https://github.com/abbguslof/freetitan)
 </div>
 
 > **Scope.** This repo is for TVs you own. Every root path needs physical USB access: a cold boot for the tested lab, or a flag file and one warm reboot on a reported 2023 `TPN236E` unit. It is not a remote exploit, a firmware mirror, or a custom OS. Read [SECURITY.md](SECURITY.md) before you start.
@@ -69,12 +70,13 @@ the OpenCDM shim for Widevine. Start with [Make your own
 launcher](docs/guides/custom-launcher.md), or read the [WPE WebKit Buildroot
 recipe](docs/guides/wpe-webkit-buildroot.md).
 
-[FreeTitan](https://github.com/abbguslof/freetitan) is the product layer for a
-rooted Titan OS TV. It runs a local home, first-run setup, phone remote, Apple
-Home, and app launchers without the cloud dashboard. It builds on this
-toolkit's root path and static BusyBox. Use FreeTitan if you want a ready-made
-replacement; use this toolkit's launcher building blocks if you want to write
-your own page.
+[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made product
+layer from the same maintainer. It runs a local home, first-run setup, phone
+remote, Apple Home, and app launchers without the cloud dashboard. It builds on
+this toolkit's root path and static BusyBox, and it stays a separate sister
+project. Use FreeTitan if you want a finished local home. Use this toolkit's
+launcher guide and examples if you want to build your own page or a different
+launcher.
 
 ## Model support
 

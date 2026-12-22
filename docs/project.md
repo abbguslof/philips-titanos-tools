@@ -20,11 +20,12 @@ Current release: `0.4.30` (2026-12-22). The repository is MIT-licensed.
 - `tools/` and `payloads/` contain the local tooling, including the WPE WebKit
   build recipes, `titan-shell`, and the `opencdm-shim`.
 
-The product layer for a rooted TV lives in
-[FreeTitan](https://github.com/abbguslof/freetitan): local home, phone remote,
-Apple Home, and first-run setup. The toolkit supplies root, persistence,
-research, and launcher building blocks; FreeTitan connects them into a
-ready-made system.
+The ready-made product layer lives in
+[FreeTitan](https://github.com/abbguslof/freetitan), a sister project from the
+same maintainer: local home, phone remote, Apple Home, and first-run setup.
+FreeTitan uses this toolkit's root path and static BusyBox. The toolkit keeps
+root, persistence, research, and launcher building blocks so anyone can build
+a different page or launcher.
 
 The root [README](https://github.com/abbguslof/philips-titanos-tools#readme)
 is the GitHub front door. This site is the searchable reference.

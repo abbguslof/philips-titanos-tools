@@ -15,6 +15,7 @@ for reproducible bugs and formal field reports.
 | A tool bug or parsing failure | [Issue](https://github.com/abbguslof/philips-titanos-tools/issues/new/choose) |
 | A correction to a research note | Pull request or issue |
 | A question about a procedure | [Discussions](https://github.com/abbguslof/philips-titanos-tools/discussions) |
+| A FreeTitan home, server, setup, or app bug | [FreeTitan issues](https://github.com/abbguslof/freetitan/issues/new/choose) |
 | A security concern | [Private vulnerability report](https://github.com/abbguslof/philips-titanos-tools/security/advisories/new), not a public issue or Discussion |
 
 ## Before posting
@@ -33,3 +34,9 @@ for reproducible bugs and formal field reports.
 The verified path is the `55PUS8000/12`. Other models are external reports.
 A report on one build does not prove another build. The project can help you
 read the evidence, not promise a root path on an untested unit.
+
+[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made local
+home, phone remote, Apple Home, and setup layer from the same maintainer.
+Report its product bugs and setup questions in the FreeTitan repository. Keep
+root, persistence, recovery, firmware research, WPE build recipes, and
+`titan-shell` page issues here.

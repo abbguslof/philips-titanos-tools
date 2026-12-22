@@ -940,11 +940,27 @@ Checks:
 - OpenCDM naming is consistent at `libocdm.so.0`; staging, packaging, docs, and
   the 2.52.6 recipe agree. Recorded 2.42.5 EME/TLS hashes carry a note that
   they predate the SONAME rename.
-- FreeTitan is linked as the product layer in README, docs home, research
-  index, project page, launcher guide, and the example launcher. The toolkit
-  keeps root, research, and launcher building blocks.
+- FreeTitan is linked as the ready-made product layer from the same maintainer
+  in README, docs home, research index, project page, FAQ, community guide,
+  issue chooser, launcher guide, and example launcher. The toolkit keeps root,
+  research, and launcher building blocks so anyone can build a custom page or
+  a different launcher.
 - Test coverage is 130 tests (new shim staging and catalogue tests). The unit
   suite, compile step, shell syntax checks, and strict MkDocs build pass.
 - The changelog is cut to 0.4.30 (2026-12-22); `pyproject.toml` is 0.4.30.
+
+Verdict: GO.
+
+## Addendum 2026-12-22 (Final pre-release check)
+
+Checks after the FreeTitan repo files were reviewed:
+- Updated FAQ, community guide, issue chooser, README badge, docs home button,
+  and all FreeTitan references to name it as the sister project from the same
+  maintainer. Removed the stale "separate private project" wording from the
+  FAQ.
+- All public docs links resolve in a strict MkDocs build. Unit tests, compile
+  checks, shell syntax checks, and Node hook tests pass.
+- The local `v0.4.30` tag is moved to the final commit before push. No branch
+  or tag was pushed from this environment.
 
 Verdict: GO.

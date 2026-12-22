@@ -8,6 +8,7 @@ Novatek NT72690.**
 [Start with USB autoroot](guides/usb-autoroot.md){ .md-button .md-button--primary }
 [Check your model](models.md){ .md-button }
 [Read the deep roadmap](research/25-deep-jailbreak-roadmap.md){ .md-button }
+[Open FreeTitan](https://github.com/abbguslof/freetitan){ .md-button }
 
 **Verified on `55PUS8000/12` · 130 tests · release `0.4.30`**
 
@@ -167,11 +168,12 @@ The toolkit ships the building blocks for a custom home page on WPE WebKit: the
 a direct Wayland backend, remote input, TV settings, and the OpenCDM shim.
 Read [Make your own launcher](guides/custom-launcher.md) to build a page.
 
-[FreeTitan](https://github.com/abbguslof/freetitan) is the product layer for a
-rooted Titan OS TV: local home, first-run setup, phone remote, Apple Home, and
-app launchers. It uses this toolkit's root path and static BusyBox. Choose
-FreeTitan for a ready-made local home, or use the toolkit's launcher guide and
-examples to build your own.
+[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made product
+layer from the same maintainer: local home, first-run setup, phone remote,
+Apple Home, and app launchers. It uses this toolkit's root path and static
+BusyBox as a separate sister project. Choose FreeTitan for a finished local
+home, or use the toolkit's launcher guide and examples to build your own page
+or launcher.
 
 ## Documentation
 

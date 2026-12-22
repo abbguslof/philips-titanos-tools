@@ -60,7 +60,9 @@ The home screen is a web page on the TV (`URL=` in the slot's `demo1.conf`).
 messages between the page and `titan-render`. `example-home/` is a small
 example, and `launcher/` is a full proof-of-concept home screen with an app
 catalogue and TV settings. For a ready-made local home, phone remote, and Apple
-Home, see [FreeTitan](https://github.com/abbguslof/freetitan).
+Home from the same maintainer, see
+[FreeTitan](https://github.com/abbguslof/freetitan). The page interface here
+stays open for any custom or alternative launcher.
 
 If a page's web process dies the shell goes back to the home page; a second
 death within a minute ends the shell. 720p web apps are zoomed by 1.5.

@@ -122,9 +122,10 @@ The toolkit targets Titan OS on the Novatek NT72690 platform. Other models may d
   redacted evidence, and a fresh public tree.
 
 This repository covers research, root, and the building blocks for a custom
-launcher page. Product work lives in
-[FreeTitan](https://github.com/abbguslof/freetitan): a local home, phone remote,
-Apple Home, and first-run setup for a rooted Titan OS TV.
+launcher page. [FreeTitan](https://github.com/abbguslof/freetitan) is the
+ready-made local home, phone remote, Apple Home, and setup layer from the same
+maintainer. The two repos stay separate, and the toolkit's launcher guide and
+examples support any page or alternative launcher.
 
 ## Evidence and samples
 

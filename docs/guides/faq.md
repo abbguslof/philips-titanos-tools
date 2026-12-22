@@ -48,10 +48,21 @@ firmware mirror. "Hacking" is a search term, not a target.
 Firmware-specific details stay firmware-specific. A hook or offset on one build
 is not a family fact.
 
+## What is FreeTitan?
+
+[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made local
+home, phone remote, Apple Home, and setup layer for a rooted Titan OS TV. The
+same maintainer runs it as a separate sister project on top of this toolkit's
+root path and static BusyBox. The toolkit keeps the research, root path, and
+WPE launcher building blocks so you can build your own page or a different
+launcher.
+
 ## Why not a custom OS?
 
-This repo stops at research and root. Product and custom-userspace work lives
-in a separate private project.
+This repo stops at research, root, and the WPE launcher building blocks.
+FreeTitan owns the custom userspace and product layer. Do not write boot areas
+or replace the signed boot chain for either project; see
+[recovery gate](recovery-gate.md).
 
 ## What is Level 3.5?
 

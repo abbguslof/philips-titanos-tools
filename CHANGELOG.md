@@ -40,9 +40,10 @@
   the Titan OS catalogue, and up to 58 TV settings; Outfit font under OFL,
   notice in `THIRD_PARTY_NOTICES.md`).
 - README and docs now link [FreeTitan](https://github.com/abbguslof/freetitan)
-  as the product layer for a rooted Titan OS TV (local home, phone remote,
-  Apple Home, setup), while the toolkit keeps the research, root path, and
-  launcher building blocks.
+  as the ready-made product layer from the same maintainer for a rooted Titan
+  OS TV (local home, phone remote, Apple Home, setup). The two repos stay
+  separate, and the toolkit keeps the research, root path, and launcher
+  building blocks for any custom page or launcher.
 - [doc 64](docs/research/64-libfwup-signature-verify-bypass-035-2026-12-14.md):
   `libfwup` signature-verify analysis on `V056.010.035.001` (PR #25). The
   RSA-2048/PSS/SHA-256 whole-image check runs before parsing, and the device

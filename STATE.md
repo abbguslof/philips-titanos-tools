@@ -204,9 +204,9 @@ bootchain or kernel carrier to them.
    HLG panel badge, and foreground/media-lock policy. Keep the boot chain
    stock.
 2. Keep `/swdl/autorun.upg` untouched and keep the boot chain stock. The
-   [FreeTitan](https://github.com/abbguslof/freetitan) product layer lives in
-   its own repo; the toolkit supplies root, persistence, research, and launcher
-   building blocks.
+   [FreeTitan](https://github.com/abbguslof/freetitan) product layer, from the
+   same maintainer, lives in its own sister repo; the toolkit supplies root,
+   persistence, research, and launcher building blocks for any launcher.
 3. Keep the replacement backup local copies verified and make a second copy off
    the workstation. Do not write the original board's p9 image or backup to the
    replacement board.

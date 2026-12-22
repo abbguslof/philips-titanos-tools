@@ -29,8 +29,9 @@ explains how to install them and which messages the page uses. Copy this folder
 to the TV and name its `index.html` in `demo1.conf`. It also opens in a desktop
 browser, where keys work but nothing starts.
 
-For a ready-made local home, phone remote, and Apple Home, see
-[FreeTitan](https://github.com/abbguslof/freetitan).
+For a ready-made local home, phone remote, and Apple Home from the same
+maintainer, see [FreeTitan](https://github.com/abbguslof/freetitan). This folder
+stays a reference page for your own launcher or a different design.
 
 **Logos:** tiles show names on coloured backgrounds. To show logos, put one
 picture per app code in a folder and run `make-icons.py LOGO_FOLDER .` (needs

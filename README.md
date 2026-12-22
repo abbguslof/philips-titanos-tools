@@ -59,7 +59,7 @@ It is built for owners, repair techs, and reverse engineers who want to inspect 
 | :--- | :--- |
 | A reproducible research repo for a TV you own: firmware parsing, boot-chain notes, NVM/channel-map tooling, a USB root path verified on `55PUS8000/12`, and a persistent root hook. | A remote exploit, a cloud bypass for third-party devices, or a vendor firmware mirror. |
 | A local-control toolkit: JointSpace, Ambilight `expert` mode, SAM export/import, and the `:2323` root shell. | A custom OS. The experimental product layer lives in [FreeTitan](https://github.com/abbguslof/freetitan). |
-| A WPE WebKit launcher harness: `titan-render`, a page backend, OpenCDM over the stock Widevine CDM, and example home pages. | A finished launcher product. The toolkit provides the building blocks; [FreeTitan](https://github.com/abbguslof/freetitan) is the experimental product layer with the local home, remote, and setup. |
+| A WPE WebKit launcher harness: `titan-render`, a page backend, OpenCDM over the stock Widevine CDM, and example home pages. | A finished launcher product. The toolkit provides the building blocks; [FreeTitan](https://github.com/abbguslof/freetitan) is the experimental product layer with the local home, remote, setup, and smart home bridges. |
 | A physical-access path: USB stick + cold boot, with a documented restore. | A no-risk modification. Read the safety and restore notes first. |
 
 ## Model support
@@ -279,8 +279,8 @@ The toolkit and [FreeTitan](https://github.com/abbguslof/freetitan) are sister
 projects from the same maintainer. The toolkit owns root, persistence,
 recovery, firmware research, and the launcher building blocks: `titan-shell`,
 WPE WebKit, `titan-render`, and OpenCDM. FreeTitan is the experimental product
-layer: the local home, setup wizard, phone remote, Apple Home bridge, app
-catalog, and custom UI.
+layer: the local home, setup wizard, phone remote, Apple Home bridge, Home
+Assistant and MQTT bridge, app catalog, and custom UI.
 
 FreeTitan uses this toolkit's root path and static BusyBox and stays a separate
 repo. Use FreeTitan for the experimental product layer, or use the toolkit's

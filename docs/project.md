@@ -22,8 +22,8 @@ Current release: `0.4.30` (2026-12-22). The repository is MIT-licensed.
 
 The product layer lives in
 [FreeTitan](https://github.com/abbguslof/freetitan), an experimental sister
-project from the same maintainer: local home, phone remote, Apple Home, and
-first-run setup. FreeTitan uses this toolkit's root path and static BusyBox.
+project from the same maintainer: local home, phone remote, Apple Home, Home
+Assistant, and first-run setup. FreeTitan uses this toolkit's root path and static BusyBox.
 The toolkit keeps root, persistence, research, and launcher building blocks so
 anyone can build a different page or launcher. Send FreeTitan Home, server,
 setup, and app reports to FreeTitan. Keep root, persistence, recovery, and

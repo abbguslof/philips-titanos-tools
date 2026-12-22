@@ -167,8 +167,8 @@ The toolkit and [FreeTitan](https://github.com/abbguslof/freetitan) are sister
 projects from the same maintainer. The toolkit owns root, persistence,
 recovery, firmware research, and the launcher building blocks: `titan-shell`,
 WPE WebKit, `titan-render`, and OpenCDM. FreeTitan is the experimental product
-layer: the local home, setup wizard, phone remote, Apple Home bridge, app
-catalog, and custom UI.
+layer: the local home, setup wizard, phone remote, Apple Home bridge, Home
+Assistant and MQTT bridge, app catalog, and custom UI.
 
 FreeTitan uses this toolkit's root path and static BusyBox and stays a separate
 repo. Use FreeTitan for the experimental product layer, or use the toolkit's

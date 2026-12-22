@@ -37,6 +37,6 @@ read the evidence, not promise a root path on an untested unit.
 
 [FreeTitan](https://github.com/abbguslof/freetitan) is the experimental
 product layer from the same maintainer: local home, phone remote, Apple Home,
-setup wizard, and custom UI. Report its product bugs and setup questions in
+Home Assistant, setup wizard, and custom UI. Report its product bugs and setup questions in
 the FreeTitan repository. Keep root, persistence, recovery, firmware research,
 WPE build recipes, and `titan-shell` page issues here.

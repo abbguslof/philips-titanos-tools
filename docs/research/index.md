@@ -124,7 +124,7 @@ The toolkit targets Titan OS on the Novatek NT72690 platform. Other models may d
 This repository covers research, root, and the building blocks for a custom
 launcher page. [FreeTitan](https://github.com/abbguslof/freetitan) is the
 experimental product layer from the same maintainer: local home, phone remote,
-Apple Home, setup wizard, and custom UI. The two repos stay separate, and the
+Apple Home, Home Assistant, setup wizard, and custom UI. The two repos stay separate, and the
 toolkit's launcher guide and examples support any page or alternative
 launcher. Report FreeTitan Home, server, setup, and app issues in the FreeTitan
 repository.

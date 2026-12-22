@@ -109,6 +109,17 @@ Test a page behind the stock UI first, with `TITAN_RENDER_ORDER=1` and
 - To remove it all, put back the saved `index.html` and `nvt.app.ini` and
   restart.
 
+## Security
+
+**Open only sites you trust.** The engine runs as root, without WebKit's
+sandbox, and 2.52.6 lacks the fixes in
+[WSA-2026-0008](https://wpewebkit.org/security/WSA-2026-0008.html) (December
+2026), which came with 2.54.3 and 2.54.4. One of them is described as allowing
+a malicious page to run code, which here would mean control of the TV. 2.54
+turns off the JavaScript JIT on 32-bit ARM, which is why this recipe stays on
+2.52 for now. **OPEN:** bringing those fixes to 2.52.6, and running the engine
+as a user with fewer rights.
+
 ## Limits
 
 - Widevine works, in the decoder's non-secure mode. PlayReady does not, so apps

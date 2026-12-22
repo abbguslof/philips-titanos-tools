@@ -4,6 +4,8 @@
 one that builds WPE WebKit 2.52.6 (libsoup 3, libwpe 1.16.3, WPEBackend-fdo
 1.16.1). The WebKit patches it adds are inside it, under `package/wpewebkit/`.
 Not 2.54: that version compiles out the JavaScript JIT on 32-bit ARM.
+2.52.6 has known security holes that 2.54.4 fixes; see "Security" in
+`docs/guides/custom-launcher.md`.
 
 ```sh
 tools/wpe-build/wpe-2.52/build.sh ~/wpe-2.52 [/path/to/opencdm-shim]

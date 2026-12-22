@@ -17,7 +17,7 @@ stock home.
 
 ## The page
 
-[`tools/titan-shell/example-home/index.html`](../../tools/titan-shell/example-home/index.html)
+[`tools/titan-shell/example-home/index.html`](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/titan-shell/example-home/index.html)
 is a complete, small example. Open it in a desktop browser to work on the
 layout. The view is 1920x1080.
 
@@ -49,8 +49,8 @@ in front.
 
 There are 58 settings: picture, sound, Ambilight, timers, HDMI, network wake-up
 and accessibility. Their names and limits are in
-[`settings.c`](../../tools/titan-shell/settings.c); which call each one makes is
-in [`titan-settings.js`](../../tools/wpebackend-titan/phi-hook/titan-settings.js).
+[`settings.c`](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/titan-shell/settings.c); which call each one makes is
+in [`titan-settings.js`](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/wpebackend-titan/phi-hook/titan-settings.js).
 Values are whole numbers from 0: `gamma`, `delta_volume` and `mixed_volume` are
 sent with 4, 12 and 32 added. `values` is `name=value;name=value...` as read back
 from the TV. A setting the TV does not have is missing there, so show only what
@@ -69,10 +69,10 @@ A mistake in `nvt.app.ini` can keep the TV's UI from starting.
 `/mtd_rwarea/apdat/titan-shell-252`. The 2.52.6 runtime uses some pieces in `$R`.
 
 1. **Build** the engine
-   ([`tools/wpe-build/wpe-2.52`](../../tools/wpe-build/wpe-2.52/README.md)), the
-   page backend ([`tools/wpebackend-titan`](../../tools/wpebackend-titan/README.md))
+   ([`tools/wpe-build/wpe-2.52`](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/wpe-build/wpe-2.52/README.md)), the
+   page backend ([`tools/wpebackend-titan`](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/wpebackend-titan/README.md))
    and `titan-render` with its helper libraries
-   ([`tools/titan-shell`](../../tools/titan-shell/README.md), "Build").
+   ([`tools/titan-shell`](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/titan-shell/README.md), "Build").
 2. **Runtime.** Copy the build's `usr/lib` and `usr/libexec` to `$R2/usr`, with
    `libWPEBackend-titan.so` in `$R2/usr/lib`, `titan-render` in `$R2`,
    `runtime/etc/fonts.conf` as `$R2/etc/fonts.conf` and `tools/env-252.sh` as
@@ -97,7 +97,7 @@ A mistake in `nvt.app.ini` can keep the TV's UI from starting.
 6. **App slot, Home key and settings.** Add the `demo1` slot to `nvt.app.ini`,
    with `demo1-slot.sh` as its program, then install `titan-home.js` and
    `titan-settings.js`: see "Remote control and the Home button" in the
-   [`wpebackend-titan` README](../../tools/wpebackend-titan/README.md).
+   [`wpebackend-titan` README](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/wpebackend-titan/README.md).
 7. **Restart the TV.**
 
 Test a page behind the stock UI first, with `TITAN_RENDER_ORDER=1` and
@@ -118,7 +118,7 @@ Test a page behind the stock UI first, with `TITAN_RENDER_ORDER=1` and
 sandbox, so a page that breaks out of WebKit controls the TV. The recipe adds
 the 113 changes made on WebKit's 2.52 branch after 2.52.6 and 29 fixes taken
 from newer versions, but it does not have every known fix: see "Security fixes"
-in the [recipe's README](../../tools/wpe-build/wpe-2.52/README.md). 2.54 has
+in the [recipe's README](https://github.com/abbguslof/philips-titanos-tools/blob/main/tools/wpe-build/wpe-2.52/README.md). 2.54 has
 more of them, but turns off the JavaScript JIT on 32-bit ARM. **OPEN:** running
 the engine as a user with fewer rights.
 

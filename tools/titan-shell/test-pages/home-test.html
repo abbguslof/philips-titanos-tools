@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- Plain placeholder home page for the shell: rows of tiles moved through with the remote's
+     arrows, opened with OK. The app tiles ask the shell to bring one of the TV's own apps to the
+     foreground (window.webkit.messageHandlers.titan, see titan-shell-render.c); the test tiles
+     open test pages. Stands in for a real launcher page while the plumbing is tested. -->
+<html><head><meta charset="utf-8"><title>titan shell home</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14213d; color: #e5e5e5; font: 34px sans-serif; overflow: hidden; }
+  h1 { font-size: 72px; margin: 50px 90px 0; }
+  #clock { position: absolute; right: 90px; top: 62px; font-size: 60px; color: #fca311; }
+  h2 { font-size: 30px; font-weight: normal; color: #9aa5b8; margin: 34px 90px 14px; }
+  .row { display: flex; gap: 32px; margin: 0 90px; }
+  a.tile { display: flex; flex-direction: column; justify-content: flex-end; width: 380px; height: 200px; padding: 24px; box-sizing: border-box;
+           border-radius: 20px; background: #26324f; color: #e5e5e5; text-decoration: none; border: 6px solid transparent; outline: none; transition: transform 0.12s; }
+  a.tile small { color: #9aa5b8; font-size: 23px; margin-top: 6px; min-height: 28px; }
+  a.tile:focus { border-color: #fca311; background: #33416a; transform: scale(1.06); }
+  a.app { background: #3a2a4f; }
+  #status { position: absolute; left: 90px; bottom: 40px; color: #9aa5b8; font-size: 26px; }
+</style></head>
+<body>
+  <h1>Home</h1><div id="clock"></div>
+  <h2>Apps on this TV</h2>
+  <div class="row">
+    <a class="tile app" href="#" data-app="netflix">Netflix<small></small></a>
+    <a class="tile app" href="#" data-app="youtube">YouTube<small></small></a>
+    <a class="tile app" href="#" data-app="primevideo">Prime Video<small></small></a>
+    <a class="tile app" href="#" data-app="disneyplus">Disney+<small></small></a>
+  </div>
+  <h2>Tests</h2>
+  <div class="row">
+    <a class="tile" href="key-test.html">Remote test<small>shows every key</small></a>
+    <a class="tile" href="panel-test.html">Animation<small>frame-rate page</small></a>
+    <a class="tile" href="mse-av.html?muted=0&v=sync-v.mp4&a=sync-a.mp4">Video + sound<small>flash and beep, streamed</small></a>
+    <a class="tile" href="av-test.html?src=j4k-hevc10-20m.mp4">4K video<small>HEVC 10-bit, 60 fps</small></a>
+  </div>
+  <div id="status">Arrows move, OK opens. Home returns here. Home twice gives the TV's own home.</div>
+<script>
+  const rows = [...document.querySelectorAll(".row")].map((r) => [...r.querySelectorAll("a.tile")]);
+  const status = document.getElementById("status"), clock = document.getElementById("clock");
+  const shell = window.webkit && webkit.messageHandlers && webkit.messageHandlers.titan;
+  const STATE = { 0: "not running", 1: "ready in the background", 2: "running", 3: "in front", 65535: "not available" };
+  let pos = JSON.parse(sessionStorage.getItem("homePos") || "[0,0]");
+  let lastStates = "";
+  function focus() {
+    pos[0] = Math.max(0, Math.min(rows.length - 1, pos[0]));
+    pos[1] = Math.max(0, Math.min(rows[pos[0]].length - 1, pos[1]));
+    rows[pos[0]][pos[1]].focus();
+    sessionStorage.setItem("homePos", JSON.stringify(pos));
+  }
+  window.titanShell = {
+    onApps(states) {
+      const text = JSON.stringify(states);
+      if (text !== lastStates) { console.log("[HOME] apps " + text); lastStates = text; }  // log changes only
+      for (const tile of document.querySelectorAll("a.app"))
+        tile.querySelector("small").textContent = STATE[states[tile.dataset.app]] || "";
+    },
+    onLaunch(app, result) {
+      console.log("[HOME] launch " + app + " -> " + result);
+      status.textContent = result === 0 ? "starting " + app + "…" : "could not start " + app + " (" + result + ")";
+    }
+  };
+  function open(tile) {
+    if (tile.dataset.app) {
+      if (!shell) { status.textContent = "not running inside the shell: cannot start apps"; return; }
+      status.textContent = "asking the TV to start " + tile.firstChild.textContent + "…";
+      shell.postMessage("launch:" + tile.dataset.app);
+    } else {
+      status.textContent = "opening " + tile.firstChild.textContent;
+      location.href = tile.href;
+    }
+  }
+  addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") pos[1]++; else if (e.key === "ArrowLeft") pos[1]--;
+    else if (e.key === "ArrowDown") pos[0]++; else if (e.key === "ArrowUp") pos[0]--;
+    else if (e.key === "Enter") { open(rows[pos[0]][pos[1]]); e.preventDefault(); return; }
+    else return;
+    focus(); e.preventDefault();
+  });
+  for (const tile of document.querySelectorAll("a.app")) tile.addEventListener("click", (e) => e.preventDefault());
+  const tick = () => { clock.textContent = new Date().toTimeString().slice(0, 5); };
+  setInterval(tick, 1000); tick();
+  focus();
+  if (shell) { shell.postMessage("apps?"); setInterval(() => shell.postMessage("apps?"), 5000); }
+  console.log("[HOME] ready, " + rows.flat().length + " tiles, shell channel " + (shell ? "present" : "absent") + ", viewport " + innerWidth + "x" + innerHeight);
+</script>
+</body></html>

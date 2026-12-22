@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Plain, unprotected test page: plays one media file and reports what decodes. -->
+<html><head><meta charset="utf-8"><title>av test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101820; color: #f4f1de; font: 34px sans-serif; overflow: hidden; }
+  video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: black; }
+  #log { position: absolute; left: 40px; bottom: 30px; right: 40px; background: rgba(0,0,0,0.6); padding: 14px 20px; white-space: pre-wrap; }
+</style></head>
+<body>
+<video id="v" playsinline></video>
+<div id="log">starting</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const src = params.get("src") || "test-h264-aac.mp4";
+  const muted = params.get("muted") !== "0";
+  const v = document.getElementById("v"), logE = document.getElementById("log");
+  const say = (m) => { logE.textContent = m; document.title = m; console.log("[AV] " + m); };
+  for (const type of ['video/mp4; codecs="avc1.4d401f"', 'video/mp4; codecs="avc1.4d401f, mp4a.40.2"', 'audio/mp4; codecs="mp4a.40.2"', 'video/webm; codecs="vp9, opus"'])
+    console.log("[AV] canPlayType " + type + " -> '" + v.canPlayType(type) + "'");
+  for (const name of ["loadedmetadata", "canplay", "playing", "waiting", "stalled", "ended"])
+    v.addEventListener(name, () => console.log("[AV] event " + name + (name === "loadedmetadata" ? " " + v.videoWidth + "x" + v.videoHeight + " duration " + v.duration.toFixed(1) : "")));
+  v.addEventListener("error", () => say("media error " + (v.error ? v.error.code + " " + v.error.message : "?")));
+  v.muted = muted;
+  // delay=<ms> starts playback late (time to attach a debugger to the web process).
+  setTimeout(() => {
+    v.src = src;
+    v.play().then(() => console.log("[AV] play() resolved, muted=" + v.muted), (e) => say("play() rejected: " + e.name + " " + e.message));
+  }, Number(params.get("delay")) || 0);
+  let lastFrames = 0, lastTime = performance.now();
+  setInterval(() => {
+    const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : { totalVideoFrames: 0, droppedVideoFrames: 0 };
+    const now = performance.now();
+    const rate = ((q.totalVideoFrames - lastFrames) * 1000 / (now - lastTime)).toFixed(1);
+    lastFrames = q.totalVideoFrames; lastTime = now;
+    say(src + "  t=" + v.currentTime.toFixed(1) + " s  decoded " + q.totalVideoFrames + " frames (" + rate + "/s), dropped " + q.droppedVideoFrames +
+        "  audio bytes " + (v.webkitAudioDecodedByteCount || 0) + "  video bytes " + (v.webkitVideoDecodedByteCount || 0) + (v.muted ? "  [muted]" : ""));
+  }, 2000);
+</script>
+</body></html>

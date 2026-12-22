@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Plain, unprotected test page: plays separate video and audio files through Media Source
+     Extensions, the way streaming web apps do. Params: v, a (fragmented MP4 URLs), vtype, atype,
+     muted (default 1; muted=0 plays sound). Logs "[MSE]" lines. -->
+<html><head><meta charset="utf-8"><title>mse a/v test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101820; color: #f4f1de; font: 34px sans-serif; overflow: hidden; }
+  video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: black; }
+  #log { position: absolute; left: 40px; bottom: 30px; right: 40px; background: rgba(0,0,0,0.6); padding: 14px 20px; white-space: pre-wrap; }
+</style></head>
+<body>
+<video id="v" playsinline></video>
+<div id="log">starting</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const vurl = params.get("v") || "mse-v.mp4", aurl = params.get("a") || "mse-a.mp4";
+  const vtype = params.get("vtype") || 'video/mp4; codecs="avc1.4d401f"', atype = params.get("atype") || 'audio/mp4; codecs="mp4a.40.2"';
+  const v = document.getElementById("v"), logE = document.getElementById("log");
+  const say = (m) => { logE.textContent = m; console.log("[MSE] " + m); };
+  v.muted = params.get("muted") !== "0";
+  for (const name of ["loadedmetadata", "canplay", "playing", "waiting", "stalled", "ended"])
+    v.addEventListener(name, () => console.log("[MSE] event " + name));
+  v.addEventListener("error", () => say("media error " + (v.error ? v.error.code + " " + v.error.message : "?")));
+  const appended = (buffer, data) => new Promise((resolve, reject) => {
+    buffer.addEventListener("updateend", resolve, { once: true });
+    buffer.addEventListener("error", () => reject(new Error("append failed")), { once: true });
+    buffer.appendBuffer(data);
+  });
+  (async () => {
+    console.log("[MSE] isTypeSupported video " + MediaSource.isTypeSupported(vtype) + ", audio " + MediaSource.isTypeSupported(atype));
+    const source = new MediaSource();
+    v.src = URL.createObjectURL(source);
+    await new Promise((resolve) => source.addEventListener("sourceopen", resolve, { once: true }));
+    const videoBuffer = source.addSourceBuffer(vtype), audioBuffer = aurl === "none" ? null : source.addSourceBuffer(atype);
+    const [videoData, audioData] = await Promise.all([
+      fetch(vurl).then((r) => r.arrayBuffer()),
+      audioBuffer ? fetch(aurl).then((r) => r.arrayBuffer()) : null]);
+    await appended(videoBuffer, videoData);
+    if (audioBuffer) await appended(audioBuffer, audioData);
+    source.endOfStream();
+    console.log("[MSE] appended video " + videoData.byteLength + " B" + (audioData ? ", audio " + audioData.byteLength + " B" : "") + ", duration " + v.duration.toFixed(1));
+    v.play().then(() => console.log("[MSE] play() resolved, muted=" + v.muted), (e) => say("play() rejected: " + e.name + " " + e.message));
+  })().catch((e) => say("failed: " + e.message));
+  setInterval(() => {
+    const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : { totalVideoFrames: 0, droppedVideoFrames: 0 };
+    say("MSE  t=" + v.currentTime.toFixed(1) + " s  decoded " + q.totalVideoFrames + " frames, dropped " + q.droppedVideoFrames +
+        "  audio bytes " + (v.webkitAudioDecodedByteCount || 0) + (v.muted ? "  [muted]" : "  [sound on]"));
+  }, 2000);
+</script>
+</body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Small JavaScript CPU benchmark: prints the time each task takes. -->
+<html><head><meta charset="utf-8"><title>js bench</title></head><body><script>
+function fib(n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+function sieve(n) { const a = new Uint8Array(n + 1); let c = 0; for (let i = 2; i <= n; i++) { if (!a[i]) { c++; for (let j = i * 2; j <= n; j += i) a[j] = 1; } } return c; }
+function sortTask() { let x = 12345; const a = []; for (let i = 0; i < 200000; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; a.push(x); } a.sort((p, q) => p - q); return a[1000]; }
+function stringTask() { let s = 0; for (let i = 0; i < 60000; i++) { const t = "item-" + i + "-" + (i * 7 % 13); s += t.split("-").join("_").length; } return s; }
+function jsonTask() { const o = []; for (let i = 0; i < 20000; i++) o.push({ id: i, name: "n" + i, tags: ["a", "b", i % 5], v: i / 3 }); let n = 0; for (let k = 0; k < 5; k++) n += JSON.parse(JSON.stringify(o)).length; return n; }
+function floatTask() { let s = 0; for (let i = 1; i < 3000000; i++) s += Math.sqrt(i) * Math.sin(i * 0.001); return Math.round(s); }
+const tasks = [["fib(30)", () => fib(30)], ["sieve 2M", () => sieve(2000000)], ["sort 200k", sortTask], ["strings", stringTask], ["json", jsonTask], ["float 3M", floatTask]];
+let total = 0;
+for (const [name, fn] of tasks) { const t0 = performance.now(); const r = fn(); const dt = performance.now() - t0; total += dt; console.log("[BENCH] " + name + ": " + dt.toFixed(0) + " ms (result " + r + ")"); }
+console.log("[BENCH] total: " + total.toFixed(0) + " ms");
+document.title = "bench done";
+</script></body></html>

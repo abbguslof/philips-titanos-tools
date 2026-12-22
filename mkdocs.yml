@@ -63,6 +63,7 @@ nav:
       - USB autoroot: guides/usb-autoroot.md
       - Persistent root: guides/persistent-root.md
       - Chrome DevTools without DevView: guides/chrome-devtools-without-devview.md
+      - Make your own launcher: guides/custom-launcher.md
       - Restore to stock: guides/restore-to-stock.md
       - Recovery gate: guides/recovery-gate.md
       - Firmware extraction: guides/firmware-extraction.md

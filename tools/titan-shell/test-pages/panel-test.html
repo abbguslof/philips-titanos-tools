@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Plain, unprotected test page for checking that WPE's frames reach the panel. -->
+<html><head><meta charset="utf-8"><title>panel test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b3d2e; color: #f4f1de; font-family: sans-serif; overflow: hidden; }
+  h1 { font-size: 96px; margin: 60px 80px 10px; }
+  p  { font-size: 44px; margin: 10px 80px; }
+  #clock { font-size: 160px; font-weight: bold; margin: 30px 80px; color: #ffd166; }
+  #bar { position: absolute; bottom: 120px; left: 0; width: 240px; height: 80px; background: #ef476f; animation: slide 4s linear infinite alternate; }
+  @keyframes slide { from { left: 0; } to { left: calc(100% - 240px); } }
+  .corner { position: absolute; width: 60px; height: 60px; background: #118ab2; }
+</style></head>
+<body>
+  <div class="corner" style="left:0;top:0"></div><div class="corner" style="right:0;top:0"></div>
+  <div class="corner" style="left:0;bottom:0"></div><div class="corner" style="right:0;bottom:0"></div>
+  <h1>WPE WebKit on the panel</h1>
+  <div id="clock">--:--:--</div>
+  <p id="info"></p>
+  <p id="fps"></p>
+  <div id="bar"></div>
+<script>
+  const clock = document.getElementById("clock"), info = document.getElementById("info"), fps = document.getElementById("fps");
+  info.textContent = "viewport " + innerWidth + " x " + innerHeight + ", devicePixelRatio " + devicePixelRatio;
+  setInterval(() => { clock.textContent = new Date().toTimeString().slice(0, 8); }, 250);
+  let frames = 0, last = performance.now();
+  function tick(now) {
+    frames++;
+    if (now - last >= 2000) {
+      const rate = (frames * 1000 / (now - last)).toFixed(1);
+      fps.textContent = "requestAnimationFrame: " + rate + " fps";
+      console.log("[PANEL] " + rate + " fps, viewport " + innerWidth + "x" + innerHeight);
+      frames = 0; last = now;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+</script>
+</body></html>

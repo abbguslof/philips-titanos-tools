@@ -1,0 +1,51 @@
+From: local TPN256E build
+Subject: [PATCH] MediaPlayerPrivateGStreamer: natural size from the hole-punch
+ sink's caps
+
+With a hole-punch sink no frame comes back to WebKit, so outside MSE (which
+takes the size from the initialization segment) the natural size stayed at the
+1280x720 placeholder: videoWidth/videoHeight were wrong for every file.
+
+A hole-punch sink that contains the decoder receives the stream's own caps,
+with width, height and pixel aspect ratio. Watch the sink pad's caps and use
+them.
+
+Checked on the TV: a 3840x2160 HEVC file reports 3840x2160 and a 640x480 file
+640x480 (both reported 1280x720 before).
+
+Applies on top of 0006, 0007, 0010 and 0011 (same file).
+---
+--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+@@ -3077,6 +3077,31 @@
+             player->videoSinkCapsChanged(videoSinkPad);
+         }), this);
+ 
++    // Local: a hole-punch sink never hands frames back, so the natural size stayed at the 1280x720
++    // placeholder for anything but MSE (which knows the size from the initialization segment).
++    // Take it from the caps that reach the sink instead; a sink that contains the decoder gets
++    // the stream's own caps, with width, height and pixel aspect ratio.
++    if (isHolePunchRequested()) {
++        if (auto holePunchSinkPad = adoptGRef(gst_element_get_static_pad(m_videoSink.get(), "sink"))) {
++            g_signal_connect(holePunchSinkPad.get(), "notify::caps", G_CALLBACK(+[](GstPad* pad, GParamSpec*, MediaPlayerPrivateGStreamer* player) {
++                auto caps = adoptGRef(gst_pad_get_current_caps(pad));
++                if (!caps)
++                    return;
++                auto size = getVideoResolutionFromCaps(caps.get());
++                if (!size || size->isEmpty())
++                    return;
++                RunLoop::main().dispatch([weakThis = WeakPtr { *player }, player, size = *size] {
++                    if (!weakThis || player->m_videoSize == size)
++                        return;
++                    GST_INFO_OBJECT(player->pipeline(), "Natural size from the hole-punch sink's caps: %.0fx%.0f", size.width(), size.height());
++                    player->m_videoSize = size;
++                    if (auto mediaPlayer = player->m_player.get())
++                        mediaPlayer->sizeChanged();
++                });
++            }), this);
++        }
++    }
++
+ #if USE(WESTEROS_SINK)
+     // Configure Westeros sink before it allocates resources.
+     if (m_videoSink)

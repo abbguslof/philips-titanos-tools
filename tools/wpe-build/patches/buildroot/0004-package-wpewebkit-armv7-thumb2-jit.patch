@@ -1,0 +1,25 @@
+From: WPE build recipe for TPN256E
+Subject: [PATCH] package/wpewebkit: build JavaScriptCore JIT in Thumb-2 mode
+
+JavaScriptCore's ARMv7 JIT requires Thumb-2 instructions; Buildroot's
+default Cortex-A9 configuration compiles in ARM mode, which leaves
+ENABLE_JIT=OFF. Add -mthumb to WPEWebKit's C/C++ flags only, leaving the
+rest of the system in ARM mode (the two interwork at call boundaries).
+
+--- a/package/wpewebkit/wpewebkit.mk
++++ b/package/wpewebkit/wpewebkit.mk
+@@ -119,6 +119,14 @@ ifeq ($(BR2_ARM_CPU_ARMV5)$(BR2_ARM_CPU_ARMV6)$(BR2_MIPS_CPU_MIPS32R6)$(BR2_MIPS
+ WPEWEBKIT_CONF_OPTS += -DENABLE_JIT=OFF -DENABLE_C_LOOP=ON -DENABLE_SAMPLING_PROFILER=OFF
+ endif
+ 
++# TPN256E local change: JavaScriptCore only has a JIT for ARMv7 in Thumb-2 mode.
++# The rest of the system stays in ARM mode; the two interwork at call boundaries.
++ifeq ($(BR2_ARM_CPU_ARMV7A)$(BR2_ARM_INSTRUCTIONS_ARM),yy)
++WPEWEBKIT_CONF_OPTS += \
++	-DCMAKE_C_FLAGS="$(TARGET_CFLAGS) -mthumb" \
++	-DCMAKE_CXX_FLAGS="$(TARGET_CXXFLAGS) -mthumb"
++endif
++
+ # wpewebkit needs cmake >= 3.20 when building with the make backend, which is
+ # above our minimal version in
+ # support/dependencies/check-host-cmake.mk, so use the ninja backend:

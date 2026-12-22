@@ -66,6 +66,7 @@ nav:
       - Restore to stock: guides/restore-to-stock.md
       - Recovery gate: guides/recovery-gate.md
       - Firmware extraction: guides/firmware-extraction.md
+      - WPE WebKit Buildroot recipe: guides/wpe-webkit-buildroot.md
   - Research:
       - All research: research/index.md
       - 169.001 verification: research/35-tpn236e-169001-static-2026-11-15.md

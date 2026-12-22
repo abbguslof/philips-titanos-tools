@@ -1,0 +1,28 @@
+From: WPE build recipe for TPN256E
+Subject: [PATCH] package/gnutls: trust the firmware's CA bundle
+
+glib-networking's GnuTLS backend takes its trust anchors from GnuTLS's
+default trust store. Buildroot points that at the p11-kit trust module, or
+at the ca-certificates bundle; the WPE runtime tarball for the TV ships
+neither, so every certificate would be rejected. Use the Mozilla bundle
+the firmware keeps on its read-only partition instead.
+
+--- a/package/gnutls/gnutls.mk
++++ b/package/gnutls/gnutls.mk
+@@ -112,12 +112,10 @@ else
+ GNUTLS_CONF_OPTS += --without-libzstd
+ endif
+ 
+-# Provide a default CA cert location
+-ifeq ($(BR2_PACKAGE_P11_KIT),y)
+-GNUTLS_CONF_OPTS += --with-default-trust-store-pkcs11=pkcs11:model=p11-kit-trust
+-else ifeq ($(BR2_PACKAGE_CA_CERTIFICATES),y)
+-GNUTLS_CONF_OPTS += --with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt
+-endif
++# TPN256E: trust the CA bundle the firmware ships on its read-only partition.
++# The WPE runtime tarball carries neither a p11-kit trust module nor the
++# ca-certificates package.
++GNUTLS_CONF_OPTS += --with-default-trust-store-file=/mtd_apexe/board/bin/cacert.pem
+ 
+ ifeq ($(BR2_TOOLCHAIN_HAS_LIBATOMIC),y)
+ GNUTLS_LIBS += -latomic

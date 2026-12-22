@@ -1,0 +1,20 @@
+From: WPE build recipe for TPN256E
+Subject: [PATCH] CDMThunder: check the load failure message for null
+
+CDMInstanceSessionThunder::sessionFailure() calls the pending callbacks
+with a null message. loadSession's failure branch called isEmpty() on it,
+which crashes the WebProcess; a page reaches it with
+MediaKeySession.load() on a persistent-license session. WebKit main has
+the same check.
+
+--- a/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.cpp
+@@ -624,7 +624,7 @@
+             }
+         } else {
+             GST_ERROR("session %s not loaded", m_sessionID.utf8().data());
+-            if (responseMessage->isEmpty())
++            if (!responseMessage || responseMessage->isEmpty())
+                 callback(std::nullopt, std::nullopt, std::nullopt, SuccessValue::Failed, sessionLoadFailureFromThunder({ }));
+             else {
+                 auto responseData = responseMessage->extractData();

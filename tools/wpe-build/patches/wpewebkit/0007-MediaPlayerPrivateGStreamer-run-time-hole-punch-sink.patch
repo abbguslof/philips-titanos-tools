@@ -1,0 +1,149 @@
+Subject: [PATCH] MediaPlayerPrivateGStreamer: select the hole-punch video sink at run time
+
+Local patch for the TPN256E WPE runtime. Compiles the hole-punch paths in and uses them only
+when WEBKIT_GST_HOLEPUNCH_SINK names a video sink element; that sink receives the video
+rectangle through a string "rectangle" property ("x,y,width,height"), as westerossink does.
+Without the variable the normal GL video path is used.
+---
+diff -u -r a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp	2026-12-21 15:16:55.285520208 +0200
++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp	2026-12-21 15:16:55.309686092 +0200
+@@ -137,6 +137,17 @@
+ 
+ #if USE(GSTREAMER_HOLEPUNCH)
+ static const FloatSize s_holePunchDefaultFrameSize(1280, 720);
++
++static const char* holePunchSinkName()
++{
++    static const char* name = g_getenv("WEBKIT_GST_HOLEPUNCH_SINK");
++    return name && *name ? name : nullptr;
++}
++
++bool MediaPlayerPrivateGStreamer::isHolePunchRequested()
++{
++    return holePunchSinkName();
++}
+ #endif
+ 
+ MediaPlayerPrivateGStreamer::MediaPlayerPrivateGStreamer(MediaPlayer* player)
+@@ -1649,7 +1660,8 @@
+     // When using the holepuch we may not be able to get the video frames size, so we can't use
+     // it. But we need to report some non empty naturalSize for the player's GraphicsLayer
+     // to be properly created.
+-    return s_holePunchDefaultFrameSize;
++    if (isHolePunchRequested())
++        return s_holePunchDefaultFrameSize;
+ #endif
+ 
+     return m_videoSize;
+@@ -3015,13 +3027,13 @@
+     if (!player->isVideoPlayer())
+         return;
+ 
+-#if !USE(GSTREAMER_HOLEPUNCH)
+-    GRefPtr<GstPad> videoSinkPad = adoptGRef(gst_element_get_static_pad(m_videoSink.get(), "sink"));
++    GRefPtr<GstPad> videoSinkPad;
++    if (!isHolePunchRequested())
++        videoSinkPad = adoptGRef(gst_element_get_static_pad(m_videoSink.get(), "sink"));
+     if (videoSinkPad)
+         g_signal_connect(videoSinkPad.get(), "notify::caps", G_CALLBACK(+[](GstPad* videoSinkPad, GParamSpec*, MediaPlayerPrivateGStreamer* player) {
+             player->videoSinkCapsChanged(videoSinkPad);
+         }), this);
+-#endif
+ 
+ #if USE(WESTEROS_SINK)
+     // Configure Westeros sink before it allocates resources.
+@@ -3229,7 +3241,8 @@
+ void MediaPlayerPrivateGStreamer::swapBuffersIfNeeded()
+ {
+ #if USE(GSTREAMER_HOLEPUNCH)
+-    pushNextHolePunchBuffer();
++    if (isHolePunchRequested())
++        pushNextHolePunchBuffer();
+ #endif
+ }
+ #else
+@@ -3241,7 +3254,8 @@
+ void MediaPlayerPrivateGStreamer::swapBuffersIfNeeded()
+ {
+ #if USE(GSTREAMER_HOLEPUNCH)
+-    pushNextHolePunchBuffer();
++    if (isHolePunchRequested())
++        pushNextHolePunchBuffer();
+ #endif
+ }
+ #endif
+@@ -4036,14 +4050,12 @@
+     if (!videoSink)
+         return;
+ 
+-#if USE(WESTEROS_SINK) || USE(WPEWEBKIT_PLATFORM_BCM_NEXUS)
+-    // Valid for brcmvideosink and westerossink.
+-    GUniquePtr<gchar> rectString(g_strdup_printf("%d,%d,%d,%d", rect.x(), rect.y(), rect.width(), rect.height()));
+-    g_object_set(videoSink, "rectangle", rectString.get(), nullptr);
+-    return;
+-#endif
+-
+-    UNUSED_PARAM(rect);
++    // Same convention as brcmvideosink and westerossink: any sink with a string "rectangle"
++    // property gets "x,y,width,height" in view coordinates.
++    if (gstObjectHasProperty(videoSink, "rectangle")) {
++        GUniquePtr<gchar> rectString(g_strdup_printf("%d,%d,%d,%d", rect.x(), rect.y(), rect.width(), rect.height()));
++        g_object_set(videoSink, "rectangle", rectString.get(), nullptr);
++    }
+ }
+ 
+ class GStreamerHolePunchClient : public TextureMapperPlatformLayerBuffer::HolePunchClient {
+@@ -4079,6 +4091,11 @@
+     return nullptr;
+ #endif
+ 
++    if (const char* name = holePunchSinkName()) {
++        if (GstElement* videoSink = makeGStreamerElement(name, nullptr))
++            return videoSink;
++        GST_WARNING("WEBKIT_GST_HOLEPUNCH_SINK names %s, which could not be created", name);
++    }
+     return makeGStreamerElement("fakevideosink", nullptr);
+ }
+ 
+@@ -4140,9 +4157,11 @@
+     }
+ 
+ #if USE(GSTREAMER_HOLEPUNCH)
+-    m_videoSink = createHolePunchVideoSink();
+-    pushNextHolePunchBuffer();
+-    return m_videoSink.get();
++    if (isHolePunchRequested()) {
++        m_videoSink = createHolePunchVideoSink();
++        pushNextHolePunchBuffer();
++        return m_videoSink.get();
++    }
+ #endif
+ 
+ #if USE(TEXTURE_MAPPER_DMABUF)
+diff -u -r a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h
+--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h	2026-12-21 15:16:55.288520453 +0200
++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.h	2026-12-21 15:16:55.308877178 +0200
+@@ -24,6 +24,11 @@
+ 
+ #pragma once
+ 
++// TPN256E local change: the hole-punch code paths are always compiled in and are selected at run
++// time with the WEBKIT_GST_HOLEPUNCH_SINK environment variable (name of the video sink element).
++#undef USE_GSTREAMER_HOLEPUNCH
++#define USE_GSTREAMER_HOLEPUNCH 1
++
+ #if ENABLE(VIDEO) && USE(GSTREAMER)
+ 
+ #include "AbortableTaskQueue.h"
+@@ -267,7 +272,9 @@
+ #if USE(GSTREAMER_HOLEPUNCH)
+     GstElement* createHolePunchVideoSink();
+     void pushNextHolePunchBuffer();
+-    bool shouldIgnoreIntrinsicSize() final { return true; }
++    bool shouldIgnoreIntrinsicSize() final { return isHolePunchRequested(); }
++    // TPN256E: hole punching is chosen at run time, see WEBKIT_GST_HOLEPUNCH_SINK.
++    static bool isHolePunchRequested();
+ #endif
+ 
+ #if USE(TEXTURE_MAPPER_DMABUF)

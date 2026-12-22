@@ -1,0 +1,74 @@
+From: WPE build recipe for TPN256E
+Subject: [PATCH] CDMThunder: close the OpenCDM session with its owner
+
+A CDMInstanceSessionThunder only closed its OpenCDM session in
+closeSession(). If the object is destroyed without that call, the OpenCDM
+session lives on for as long as a key handle holds its box, and its
+callbacks still carry a raw pointer to the destroyed object. Run the body
+of closeSession() from the destructor as well.
+
+--- a/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.cpp
+@@ -311,6 +311,26 @@
+     };
+ }
+ 
++CDMInstanceSessionThunder::~CDMInstanceSessionThunder()
++{
++    // The OpenCDM session outlives this object for as long as a key handle holds its box, and its
++    // callbacks carry a raw pointer to this object. Close it here so that none is raised afterwards.
++    closeThunderSession();
++}
++
++void CDMInstanceSessionThunder::closeThunderSession()
++{
++    if (!m_session || m_sessionID.isEmpty())
++        return;
++
++    opencdm_session_close(m_session->get());
++    m_session = BoxPtr<OpenCDMSession>();
++    if (auto instance = cdmInstanceThunder()) {
++        instance->unrefAllKeysFrom(m_keyStore);
++        m_keyStore.unrefAllKeys();
++    }
++}
++
+ RefPtr<CDMInstanceSession> CDMInstanceThunder::createSession()
+ {
+     RefPtr<CDMInstanceSessionThunder> newSession = adoptRef(new CDMInstanceSessionThunder(*this));
+@@ -642,16 +662,7 @@
+ {
+     ASSERT_UNUSED(sessionID, m_sessionID == sessionID);
+ 
+-    if (m_session && !m_sessionID.isEmpty()) {
+-        opencdm_session_close(m_session->get());
+-        m_session = BoxPtr<OpenCDMSession>();
+-        auto instance = cdmInstanceThunder();
+-        if (instance) {
+-            instance->unrefAllKeysFrom(m_keyStore);
+-            m_keyStore.unrefAllKeys();
+-        }
+-    }
+-
++    closeThunderSession();
+     callback();
+ }
+ 
+--- a/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.h
++++ b/Source/WebCore/platform/graphics/gstreamer/eme/CDMThunder.h
+@@ -125,6 +125,7 @@
+ class CDMInstanceSessionThunder final : public CDMInstanceSessionProxy {
+ public:
+     CDMInstanceSessionThunder(CDMInstanceThunder&);
++    ~CDMInstanceSessionThunder();
+ 
+     void requestLicense(LicenseType, const AtomString& initDataType, Ref<SharedBuffer>&& initData, LicenseCallback&&) final;
+     void updateLicense(const String&, LicenseType, Ref<SharedBuffer>&&, LicenseUpdateCallback&&) final;
+@@ -140,6 +141,7 @@
+ 
+ private:
+     CDMInstanceThunder* cdmInstanceThunder() const;
++    void closeThunderSession();
+ 
+     using Notification = void (CDMInstanceSessionThunder::*)(RefPtr<WebCore::SharedBuffer>&&);
+     using ChallengeGeneratedCallback = Function<void()>;

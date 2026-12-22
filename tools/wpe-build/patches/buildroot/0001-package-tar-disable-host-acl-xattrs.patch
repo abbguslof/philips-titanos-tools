@@ -1,0 +1,13 @@
+diff --git a/package/tar/tar.mk b/package/tar/tar.mk
+index dc17647b..99685856 100644
+--- a/package/tar/tar.mk
++++ b/package/tar/tar.mk
+@@ -45,7 +45,7 @@ define HOST_TAR_EXTRACT_CMDS
+ 	rmdir $(@D)/tar-$(HOST_TAR_VERSION)
+ endef
+ 
+-HOST_TAR_CONF_OPTS = --without-selinux
++HOST_TAR_CONF_OPTS = --without-selinux --without-posix-acls --without-xattrs
+ 
+ # we are built before ccache
+ HOST_TAR_CONF_ENV = \

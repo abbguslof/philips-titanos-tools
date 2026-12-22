@@ -1,0 +1,53 @@
+From: local TPN256E build
+Subject: [PATCH] WebKitAudioSink: use the WPEBackend-fdo audio extension only
+ with the WPEBackend-fdo backend
+
+wpe_audio_source_create() casts the renderer backend's interface data to
+WPEBackend-fdo's own WS::BaseBackend. With any other libwpe backend the web
+process then dereferences foreign memory and crashes as soon as a media element
+creates its audio sink (observed with libWPEBackend-titan: SIGSEGV in
+wl_display_get_fd(NULL) called from libWPEBackend-fdo).
+
+Ask libwpe which implementation library is loaded and skip the extension unless
+it is WPEBackend-fdo; the sink then falls back to the normal audio sink.
+
+Limit: a backend that is WPEBackend-fdo under another file name (for example
+through a libWPEBackend-default.so symlink) no longer gets the extension.
+---
+--- a/Source/WebCore/platform/graphics/gstreamer/WebKitAudioSinkGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/WebKitAudioSinkGStreamer.cpp
+@@ -33,6 +33,7 @@
+ #include "PlatformDisplay.h"
+ #include "PlatformDisplayLibWPE.h"
+ #include <wpe/extensions/audio.h>
++#include <wpe/wpe.h>
+ #endif
+ 
+ using namespace WebCore;
+@@ -142,12 +143,25 @@
+ }
+ #endif
+ 
++#if PLATFORM(WPE) && USE(WPEBACKEND_FDO_AUDIO_EXTENSION)
++// wpe_audio_source_create() casts the renderer backend's data to WPEBackend-fdo's own type, so it
++// can only be called when the loaded libwpe backend is WPEBackend-fdo.
++static bool isFdoBackendLoaded()
++{
++    static const bool isFdo = [] {
++        const char* name = wpe_loader_get_loaded_implementation_library_name();
++        return name && strstr(name, "WPEBackend-fdo");
++    }();
++    return isFdo;
++}
++#endif
++
+ static bool webKitAudioSinkConfigure(WebKitAudioSink* sink)
+ {
+ #if PLATFORM(WPE) && USE(WPEBACKEND_FDO_AUDIO_EXTENSION)
+     sink->priv->sourceState = GST_STATE_NULL;
+     auto& sharedDisplay = PlatformDisplay::sharedDisplay();
+-    if (is<PlatformDisplayLibWPE>(sharedDisplay)) {
++    if (is<PlatformDisplayLibWPE>(sharedDisplay) && isFdoBackendLoaded()) {
+         sink->priv->wpeAudioSource.reset(wpe_audio_source_create(downcast<PlatformDisplayLibWPE>(sharedDisplay).backend()));
+         if (wpe_audio_source_has_receiver(sink->priv->wpeAudioSource.get())) {
+             sink->priv->volumeElement = makeGStreamerElement("volume", nullptr);

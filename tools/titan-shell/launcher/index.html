@@ -1,21 +1,43 @@
 <!doctype html>
-<!-- The TV's home page. Plain on purpose: no animation, no pictures, nothing loaded from the network. -->
+<!-- The TV's home page. Nothing slides and nothing is loaded from the network, so a key press costs one small repaint. -->
 <html lang="en"><head><meta charset="utf-8"><title>Home</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #101418; color: #e8e8e8; font: 32px sans-serif; overflow: hidden; }
-  header { display: flex; justify-content: space-between; align-items: baseline; padding: 44px 80px 0; }
-  h1 { font-size: 56px; margin: 0; font-weight: normal; }
-  #clock { font-size: 56px; }
-  #view { position: absolute; left: 80px; right: 80px; top: 150px; bottom: 100px; overflow: hidden; }
-  h2 { font-size: 28px; font-weight: normal; color: #9aa4ae; margin: 26px 0 14px; }
-  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; }
-  .tile { height: 118px; padding: 0 24px; box-sizing: border-box; border: 5px solid #232a31; border-radius: 12px; background: #232a31;
-          display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
-  .tile b { font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile small { color: #9aa4ae; font-size: 22px; min-height: 26px; }
-  .tile.on { border-color: #ffb020; background: #333c45; }
-  .list .tile { height: 57px; margin-bottom: 6px; flex-direction: row; justify-content: space-between; align-items: center; width: 1100px; }
-  #hint { position: absolute; left: 80px; right: 80px; bottom: 34px; color: #9aa4ae; font-size: 26px; white-space: nowrap; overflow: hidden; }
+  @font-face { font-family: Outfit; src: url(outfit.ttf); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; color: #fff; font: 400 30px Outfit, sans-serif; }
+  body > div, body > header { position: absolute; }
+  #glow { left: 0; top: 0; width: 1280px; height: 900px; contain: strict; }
+  header { left: 116px; right: 116px; top: 54px; height: 150px; }
+  header > * { position: absolute; }
+  #greet { left: 6px; top: 0; font-size: 24px; letter-spacing: 4px; color: #8c8c8c; }
+  #clock { left: 0; top: 36px; font-size: 100px; font-weight: 300; line-height: 110px; }
+  #date { left: 300px; top: 88px; padding-left: 34px; border-left: 2px solid #444; font-size: 28px; letter-spacing: 3px; line-height: 48px; color: #a8a8a8; }
+  .pill { top: 62px; height: 84px; padding: 0 40px; border: 2px solid #4a4a4c; border-radius: 42px; background: #232325; line-height: 80px; }
+  .pill.on { background: #f5f5f5; border-color: #f5f5f5; color: #000; }
+  #p0 { right: 236px; } #p1 { right: 0; }
+  #name { left: 138px; top: 580px; width: 1600px; height: 96px; font-size: 72px; font-weight: 300; line-height: 96px; white-space: nowrap; overflow: hidden; }
+  #name.high { top: 270px; }
+  #clip { left: 0; top: 220px; width: 1920px; height: 804px; overflow: hidden; }
+  #rows { position: absolute; left: 0; top: 0; width: 1920px; height: 804px; }
+  .row { position: absolute; left: 0; top: 0; width: 1920px; height: 117px; }
+  #dock { position: absolute; left: 116px; top: -22px; width: 1688px; height: 161px; border: 2px solid #2a2a2c; border-radius: 40px; background: #141416; }
+  .tile { position: absolute; width: 208px; height: 117px; border-radius: 22px; display: flex; align-items: center; justify-content: center; padding: 0 12px;
+          text-align: center; font-size: 23px; font-weight: 500; line-height: 27px; overflow: hidden; background-position: center; background-size: auto 100%; background-repeat: no-repeat; }
+  .tile.had::after { content: ""; position: absolute; right: 12px; top: 12px; width: 12px; height: 12px; border-radius: 6px; background: #34d058; }
+  #lens { left: 0; top: 0; width: 208px; height: 170px; }
+  #lens .tile { transform: scale(1.1); box-shadow: 0 0 0 4px #141416, 0 0 0 8px #fff; }
+  #under { position: absolute; left: -16px; width: 240px; top: 133px; text-align: center; font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #panel { right: 116px; top: 216px; width: 820px; height: 800px; padding: 12px; border: 2px solid #3a3a3c; border-radius: 44px; background: #1c1c1e; overflow: hidden; }
+  #list { position: relative; }
+  .set { height: 77px; padding: 0 32px; border-radius: 32px; display: flex; justify-content: space-between; align-items: center; }
+  .set span { color: #a0a0a4; }
+  .set.on { background: #f5f5f5; color: #000; } .set.on span { color: #333; }
+  #hint { left: 138px; bottom: 8px; width: 1600px; height: 40px; font-size: 26px; line-height: 40px; color: #8c8c8c; white-space: nowrap; overflow: hidden; }
+  [hidden] { display: none !important; }
 </style></head>
-<body><header><h1 id="title">Home</h1><div id="clock"></div></header><div id="view"></div><div id="hint"></div>
-<script src="apps.js"></script><script src="launcher.js"></script></body></html>
+<body><div id="glow"></div>
+<header><div id="greet"></div><div id="clock"></div><div id="date"></div><div id="p0" class="pill">Add apps</div><div id="p1" class="pill">Settings</div></header>
+<div id="name"></div><div id="clip"><div id="rows"><div id="dock"></div></div></div>
+<div id="lens"><div class="tile"></div><div id="under"></div></div>
+<div id="panel" hidden><div id="list"></div></div><div id="hint"></div>
+<script src="apps.js"></script><script src="icons.js"></script><script src="launcher.js"></script></body></html>

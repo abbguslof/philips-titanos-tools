@@ -1,9 +1,9 @@
 /* open_cdm.h — OpenCDM / Thunder C API expected by WPE WebKit 2.42.5.
  *
- * Shim for TPN256E: WPE WebKit ENABLE_ENCRYPTED_MEDIA + ENABLE_THUNDER build
- * expects a libThunder.so that exports these symbols. The real Thunder stack
- * is not present on this TV; this shim forwards opencdm_* calls to the stock
- * Widevine CE CDM 16.3/16.4 TA via the M1-proven recipe.
+ * Shim for TPN256E: WPE WebKit ENABLE_ENCRYPTED_MEDIA + ENABLE_THUNDER builds
+ * link against an OpenCDM library that exports these symbols (here
+ * libocdm.so.0). The TV has no Thunder stack; this shim forwards opencdm_*
+ * calls to the stock Widevine CE CDM 16.3/16.4.
  *
  * Minimum surface derived from WPE 2.42.5 source: CDMThunder.{h,cpp},
  * CDMProxyThunder.{h,cpp}, WebKitThunderDecryptorGStreamer.cpp,

@@ -12,9 +12,9 @@ tools/wpe-build/wpe-2.52/build.sh ~/wpe-2.52 [/path/to/opencdm-shim]
 The script clones Buildroot, applies the patch, sets the flags its host tools
 need with a recent GCC and CMake, and builds with 16 jobs (`JOBS=`). The
 result is `~/wpe-2.52/out/target`. The second argument is the OpenCDM shim
-(PR #33, `tools/opencdm-shim`) and turns on Widevine; without it the engine is
-built without encrypted media. `WPE_PATCH_DIR` may name a folder with further
-WebKit patches of your own.
+(`tools/opencdm-shim`) and turns on Widevine; without it the engine builds
+without encrypted media. `WPE_PATCH_DIR` may name a folder with further WebKit
+patches of your own.
 
 | WebKit patch | Why |
 |---|---|

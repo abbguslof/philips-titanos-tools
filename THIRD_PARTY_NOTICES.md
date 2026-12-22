@@ -31,6 +31,21 @@ observations. Before redistributing it further, check the licenses of the
 upstream lists you use; this repository does not claim ownership of the domain
 data.
 
+## Outfit font
+
+`tools/titan-shell/launcher/outfit.ttf` is the Outfit typeface from
+<https://github.com/Outfitio/Outfit-Fonts>, Copyright 2021 The Outfit Project
+Authors, licensed under the SIL Open Font License 1.1. The licence text ships
+beside it as `tools/titan-shell/launcher/outfit-OFL.txt`.
+
+## Buildroot and WPE WebKit patches
+
+`tools/wpe-build/` contains build scripts and patch files for Buildroot
+2023.02.11, WPE WebKit 2.42.5, and WPE WebKit 2.52.6. The patches modify
+third-party source during the build. Buildroot and WPE WebKit keep their own
+licences; this repository ships no compiled runtime or vendor firmware. Check
+the upstream licences before redistributing a built runtime.
+
 ## Vendor firmware and device dumps
 
 Philips/TP Vision firmware, extracted SquashFS images, channel-map databases,

@@ -26,8 +26,8 @@ Files:
 - `br-wpe-armhf.config` — verified multimedia + GStreamer GL defconfig
   (includes FFmpeg NEON and GStreamer H.264/audio parsers for the TV video path).
 - `br-wpe-armhf-gdb.config` — same plus target `gdb`/`gdbserver` 11.2.
-- `stage-opencdm-shim.sh` — stage OpenCDM headers/`libThunder.so`/`libocdm.so` symlink
-  into Buildroot sysroot/target for `ENABLE_THUNDER=ON`.
+- `stage-opencdm-shim.sh` — stage the OpenCDM headers and `libocdm.so.0` into the
+  Buildroot sysroot and target for `ENABLE_THUNDER=ON`.
 - `patches/buildroot/` — `package/tar/tar.mk` host ACL/xattr fix,
   `package/wpewebkit/wpewebkit.mk` EME/Thunder and ARMv7 Thumb-2 JIT patches, and
   `package/gnutls/gnutls.mk` trust-store patch.

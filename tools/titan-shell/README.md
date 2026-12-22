@@ -4,15 +4,15 @@ A small launcher (`titan-render`) that runs WPE WebKit 2.42.5 on the TV next to
 the stock software, plus the pieces that put hardware-decoded video on the
 TV's video plane behind the page.
 
-Status (2026-12-21): VERIFIED on a 50PUS7810/12 (TPN256E, Novatek NT72690,
+Status (2026-12-22): **REPORTED** on a 50PUS7810/12 (TPN256E, Novatek NT72690,
 firmware V056.010.035.001). This is a research harness, not a product: it runs
 beside the stock browser, which still hosts the TV's own menus. Its home screen
 is a web page of your own (see "Home page").
 
-It needs a WPE runtime: 2.42.5 from `tools/wpe-build` (branch `tpn256e-wpe-buildroot`,
-WebKit patches 0006-0012) or 2.52.6 from `tools/wpe-build/wpe-2.52`, and, for Widevine, the OpenCDM shim from
-`tools/opencdm-shim` (branch `tpn256e-opencdm-shim-m4`). The page backend for
-direct rendering is in `tools/wpebackend-titan`.
+It needs a WPE runtime: 2.42.5 from `tools/wpe-build` (WebKit patches 0006-0012)
+or 2.52.6 from `tools/wpe-build/wpe-2.52`, and, for Widevine, the OpenCDM shim
+from `tools/opencdm-shim`. The page backend for direct rendering is in
+`tools/wpebackend-titan`.
 
 ## What was verified
 
@@ -57,7 +57,10 @@ of a hang for an unsupported stream.
 
 The home screen is a web page on the TV (`URL=` in the slot's `demo1.conf`).
 `docs/guides/custom-launcher.md` describes how to make and install one, and the
-messages between the page and `titan-render`; `example-home/` is a small example.
+messages between the page and `titan-render`. `example-home/` is a small
+example, and `launcher/` is a full proof-of-concept home screen with an app
+catalogue and TV settings. For a ready-made local home, phone remote, and Apple
+Home, see [FreeTitan](https://github.com/abbguslof/freetitan).
 
 If a page's web process dies the shell goes back to the home page; a second
 death within a minute ends the shell. 720p web apps are zoomed by 1.5.
@@ -84,8 +87,9 @@ token, a file made on the TV.
 |---|---|
 | `titan-shell-render.c`, `present.c`, `present.h` | the launcher `titan-render`; `present.c` is the older path that shows WPEBackend-fdo frames in a window of its own |
 | `example-home/` | a small home page to start your own launcher from |
+| `launcher/` | a proof-of-concept home page: app tiles, the app catalogue, and TV settings |
 | `settings.c`, `settings.h`, `settings-test.c` | the listener for TV settings, and a PC program to test it with |
-| `titan-shell.c`, `wpe-smoke.c`, `egl-shim.c`, `mali-egl-probe.c`, `setns-wrap.c` | the first bring-up harness and its probes (research note 67) |
+| `titan-shell.c`, `wpe-smoke.c`, `egl-shim.c`, `mali-egl-probe.c`, `setns-wrap.c` | the first bring-up harness and its probes ([research note 70](../../docs/research/70-wpe-webkit-m3-bringup-and-activity-state-bits-2026-12-21.md)) |
 | `namapps.c`, `namapps.h` | asks the TV's app manager for an app's state and to switch an app on, for the home page's app tiles |
 | `phi-host/` | page-side code that gives the TV's own UI page the host functions it expects (key constants, platform message channel, helper functions, speech stub), its tests, and a probe page |
 | `runtime/share/mime/globs2` | a minimal file-type table for the runtime (`XDG_DATA_DIRS`): without one WebKit cannot open local HTML files |

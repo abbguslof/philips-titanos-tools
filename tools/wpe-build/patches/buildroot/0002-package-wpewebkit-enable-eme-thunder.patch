@@ -2,7 +2,7 @@ From: WPE build recipe for TPN256E
 Subject: [PATCH] package/wpewebkit: enable EME through the OpenCDM/Thunder shim
 
 The TV has no Thunder framework; this build links WPE's CDMThunder backend
-against the small libThunder.so OpenCDM shim staged in the Buildroot sysroot.
+against the small libocdm.so OpenCDM shim staged in the Buildroot sysroot.
 
 --- a/package/wpewebkit/wpewebkit.mk
 +++ b/package/wpewebkit/wpewebkit.mk

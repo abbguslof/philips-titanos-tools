@@ -68,4 +68,4 @@ sha256sum \
   "$TARGET/usr/libexec/wpe-webkit-1.0/WPENetworkProcess" \
   "$TARGET/usr/lib/libwpe-1.0.so.1.8.0" \
   "$TARGET/usr/lib/libWPEBackend-fdo-1.0.so.1.9.4" \
-  "$TARGET/usr/lib/libThunder.so.1.0.0" 2>/dev/null || true
+  "$TARGET/usr/lib/libocdm.so.0.1.0" 2>/dev/null || true

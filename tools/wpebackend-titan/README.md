@@ -5,7 +5,7 @@ stock Weston, the way the stock TitanOS browser does. There is no fdo nested
 compositor, no EGLImage export, and no second GL pass and window in the UI
 process.
 
-Status (2026-12-21): VERIFIED on a 50PUS7810/12 (TPN256E, firmware V056.010.035.001). The host tests pass, and it has run on the TV, first hidden under the stock UI and then on the panel.
+Status (2026-12-21): **REPORTED** on a 50PUS7810/12 (TPN256E, firmware V056.010.035.001; not independently reproduced by this repo's maintainer). The host tests pass, and it has run on the TV, first hidden under the stock UI and then on the panel.
 
 - **Setup:** hidden at order 1, muted, `tools/titan-shell/test-pages/panel-test.html` at 1920×1080. On the panel at order 7 the same page ran at 55–59 fps.
 - **Frame rate:** 55–60 fps, paint+swap 12–13 ms on average and about 30 ms at most. The fdo + `present.c` path measured 27.5 fps in the same session.
@@ -100,7 +100,7 @@ What to look for in the log:
 
 ## Found on the TV
 
-- **Audio crash.** WebKit's `WebKitAudioSinkGStreamer` (`USE_WPEBACKEND_FDO_AUDIO_EXTENSION`) calls fdo's `wpe_audio_source_create()`, which casts the renderer backend's data to fdo's own type. With this backend the web process crashed when a media element started. WebKit patch `tools/wpe-build/patches/wpewebkit/0008-… (tpn256e-wpe-buildroot branch)` uses the extension only when fdo is the loaded backend. Nothing the backend returns could make the cast valid.
+- **Audio crash.** WebKit's `WebKitAudioSinkGStreamer` (`USE_WPEBACKEND_FDO_AUDIO_EXTENSION`) calls fdo's `wpe_audio_source_create()`, which casts the renderer backend's data to fdo's own type. With this backend the web process crashed when a media element started. WebKit patch `tools/wpe-build/patches/wpewebkit/0008-WebKitAudioSink-fdo-audio-extension-only-with-the-fdo-backend.patch` uses the extension only when fdo is the loaded backend. Nothing the backend returns could make the cast valid.
 - **Stale window after a process swap.** WebKit keeps the previous page's web process, and libmali's window with it, at the same order. WebKit patch `0009-…` adds `WEBKIT_PROCESS_SWAP_ON_NAVIGATION=0`, which the harness sets in direct mode unless `TITAN_RENDER_PSON=1`.
   - Fixing it in the backend means owning the `wl_surface`: a real `wl_egl_window` plus our own `xdg_toplevel`. Then a stale page can be hidden, and the link that rendered last counts as the current page.
   - Owning the surface would also give the backend a seat for input.
@@ -109,7 +109,7 @@ What to look for in the log:
 
 ## Remote control (`input/`) and the Home button (`phi-hook/`)
 
-VERIFIED on the same TV (2026-12-21). Keys on this TV never go through Wayland or evdev: `/proc/bus/input/devices` is empty and Weston runs without input. `framework-daemon` reads the IR receiver, and its app manager (`appmgr`) hands each key to the TV's own UI or to the foreground app.
+REPORTED on the same TV (2026-12-21). Keys on this TV never go through Wayland or evdev: `/proc/bus/input/devices` is empty and Weston runs without input. `framework-daemon` reads the IR receiver, and its app manager (`appmgr`) hands each key to the TV's own UI or to the foreground app.
 
 - **`input/namkeys.c`:** receives keys the way the TV's `IPCKEY` apps do. It registers with appmgr through the firmware's `libnam.so`; while the app is in the foreground every key arrives as a DirectFB window event, and state changes (foreground, background, kill) arrive the same way.
 - **`input/titan-keymap.c`:** maps the remote's key symbols to libwpe keysyms.

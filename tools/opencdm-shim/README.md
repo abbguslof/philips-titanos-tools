@@ -76,6 +76,7 @@ sessions only), a real service's licence policy.
 ## Build
 
 ```sh
+# First build the WPE 2.42.5 toolchain with tools/wpe-build/build-wpe.sh.
 BR=/path/to/buildroot-2023.02 ./build.sh
 ```
 
@@ -256,9 +257,12 @@ could leave the directory is refused.
 
 ## Limits and open work
 
-- **WPE's own Thunder glue** has two robustness defects that the shim
-  cannot work around (found in review; tracked separately). Until WPE is
-  patched, do not rely on persistent sessions.
+- **WPE's own Thunder glue** has two robustness defects the shim cannot work
+  around: a null failure message in `MediaKeySession.load()` and a session
+  left open when its owner is destroyed. The WPE 2.42.5 recipe patches both
+  (`tools/wpe-build/patches/wpewebkit/0004-*` and `0005-*`); the 2.52.6
+  recipe carries the session-lifetime fix. Use a patched runtime before
+  relying on persistent sessions.
 
 - **Privacy mode is off.** The CDM is created without it, so the client
   identification in licence requests is not encrypted to the licence

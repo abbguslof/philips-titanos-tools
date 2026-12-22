@@ -1,11 +1,11 @@
 #!/bin/sh
 # Cross-compile libocdm.so for TPN256E (armhf, glibc 2.36, Buildroot 2023.02.11
-# toolchain). The SONAME is libocdm.so.0 — that's the library name WPE
-# WebKit's FindThunder.cmake searches for ("NAMES ocdm"). The pkg-config
-# module is still "thunder" per WPE's pkg_check_modules call.
+# toolchain). The SONAME is libocdm.so.0; WPE WebKit's FindThunder.cmake
+# searches for a library named "ocdm". The pkg-config module is "thunder".
+# Usage: BR=/path/to/buildroot-2023.02 ./build.sh
 set -eu
 
-BR=${BR:-/home/teemu/sorsa/telkkari/wpe-build/buildroot-2023.02}
+BR=${BR:?set BR to the Buildroot 2023.02 tree}
 HOSTBIN=$BR/output/host/bin
 SYSROOT=$BR/output/host/arm-buildroot-linux-gnueabihf/sysroot
 CXX=$HOSTBIN/arm-buildroot-linux-gnueabihf-g++
@@ -22,9 +22,8 @@ echo "CFLG = $CFLAGS"
 echo "LIBS = $LIBS"
 
 ## WPE WebKit's Source/cmake/FindThunder.cmake looks for a library named
-## `ocdm`, not `thunder` — the `thunder` identifier is the pkg-config
-## module name only (the Thunder framework/service name). The actual
-## OpenCDM shared object's ELF SONAME must be `libocdm.so.0`.
+## `ocdm`. The `thunder` identifier is only the pkg-config module name.
+## The OpenCDM shared object's ELF SONAME is `libocdm.so.0`.
 $CXX -O2 -Wall -Wextra -std=c++17 -fPIC \
     -Wl,--version-script=libThunder.ver \
     -shared -o libocdm.so.0.1.0 \

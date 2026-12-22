@@ -64,6 +64,8 @@ log under `evidence/`.
 python3 -m unittest discover tests
 python3 -m compileall -q tools tests
 sh -n payloads/autoroot.sh payloads/persist_root.sh payloads/browser_wrap.sh payloads/nbrowser_wrap.sh
+sh -n tools/opencdm-shim/build.sh tools/wpe-build/wpe-2.52/build.sh tools/titan-shell/tools/*.sh
+bash -n tools/wpe-build/build-wpe.sh tools/wpe-build/package-runtime.sh tools/wpe-build/stage-opencdm-shim.sh
 ```
 
 ## Pull requests

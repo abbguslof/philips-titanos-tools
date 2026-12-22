@@ -62,22 +62,6 @@ It is built for owners, repair techs, and reverse engineers who want to inspect 
 | A WPE WebKit launcher harness: `titan-render`, a page backend, OpenCDM over the stock Widevine CDM, and example home pages. | A finished launcher product. The toolkit provides the building blocks; [FreeTitan](https://github.com/abbguslof/freetitan) provides the local home, remote, and setup. |
 | A physical-access path: USB stick + cold boot, with a documented restore. | A no-risk modification. Read the safety and restore notes first. |
 
-## Custom launcher and FreeTitan
-
-The toolkit includes the pieces for a custom home page on WPE WebKit: a Buildroot
-recipe, `titan-render`, a direct Wayland backend, remote input, TV settings, and
-the OpenCDM shim for Widevine. Start with [Make your own
-launcher](docs/guides/custom-launcher.md), or read the [WPE WebKit Buildroot
-recipe](docs/guides/wpe-webkit-buildroot.md).
-
-[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made product
-layer from the same maintainer. It runs a local home, first-run setup, phone
-remote, Apple Home, and app launchers without the cloud dashboard. It builds on
-this toolkit's root path and static BusyBox, and it stays a separate sister
-project. Use FreeTitan if you want a finished local home. Use this toolkit's
-launcher guide and examples if you want to build your own page or a different
-launcher.
-
 ## Model support
 
 I own and test on the Philips **55PUS8000/12** (`TPA256E` / `TPN256E`). The toolkit targets Titan OS on the Novatek NT72690 platform. Other models share some hooks and partitions, but firmware details and status differ.
@@ -288,6 +272,22 @@ Hardware claims link to redacted logs, hashes, or short captures under [`evidenc
 - **No real device data.** Serials, MACs, SSIDs, PINs, pairing credentials, and raw captures are redacted or excluded. See [evidence/README.md](evidence/README.md).
 
 This project is independent research and is not affiliated with or endorsed by Philips, TP Vision, Novatek, or WhaleTV. Trademarks remain the property of their owners. Original code and documentation are MIT licensed. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Custom launcher and FreeTitan
+
+The toolkit includes the pieces for a custom home page on WPE WebKit: a Buildroot
+recipe, `titan-render`, a direct Wayland backend, remote input, TV settings, and
+the OpenCDM shim for Widevine. Start with [Make your own
+launcher](docs/guides/custom-launcher.md), or read the [WPE WebKit Buildroot
+recipe](docs/guides/wpe-webkit-buildroot.md).
+
+[FreeTitan](https://github.com/abbguslof/freetitan) is the ready-made product
+layer from the same maintainer. It runs a local home, first-run setup, phone
+remote, Apple Home, and app launchers without the cloud dashboard. It builds on
+this toolkit's root path and static BusyBox, and it stays a separate sister
+project. Use FreeTitan if you want a finished local home. Use this toolkit's
+launcher guide and examples if you want to build your own page or a different
+launcher.
 
 ## Tests
 

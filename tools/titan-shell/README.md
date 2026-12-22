@@ -7,10 +7,10 @@ TV's video plane behind the page.
 Status (2026-12-21): VERIFIED on a 50PUS7810/12 (TPN256E, Novatek NT72690,
 firmware V056.010.035.001). This is a research harness, not a product: it runs
 beside the stock browser, which still hosts the TV's own menus. Its home screen
-is a page of its own, `launcher/` (see "Launcher page").
+is a web page of your own (see "Home page").
 
-It needs the WPE runtime from `tools/wpe-build` (branch `tpn256e-wpe-buildroot`,
-WebKit patches 0006-0012) and, for Widevine, the OpenCDM shim from
+It needs a WPE runtime: 2.42.5 from `tools/wpe-build` (branch `tpn256e-wpe-buildroot`,
+WebKit patches 0006-0012) or 2.52.6 from `tools/wpe-build/wpe-2.52`, and, for Widevine, the OpenCDM shim from
 `tools/opencdm-shim` (branch `tpn256e-opencdm-shim-m4`). The page backend for
 direct rendering is in `tools/wpebackend-titan`.
 
@@ -53,49 +53,38 @@ OPEN: the TV's own UI page with its back end and the
 remote, secure (L1) decode path, HDR signalling, Dolby audio, an error instead
 of a hang for an unsupported stream.
 
-### Launcher page (2026-12-22)
+### Home page (2026-12-22)
 
-`launcher/` is a plain page without animation, stored on the TV and opened as a
-`file://` address (`URL=` in the slot's `demo1.conf`). It has a row of the user's
-apps, a list of the Titan OS catalogue to add apps from (channel up/down jumps
-between letters), and a page of TV settings. "Adding" an app only puts it in the
-row (localStorage). Web apps open in this engine; Netflix, YouTube, Prime Video
-and Disney+ are switched on through the app manager. `launcher/apps.js` is
-generated: `launcher/make-apps.py titan-catalog.json > launcher/apps.js`.
+The home screen is a web page on the TV (`URL=` in the slot's `demo1.conf`).
+`docs/guides/custom-launcher.md` describes how to make and install one, and the
+messages between the page and `titan-render`; `example-home/` is a small example.
 
-The page talks to `titan-render` through
-`window.webkit.messageHandlers.titan.postMessage`, which listens only while the
-home page itself is loaded: `apps?`, `launch:<app>`, `open:720p:<url>`,
-`open:1080p:<url>`, `ready`, `set:<name>:<value>` (`set:get:0` reads all). 720p
-apps are zoomed by 1.5. If a page's web process dies the shell goes back to the
-home page; a second death within a minute ends the shell.
+If a page's web process dies the shell goes back to the home page; a second
+death within a minute ends the shell. 720p web apps are zoomed by 1.5.
 
 TV settings go through the TV's own UI page: `titan-render` (`settings.c`)
 listens on 127.0.0.1:28471 and `titan-settings.js` in that page
 (`tools/wpebackend-titan/phi-hook`) fetches one command at a time, calls the
 page's own function for it and sends the values back. Both sides need the same
-token, a file made on the TV; installing it is described in
-`tools/wpebackend-titan/README.md`.
+token, a file made on the TV.
 
 | Item | Result |
 |---|---|
-| Launcher on the TV, hidden | loads, moves (40 steps in 44 ms), adds an app, opens it; added apps survive a restart |
+| Home page, app start, settings and channel keys on the TV | used with the remote by the TV's owner on 2026-12-22: works |
 | Reading the settings on the TV | 133-176 ms for all values |
-| Changing a setting on the TV | only sharpness, written back at its present value; the others are tested on a PC against stand-ins |
-| 282 catalogue web apps, hidden and muted, 12 s each | loading only: most load; about 20 did not finish or drew almost nothing |
+| 282 web apps from the Titan OS catalogue, hidden and muted, 12 s each | loading only: most load; about 20 did not finish or drew almost nothing |
 | Page process crashes in that run | 39 apps, none after two changes: the GStreamer `gio` plugin (sound effects) and `runtime/etc/fonts.conf` |
-| NOT TESTED | playback, sign-in and the remote in those apps; the sleep timer; channel up/down with the real remote |
-
-The 2.52.6 runtime also needs the GStreamer plugins `gio`, `interleave` and
-`id3demux`. The engine supports Widevine but not PlayReady.
+| `.ogg` sound (Vorbis, Opus) | decodes; needs both the `ogg` and `vorbis` plugins |
+| NOT TESTED | playback and sign-in in most of those apps; any other TV model |
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | `titan-shell-render.c`, `present.c`, `present.h` | the launcher `titan-render`; `present.c` is the older path that shows WPEBackend-fdo frames in a window of its own |
-| `launcher/` | the home page, its app catalogue and the generator for it |
+| `example-home/` | a small home page to start your own launcher from |
 | `settings.c`, `settings.h`, `settings-test.c` | the listener for TV settings, and a PC program to test it with |
+| `titan-shell.c`, `wpe-smoke.c`, `egl-shim.c`, `mali-egl-probe.c`, `setns-wrap.c` | the first bring-up harness and its probes (research note 67) |
 | `namapps.c`, `namapps.h` | asks the TV's app manager for an app's state and to switch an app on, for the home page's app tiles |
 | `phi-host/` | page-side code that gives the TV's own UI page the host functions it expects (key constants, platform message channel, helper functions, speech stub), its tests, and a probe page |
 | `runtime/share/mime/globs2` | a minimal file-type table for the runtime (`XDG_DATA_DIRS`): without one WebKit cannot open local HTML files |

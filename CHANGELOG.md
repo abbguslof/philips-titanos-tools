@@ -40,6 +40,13 @@
   research index, MkDocs navigation, site home, and publication audit include
   the `TPN25.6E LA`/`TPN23.6E LA` service-manual facts and notes 72–73. The
   combined note 72 is split into one note per chassis manual.
+- Docs 71–73 are expanded into standalone service-manual references:
+  document maps, model coverage, specifications, safety/BOM rules, SAM /
+  Factory / CSM service modes, error-buffer and panel option tables, software
+  upgrade steps, troubleshooting, board/SSB/PSU maps, key ICs, circuit-sheet
+  indexes, service-port/JTAG/eMMC pin details, bootstrap straps, and
+  disassembly procedures. Doc 71 adds the full `SPN25.6E LA` 32-page manual
+  index and factory/upgrade/NVM procedures.
 
 ### Notes
 

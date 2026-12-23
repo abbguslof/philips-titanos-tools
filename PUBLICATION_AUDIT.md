@@ -990,8 +990,12 @@ Checks:
   the `CN131`-as-`SERV.U` socket identity remain **OPEN**/**INFERRED**.
 - The combined field-unit note is split into one note per chassis manual:
   doc 72 for `TPN25.6E LA`, doc 73 for the `TPN23.6E LA` 2023 and 2024
-  editions. Cross-links, model rows, evidence notes, and nav point at the
-  split notes.
+  editions. Docs 71–73 are expanded into standalone service references with
+  model lists, document maps, specifications, safety/BOM rules, service
+  modes, upgrade steps, error and panel tables, troubleshooting flowcharts,
+  SSB/PSU/circuit indexes, service-port/JTAG/eMMC details, bootstrap straps,
+  and disassembly procedures. Cross-links, model rows, evidence notes, and
+  nav point at the split notes.
 - The changelog carries these service-manual entries; `pyproject.toml`, the
   docs release label, and tags remain at 0.4.30 until the full release. Test
   coverage remains 130 tests.

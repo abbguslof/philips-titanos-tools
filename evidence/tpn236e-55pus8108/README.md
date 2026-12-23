@@ -31,6 +31,7 @@ identified a browser service. The later boot observation below has a separate de
 
 | Source | Selected result | Scope |
 | :--- | :--- | :--- |
+| `TPN23.6E LA` manual `3122 785 21878` (2024-06-07) | The cover lists `55PUS8108/12`. Section 9.8 B (p. 100) covers 81x8 with `715GD542M`. | VERIFIED in the manual. Fitted board revision OPEN. |
 | Saved eMMC image | An 8,157-byte span containing the model, board ID and board name matched a model template exactly. | VERIFIED offline. The fitted board revision remains OPEN. |
 | ARM VM consoles, same display probe | Missing interpreter: exit 127. With musl alone: missing zlib, exit 127. With musl and zlib: completed enumeration, zero display devices, exit 2. | VERIFIED in a generic Linux 6.6 VM. Display on the TV remains OPEN. |
 

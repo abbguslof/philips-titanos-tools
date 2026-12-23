@@ -5,23 +5,28 @@ Targets: Philips field units in this repo covered by the manuals:
 `50PUS7810/12` (`TPN25.6E LA`), `43PUS7608/12`, `55PUS8108/12`, and
 `70PUS8108/60` (`TPN23.6E LA`)
 Documents:
+
 - `TPN25.6E LA__312278521970_250311.pdf`, 176 pages, `3122 785 21970`,
   release date 2025-03-11. Two local copies share the same page count and
   manual number; the second is the Russian-named forum download.
 - `TPN23.6E LA` service manual, `3122 785 21680`, 145 pages, release date
   2023-03-27 (local Russian-named forum download).
-Source: televid-sib.ru; the PDFs are not committed (vendor service
-documentation, ADR 0005)
+- `TPN23.6E LA` service manual, `3122 785 21878`, 157 pages, release date
+  2024-06-07. SHA-256 of the reviewed copy:
+  `b971f19b190b7907cdebbd46844328fedf8f000e49fa8e803c16276485112f4f`.
 
-Status: **VERIFIED (service manual)** / **OPEN (81x8 SSB mapping)**. Document
-review only; no new hardware test was run. These manuals do not cover the lab
+Source for the first two manuals: televid-sib.ru. The PDFs stay local
+(vendor service documentation, ADR 0005).
+
+Status: **VERIFIED (service manual)** / **OPEN (fitted 81x8 board revisions)**.
+No new hardware test was run. These manuals do not cover the lab
 board `TPD.NT72690.PC762 (T)` in the `55PUS8000/12`; the lab recovery in
 [doc 71](71-spn256e-service-manual-2026-12-22.md) and
 [doc 48](48-ab-switch-failure-2026-11-22.md) is unchanged.
 
 ## 1. Verdict
 
-Unlike the 32-page `SPN25.6E LA` manual in doc 71, these two manuals include
+Unlike the 32-page `SPN25.6E LA` manual in doc 71, these manuals include
 component-level circuit diagrams, PCB net names, eMMC schematics, power
 trees, IC data sheets, service modes, and mechanical procedures. They cover
 four field units already reported in this repo:
@@ -80,6 +85,8 @@ does not document these as external connectors.
 
 ## 3. `TPN23.6E LA`: board map and parts
 
+The table and service-port page numbers below refer to `3122 785 21680` (2023).
+
 | SSB | Manual coverage | SoC | eMMC at `U408` | Pages |
 | :--- | :--- | :--- | :--- | :--- |
 | `715GC925C` | 43"/50"/55" 7x08 series (includes `43PUS7608/12`) | `NT72690TBG-8H/S` | Samsung `KLM4G1FETE-B041`, 4 GB FBGA-153 | 71–73 |
@@ -90,13 +97,19 @@ All three SSB sections use the same Samsung `KLM4G1FETE-B041` 4 GB FBGA-153
 eMMC and the same `eMMC3V3`/`V_EMMC` rails. The 4 GB user area matches the
 `55PUS8108/12` backup coverage of 3,959,422,976 bytes in doc 41.
 
-The manual's model table includes the 81x8 models (`55PUS8108/12`,
-`70PUS8108/60`), but its SSB section headings only name the 7x08, 76x7, and
-76x8 families. The 81x8 SSB-to-model assignment remains **OPEN**. In
-particular, the 2023-03-27 section heading prints `715GBC542M` for the 65"
-76x7 board, while [doc 41](41-tpn236e-55pus8108-2026-11-21.md) records
-`715GD542M` for the 55PUS8108/12 family. Check the physical board label before
-relying on either suffix.
+### Which schematic covers the 81x8 series?
+
+The 2023 edition lists `55PUS8108/12` and `70PUS8108/60` but has no 81x8
+SSB heading. Its `715GBC542M` heading refers to the 65" 76x7 series.
+
+**VERIFIED in the 2024 edition** (`3122 785 21878`). Both models appear
+on the cover. For 81x8, use section 9.8 B, p. 100 (`715GD542M`), shared
+with the 8008 and 8109 series. Sheet 9-8-3 on p. 102 shows the
+`NT72690TBG-8H/S` and Samsung `KLM4G1FETE-B041` 4 GB eMMC at `U408`.
+
+The drawings identify the design family. The `715GD542` value in the
+[55PUS8108/12 backup](41-tpn236e-55pus8108-2026-11-21.md) also occurs
+in a model template. Check the physical label before selecting a replacement.
 
 ### Service port and EJTAG
 
@@ -111,7 +124,7 @@ is not tested.
 
 ## 4. Other manual content
 
-Both manuals include:
+Both chassis manuals include:
 
 - Service modes and remote sequences (SAM, factory mode, CSM), software
   upgrade methods, error codes, and panel set option tables.
@@ -131,5 +144,5 @@ number and page when extracting more facts.
 - Field units gain confirmed board families, SoC variants, eMMC parts, and
   service-port locations. The model rows, field reports, and hardware notes
   link here.
-- The 81x8 board mapping and the `715GBC542M`/`715GD542M` discrepancy remain
-  **OPEN**. No eMMC or boot-area write is implied for any field unit.
+- The 2024 manual identifies the 81x8 schematic. Fitted board revisions
+  remain **OPEN**. No eMMC or boot-area write is implied for any field unit.

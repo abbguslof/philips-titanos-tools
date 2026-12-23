@@ -22,7 +22,8 @@ diagram, not component-level schematics. The PDF has no eMMC pinout, no eMMC
 part marking, no JTAG/debug pin table, and no UART connector pinout. The
 field-unit `TPN25.6E LA` and `TPN23.6E LA` manuals do include full circuit
 diagrams for those chassis; they do not cover the `SPN25.6E LA` lab board
-([doc 72](72-tpn25-tpn23-service-manuals-2026-12-22.md)). This manual does
+([doc 72](72-tpn256e-service-manual-2026-12-22.md),
+[doc 73](73-tpn236e-service-manuals-2026-12-23.md)). This manual does
 not change the
 [recovery gate](../guides/recovery-gate.md) or the A/B recovery in
 [doc 48](48-ab-switch-failure-2026-11-22.md).

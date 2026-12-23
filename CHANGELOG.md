@@ -13,15 +13,21 @@
   eMMC part marking, or debug pin table. Also flags the page 20 `NT72564`
   SoC label as a copy-paste conflict with the rest of the manual. The vendor
   PDF is not committed.
-- [doc 72](docs/research/72-tpn25-tpn23-service-manuals-2026-12-22.md): review
-  of the `TPN25.6E LA` (`3122 785 21970`, 2025-03-11) and `TPN23.6E LA`
-  (`3122 785 21680`, 2023-03-27) full service manuals. Maps the field-unit
-  SSBs and eMMC parts: `50PUS7810/12` uses `715GF061C` with
-  `NT72690TBG-8C/W` and Samsung `KLM8G1GETF-B041` 8 GB eMMC; the `TPN23.6E`
-  SSBs use Samsung `KLM4G1FETE-B041` 4 GB eMMC and either
-  `NT72690TBG-8H/S` or `NT72690TBG-8T/S`. Records the internal `CN131` service
-  port, EJTAG test points, eMMC rails, and the open 81x8 board-mapping
-  discrepancy. The vendor PDFs are not committed.
+- [doc 72](docs/research/72-tpn256e-service-manual-2026-12-22.md): review of
+  the `TPN25.6E LA` (`3122 785 21970`, 2025-03-11) full service manual. Maps
+  the field-unit SSBs and eMMC parts: `50PUS7810/12` uses `715GF061C` with
+  `NT72690TBG-8C/W` and Samsung `KLM8G1GETF-B041` 8 GB eMMC. Records the
+  `CN131` service port, EJTAG test points, and eMMC rails. The vendor PDF is
+  not committed.
+- [doc 73](docs/research/73-tpn236e-service-manuals-2026-12-23.md): review of
+  the `TPN23.6E LA` 2023 (`3122 785 21680`) and 2024 (`3122 785 21878`)
+  service manuals. Maps `43PUS7608/12`, `55PUS8108/12`, and `70PUS8108/60` to
+  Samsung `KLM4G1FETE-B041` 4 GB eMMC and `NT72690TBG-8H/S`/`-8T/S`. The
+  2024 edition assigns `715GD542M` to the 81x8 series (section 9.8 B, p. 100)
+  and shows `CN131` as a side UART connector (sheet 9-8-15, p. 114); the
+  external `SERV.U` identity remains **INFERRED**. Includes the review from
+  PR #36 and keeps the 2023 65" 76x7 `715GBC542M` entry separate. The vendor
+  PDFs are not committed.
 
 ### Changed
 
@@ -32,7 +38,8 @@
   while keeping ISP pinout recovery **OPEN**.
 - Field-unit model rows, docs 41 and 50, hardware notes, verified findings,
   research index, MkDocs navigation, site home, and publication audit include
-  the `TPN25.6E LA`/`TPN23.6E LA` service-manual facts and note 72.
+  the `TPN25.6E LA`/`TPN23.6E LA` service-manual facts and notes 72–73. The
+  combined note 72 is split into one note per chassis manual.
 
 ### Notes
 

@@ -965,26 +965,33 @@ Checks after the FreeTitan repo files were reviewed:
 
 Verdict: GO.
 
-## Addendum 2026-12-22 (service manual notes)
+## Addendum 2026-12-23 (service manual notes, split and PR #36)
 
-New material: docs 71 and 72
-(`docs/research/71-spn256e-service-manual-2026-12-22.md` and
-`docs/research/72-tpn25-tpn23-service-manuals-2026-12-22.md`), the
+New material: docs 71, 72, and 73
+(`docs/research/71-spn256e-service-manual-2026-12-22.md`,
+`docs/research/72-tpn256e-service-manual-2026-12-22.md`, and
+`docs/research/73-tpn236e-service-manuals-2026-12-23.md`), the
 service-manual hardware facts in README, model support, STATE,
 hardware/partition/recovery notes, field reports, site home, research index,
-MkDocs nav, project page, changelog, and this audit.
+MkDocs nav, project page, changelog, and this audit. PR #36's commit is
+included in history.
 
 Checks:
-- The vendor service manual PDFs are not committed. Docs 71 and 72 record only
+- The vendor service manual PDFs are not committed. Docs 71–73 record only
   extracted factual identifiers, board and part numbers, power-rail
   designators, service-port nets, manual page numbers, and stated limits. No
   serial, MAC, SSID, user path, or vendor binary is added.
 - The status labels distinguish **VERIFIED (service manual)** from hardware
   verification. The lab manual's missing component-level schematics, eMMC
   pinout, eMMC part marking, and debug pin table are recorded as **OPEN**. The
-  page 20 `NT72564` label conflict is documented. The field-unit manuals'
-  81x8 SSB mapping and the `715GBC542M`/`715GD542M` discrepancy are recorded
-  as **OPEN**.
+  page 20 `NT72564` label conflict is documented. PR #36's 2024 `TPN23.6E LA`
+  edition (`3122 785 21878`) assigns `715GD542M` to the 81x8 series and keeps
+  the 2023 65" 76x7 `715GBC542M` entry separate. Fitted board revisions and
+  the `CN131`-as-`SERV.U` socket identity remain **OPEN**/**INFERRED**.
+- The combined field-unit note is split into one note per chassis manual:
+  doc 72 for `TPN25.6E LA`, doc 73 for the `TPN23.6E LA` 2023 and 2024
+  editions. Cross-links, model rows, evidence notes, and nav point at the
+  split notes.
 - The changelog carries these service-manual entries; `pyproject.toml`, the
   docs release label, and tags remain at 0.4.30 until the full release. Test
   coverage remains 130 tests.

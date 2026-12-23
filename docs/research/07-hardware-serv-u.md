@@ -23,10 +23,12 @@ The [`SPN25.6E LA` service manual](71-spn256e-service-manual-2026-12-22.md)
 shows UART in the system block diagram but gives no connector pinout or
 debug-pin table. The measured pinout above remains the source.
 
-The field-unit [`TPN25.6E LA` and `TPN23.6E LA` service manuals](72-tpn25-tpn23-service-manuals-2026-12-22.md)
-show an internal `CN131` service port with `UART_B_RX`/`UART_B_TX`, 3.3 V
-pull-ups, and EJTAG test points on some SSBs. Those are separate internal
-interfaces; they do not replace the measured external `SERV.U` pinout above.
+The field-unit [`TPN25.6E LA`](72-tpn256e-service-manual-2026-12-22.md) and
+[`TPN23.6E LA`](73-tpn236e-service-manuals-2026-12-23.md) service manuals
+show a `CN131` service port with `UART_B_RX`/`UART_B_TX`, 3.3 V pull-ups, and
+EJTAG test points on some SSBs. The 2024 `TPN23.6E LA` edition shows `CN131`
+as a side UART connector, a candidate for the external `SERV.U` socket
+(**INFERRED**). The measured lab `SERV.U` pinout above remains the source.
 
 ## Raspberry Pi bridge
 

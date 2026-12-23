@@ -76,7 +76,8 @@ Tools and evidence:
 
 - `tools/bootchain_dump.py` (read-only; local output under `dist/`).
 - `docs/research/26-recovery-engineering.md`.
-- Field-unit [`TPN25.6E LA` and `TPN23.6E LA` service manuals](72-tpn25-tpn23-service-manuals-2026-12-22.md)
+- Field-unit [`TPN25.6E LA`](72-tpn256e-service-manual-2026-12-22.md) and
+  [`TPN23.6E LA`](73-tpn236e-service-manuals-2026-12-23.md) service manuals
   include full circuit diagrams and eMMC schematics for those units. The lab
   [`SPN25.6E LA` manual](71-spn256e-service-manual-2026-12-22.md) does not.
 

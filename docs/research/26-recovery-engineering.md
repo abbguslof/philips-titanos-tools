@@ -62,9 +62,10 @@ restore remains untested.
    - The [`SPN25.6E LA` service manual](71-spn256e-service-manual-2026-12-22.md)
      identifies the eMMC as `UE1` and gives its `1V8_EMMC`/`3V3_EMMC` rails,
      but has no pinout or component-level schematics.
-   - The field-unit [`TPN25.6E LA` and `TPN23.6E LA` service manuals](72-tpn25-tpn23-service-manuals-2026-12-22.md)
-     include full circuit diagrams and eMMC schematics for those units. They
-     do not cover the lab board `TPD.NT72690.PC762 (T)`.
+   - The field-unit [`TPN25.6E LA`](72-tpn256e-service-manual-2026-12-22.md)
+     and [`TPN23.6E LA`](73-tpn236e-service-manuals-2026-12-23.md) service
+     manuals include full circuit diagrams and eMMC schematics for those
+     units. They do not cover the lab board `TPD.NT72690.PC762 (T)`.
    - Capture a full image and verify a restore before any boot write.
 5. **UART RX.**
    - Revisit the `SERV.U` RX path and the three UART MMIO windows.

@@ -42,7 +42,6 @@ identified a browser service. The later boot observation below has a separate de
 | Receive-only SERV.U recording from one restart | One contiguous span of 2,576 nonzero bytes in a 30,418-byte snapshot contained Novatek XBoot output followed by timestamped early Linux messages. | REPORTED on the 55PUS8108/12. The recording establishes that this boot reached early kernel initialisation. |
 | Owner observation after the same restart | The normal TV menu responded to the remote. | REPORTED by the owner separately from the serial recording. |
 
-
 ## Live process observations on 23 December 2026
 
 **REPORTED** by the owner on `55PUS8108/12` FZ1A,

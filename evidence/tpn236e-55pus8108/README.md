@@ -41,3 +41,49 @@ identified a browser service. The later boot observation below has a separate de
 | :--- | :--- | :--- |
 | Receive-only SERV.U recording from one restart | One contiguous span of 2,576 nonzero bytes in a 30,418-byte snapshot contained Novatek XBoot output followed by timestamped early Linux messages. | REPORTED on the 55PUS8108/12. The recording establishes that this boot reached early kernel initialisation. |
 | Owner observation after the same restart | The normal TV menu responded to the remote. | REPORTED by the owner separately from the serial recording. |
+
+
+## Live process observations on 23 December 2026
+
+**REPORTED** by the owner on `55PUS8108/12` FZ1A,
+`TPN236E_V236.006.169.001`. These are selected fields from a saved
+TV capture, checked offline against its capture-journal digest.
+The process name and executable path belonged to the same recorded PID.
+
+| Process name (`comm`) | Executable in the record | SELinux context |
+| :--- | :--- | :--- |
+| `framework-daemo` | `/mtd_apexe/board/mframework/tvfw/core/framework-daemon` | `system_u:system_r:appmgr_t` |
+| `cmd_daemon` | `/mtd_apexe/board/cmd_daemon` | `system_u:system_r:appmgr_t` |
+| `nbrowser` | `/mtd_apexe/board/com.nvt.opera/bin/nbrowser` | `system_u:system_r:nvtopera_t` |
+
+The framework entry in the shipped INI is named `idtv`; its recorded
+runtime domain was `appmgr_t`. Process names, INI entries and domains must
+be distinguished when comparing models. These observations apply to the
+sampled processes in one session.
+
+Private source capture SHA-256:
+`35f4352d576cf2355e589aab6235b2411c4bbe083a36ad378b3bbfdc2b421354`.
+The capture and process IDs are not published.
+
+## Live library metadata on 23 December 2026
+
+**REPORTED** on the same model and firmware, in a separate metadata capture.
+The kernel returned `4.19.261-g1a4f6b0b3890` and `aarch64`.
+Seven fixed library files passed the reader's ELF32 ARM checks and matched
+the archived candidate Build-IDs. Three selected identities follow.
+
+| File read on the TV | GNU Build-ID |
+| :--- | :--- |
+| `/lib/ld-2.30.so` | `5bd671a705b34c19eb41a14a25c6ae40a1f538fe` |
+| `/lib/libc-2.30.so` | `6e7c7cc3702995a702fc590b3ca5a234c44c2380` |
+| `/mtd_apexe/board/lib/libwayland-client.so.0.3.0` | `e985acc7e3f9dec6f9868cdacbb591e0a39e7507` |
+
+The other four matches were `libffi.so.7`, `libgcc_s.so.1`,
+`libpthread.so.0` and `libz.so.1`. These comparisons identify available
+files. The loader search path and the libraries selected by a future
+application were not measured. Wayland connection, rendering and display
+output remain **OPEN**.
+
+Private source capture SHA-256:
+`5d026209a434d97d3151bd3ac018234d579168596b891ed388264d4392e55a02`.
+Only this summary and selected identifiers are published.

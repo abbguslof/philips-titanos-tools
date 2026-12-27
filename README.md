@@ -181,7 +181,7 @@ Status labels: **Verified** means reproduced on a tested TV or checked against t
 | Update-package component map and MD5-only burner checks | **Verified (local package)** | [Update path](docs/research/30-update-path-2026-11-14.md) |
 | App-layer USB update trigger and RSA gate | **Verified on hardware: genuine VER40 update wrote slot 0; the live boot stayed slot 1/boot1 (`lnikauth pass`); slot 0 is not licensed** | [App-layer gate](docs/research/31-app-update-gate-2026-11-14.md), [A/B failure](docs/research/48-ab-switch-failure-2026-11-22.md) |
 | NDAL V4L2 AC-on reset trigger (`/dev/video24`) | **Verified statically; eburner entry open** | [NDAL V4L2](docs/research/32-ndal-v4l2-reset-2026-11-14.md) |
-| U-Boot-style NVM environment read/write with dual CRC32 | **Verified** | [NVM reference](docs/reference/file-formats.md#uboot-nvm-nvm_ubootdatdata) |
+| U-Boot-style NVM environment read/write with dual CRC32 | **Verified** | [NVM reference](docs/reference/file-formats.md#u-boot-nvm-nvm_ubootdatdata) |
 | Runtime raw SquashFS mount inside an NFSB image (read-only) | **Verified** | [runtime NFSB](docs/research/17-runtime-nfsb-squashfs.md), [evidence](evidence/runtime-nfsb/) |
 | Runtime NFSB `linear` + `verity` dm mapping on a loop copy (read-only) | **Verified** | [NFSB dm mapping](docs/research/43-nfsb-dm-mapping-2026-11-22.md) |
 | Modified NFSB data block passing dm-verity after a rebuilt tree and header digest | **Verified** | [dm-verity data path](docs/research/44-nfsb-verity-data-path-2026-11-22.md) |

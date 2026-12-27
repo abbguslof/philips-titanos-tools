@@ -1,9 +1,18 @@
 # Changelog
 
-## 0.4.31 - 2026-12-22
+## 0.4.31 - unreleased
 
 ### Added
 
+- Measured live process domains and ARM library metadata for the
+  `55PUS8108/12` (`TPN236E`, `236.006.169.001`) from a 23 December capture
+  (PR #38): [doc 41](docs/research/41-tpn236e-55pus8108-2026-11-21.md) records
+  `framework-daemo` and `cmd_daemon` in `appmgr_t`, `nbrowser` in
+  `nvtopera_t`, the `aarch64` kernel `4.19.261`, and three of seven matching
+  ELF32 ARM library Build-IDs; the
+  [evidence index](evidence/tpn236e-55pus8108/README.md) adds the capture
+  hashes and the per-row matches. This resolves the framework-daemon runtime
+  domain that doc 41 had listed **OPEN**.
 - [doc 71](docs/research/71-spn256e-service-manual-2026-12-22.md): review of
   the 32-page `SPN25.6E LA` service manual (`VSM0001`, 2024-06-07) for the
   `55PUS8000/12` family. Confirms service chassis `SPN25.6E LA`, board
@@ -31,6 +40,12 @@
 
 ### Changed
 
+- `STATE.md` field-unit row for the `55PUS8108/12` now carries the 23 December
+  process domains, kernel version and ARM library Build-ID matches so the
+  at-a-glance table matches doc 41.
+- Fixed the README feature-table link to the U-Boot NVM reference; the anchor
+  `#uboot-nvm-nvm_ubootdatdata` did not match the heading slug
+  `#u-boot-nvm-nvm_ubootdatdata` and landed at the top of the page.
 - README, model support, `STATE.md`, the
   [recovery gate](docs/guides/recovery-gate.md), and
   [recovery engineering](docs/research/26-recovery-engineering.md) now carry

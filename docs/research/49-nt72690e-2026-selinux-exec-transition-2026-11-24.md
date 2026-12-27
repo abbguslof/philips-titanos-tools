@@ -200,6 +200,30 @@ code picks its layer would need either disassembly of
 `com.tpv.opera/browser_dir` (or the DirectFB glue it links) or capturing and
 replaying the real supervisor's IPC on fd 3/4, neither attempted here.
 
+## Follow-up: the ladder on the 2023 `NT72690`, and what the hop actually grants
+
+A follow-up on the 2023 `NT72690` (`43PUS7608/12`, `236.006.169.001`;
+[issue #29](https://github.com/abbguslof/philips-titanos-tools/issues/29))
+reproduced this exec-transition ladder live: from the `initrc_t` root shell a
+relabeled ELF reaches `idtv_t`, then `appmgr_t`, then `tpvopera_t` in two hops;
+a relabeled *script* stays `initrc_t`; the single hop `initrc_t → tpvopera_t`
+does not exist in that policy (0 matches); and `setenforce 0` fails with the
+kernel staying Enforcing. **REPORTED** on that unit, static policy plus one
+live session; not re-dumped on this 2026 `NT72690E` build.
+
+The same follow-up corrects how the final hop should be read. It does not buy
+*broader* power: `initrc_t` carries the full unconfined set, while `tpvopera_t`
+has no attributes beyond `domain`. By `policy.30` on the 2023 unit, an
+unconfined domain on a `tpvopera_t` directory may only read and modify files
+that already exist (`getattr ioctl lock open read` on dirs; `append getattr
+ioctl lock open read write` on files), not create, delete or rename them, while
+`tpvopera_t` holds the full set on its own directory (`add_name create … remove_name
+rename rmdir … write`). So the concrete gain of the second hop is exactly
+`create`/`unlink`/`rename` under `tpvopera_t`'s own directory
+(`/mtd_rwarea/browser`), not a general privilege increase. Read the ladder as
+"trade unconfined breadth for write access to one directory," not "root, then
+more power."
+
 ## Scope and what this is not
 
 - **Not a local-UI replacement.** The goal going in was to put a

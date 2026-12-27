@@ -40,6 +40,18 @@
 
 ### Changed
 
+- [doc 67](docs/research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md)
+  pitfall 1 moves from **INFERRED** to **VERIFIED (static)**: the #29 follow-up
+  ran `sesearch` against the build's `policy.30` and showed `nvtopera_t` has no
+  `execute` on `idtv_data_t` (so a bare apdat `WRAPPER` path can never be
+  exec'd) but may exec `bin_t`/`shell_exec_t` (so the `exec /bin/sh <script>`
+  form works, reading the script instead). Added the allow-rule snippets and
+  the citation.
+- [doc 49](docs/research/49-nt72690e-2026-selinux-exec-transition-2026-11-24.md)
+  records that the exec-transition ladder reproduces live on the 2023 `NT72690`
+  (`43PUS7608/12`, #29), and corrects how the final hop reads: it trades
+  unconfined breadth for `create`/`unlink`/`rename` within `tpvopera_t`'s own
+  directory, not a general privilege increase.
 - `STATE.md` field-unit row for the `55PUS8108/12` now carries the 23 December
   process domains, kernel version and ARM library Build-ID matches so the
   at-a-glance table matches doc 41.

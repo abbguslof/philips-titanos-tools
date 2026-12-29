@@ -80,9 +80,47 @@ the archived candidate Build-IDs. Three selected identities follow.
 The other four matches were `libffi.so.7`, `libgcc_s.so.1`,
 `libpthread.so.0` and `libz.so.1`. These comparisons identify available
 files. The loader search path and the libraries selected by a future
-application were not measured. Wayland connection, rendering and display
-output remain **OPEN**.
+application were not measured. These file reads did not test Wayland.
+A later connection probe is [recorded below](#wayland-connection-and-output-metadata-on-28-december-2026).
+Rendering and display output remain **OPEN**.
 
 Private source capture SHA-256:
 `5d026209a434d97d3151bd3ac018234d579168596b891ed388264d4392e55a02`.
 Only this summary and selected identifiers are published.
+
+## Wayland connection and output metadata on 28 December 2026
+
+**REPORTED** on `55PUS8108/12` FZ1A, `TPN236E_V236.006.169.001`.
+A process metadata reader and a separate prepared UID-0 Wayland probe ran
+in the same TV boot. The saved socket-peer PID and UID/GID matched the
+stable Weston process record. The final boot identity matched the session.
+
+| Measurement | Recorded result |
+| :--- | :--- |
+| Compositor process | Weston, UID/GID 121, SELinux domain `appmgr_t` |
+| Connection | `/tmp/wayland-0`; peer matched the sampled Weston process |
+| Advertised interfaces | `wl_compositor` v4, `wl_shm` v1, `xdg_wm_base` v1, `wl_output` v3 |
+| Output count | One `wl_output` |
+| CURRENT mode | 1920 × 1080; refresh 60,000 mHz (60 Hz) |
+| Scale and transform | Scale 1; transform 0 |
+| Probe completion | Exit 0; output metadata only |
+
+The process scan completed, although the separate log scan found no known
+mode token. The mode above comes from Wayland protocol events. This
+observation establishes a connection and reported output properties for
+the prepared probe. Access from an ordinary app, the stock loader search
+path, buffer rendering, visible output and mapping to the internal panel
+remain **OPEN**. It does not establish the physical panel resolution.
+
+The library Build-IDs recorded on 23 December came from a different boot;
+they do not identify the libraries loaded by this probe.
+
+The private source captures were checked against the saved archive manifest.
+
+| Source | Bytes | SHA-256 |
+| :--- | ---: | :--- |
+| Process/socket metadata | 855 | `303e3b1e6c70b403d09788b0b12a4acbf08c979408e4772416b49e555ef1f353` |
+| Wayland probe output | 1,807 | `3fe0c1d7a0a50904c1783cf9fe80ea5ba97ea3768ebebd9e57d8fb0be0c63b25` |
+
+Only selected measurements and hashes are published. Raw captures,
+process IDs and boot identifiers remain private.

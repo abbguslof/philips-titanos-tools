@@ -215,8 +215,8 @@ The same follow-up corrects how the final hop should be read. It does not buy
 *broader* power: `initrc_t` carries the full unconfined set, while `tpvopera_t`
 has no attributes beyond `domain`. By `policy.30` on the 2023 unit, an
 unconfined domain on a `tpvopera_t` directory may only read and modify files
-that already exist (`getattr ioctl lock open read` on dirs; `append getattr
-ioctl lock open read write` on files), not create, delete or rename them, while
+that already exist (`getattr ioctl lock open read search` on dirs; `append
+getattr ioctl lock open read write` on files), not create, delete or rename them, while
 `tpvopera_t` holds the full set on its own directory (`add_name create … remove_name
 rename rmdir … write`). So the concrete gain of the second hop is exactly
 `create`/`unlink`/`rename` under `tpvopera_t`'s own directory

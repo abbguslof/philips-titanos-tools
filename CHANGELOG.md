@@ -51,7 +51,8 @@
   records that the exec-transition ladder reproduces live on the 2023 `NT72690`
   (`43PUS7608/12`, #29), and corrects how the final hop reads: it trades
   unconfined breadth for `create`/`unlink`/`rename` within `tpvopera_t`'s own
-  directory, not a general privilege increase.
+  directory, not a general privilege increase. The unconfined directory
+  permission list now includes `search`, as ArgusLoom noted on #29.
 - `STATE.md` field-unit row for the `55PUS8108/12` now carries the 23 December
   process domains, kernel version and ARM library Build-ID matches so the
   at-a-glance table matches doc 41.

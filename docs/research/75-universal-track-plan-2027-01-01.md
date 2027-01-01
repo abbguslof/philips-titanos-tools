@@ -50,9 +50,9 @@ The track starts from root. Root depends on the firmware.
 ## 4. Steps
 
 Each step has a gate. Do not start a step until the one before it passes on
-the same firmware. The maintainer runs each step on their own TV. Field
-reports that arrive fill other rows of the matrix; this track does not ask
-other owners to run steps.
+the same firmware. Each step passes on the lab TV first. Only then does it
+go into a release, and the release notes say which firmware it was tested
+on. Field reports that arrive fill other rows of the matrix.
 
 ### U0: readiness report (T1, read-only)
 
@@ -69,7 +69,7 @@ Gate: the report exists for the firmware and the redaction review passed.
 Build the carrier from the TV's own `ndp_logo.ko` with
 `tools/build_carrier.py` and follow the rollback in
 [doc 37](37-kernel-carrier-level-3-5.md). Only a TV's owner loads a module on
-it.
+it, and only from a release that passed this gate on the lab.
 
 - Gate: the module loads, the parameter reads and writes, `rmmod` works, and a
   cold boot returns the stock state.

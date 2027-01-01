@@ -8,7 +8,7 @@ python3 -m pip install -r requirements.txt
 python3 -m unittest discover tests -v
 ```
 
-Current coverage (139 tests):
+Current coverage (140 tests):
 
 | Test file | Covers |
 | :--- | :--- |

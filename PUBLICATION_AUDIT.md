@@ -1028,6 +1028,6 @@ Checks:
   summary runs through the same redaction as the report body, and the new
   commands are reads only; the read-only allowlist test covers them.
 - `carrier_ctl.py poke` gains a read-before-write guard. It adds no device
-  data. Test coverage is 139 tests.
+  data. Test coverage is 140 tests.
 
 Verdict: GO.

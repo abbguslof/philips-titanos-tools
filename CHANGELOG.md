@@ -8,18 +8,22 @@
   the universal track, the software-only path from root to a module carrier,
   Level 3.5 runtime primitives (each kernel patch guarded by
   `poke --expect`), a persistent overlay, and an end-to-end guide on field
-  units. The maintainer runs each step on their own TV. It needs no
+  units. Each step passes on the lab TV before it goes into a release. It
+  needs no
   programmer and no boot-area, `p9` or NFSB write. Each step has a gate. The
   note also records roadmap claims the repo does not support (an ATF
   signature-bypass bit, a CAN-bus factory write, RPC control of the boot
   flow), notes that docs 43–44 already answer the NFSB per-block question on
   the lab, and starts a per-firmware support matrix. Doc 25's ladder now
-  marks Level 3.5 on field units as owner-run. Status **PLAN**.
+  marks Level 3.5 on field units as "lab first, then release". Status
+  **PLAN**.
 - `tools/deep_probe.py` adds read-only readiness commands (firmware string,
   `ndp_logo.ko` vermagic, kernel CFI and module-signing config, `libfwup`
   hash, persistence markers, free space) and opens the report with a
-  **Readiness summary** table; the manifest carries the same fields. Two new
-  tests cover the summary parser.
+  **Readiness summary** table; the manifest carries the same fields. It now
+  checks the SSH connection once and stops with a clear error, instead of
+  timing out on every command when Dropbear is down. Three new tests cover
+  the summary parser and the early stop.
 - `tools/carrier_ctl.py poke` reads the target before writing and takes
   `--expect HEX`; it refuses the write if the live bytes differ. It also
   fixes a bug: a partial last word was padded with zeros, so a 5-byte poke
@@ -132,7 +136,7 @@
 
 - Status is **VERIFIED (service manual)** for the extracted hardware facts and
   **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. No new
-  hardware test was run. Test coverage is 139 tests.
+  hardware test was run. Test coverage is 140 tests.
 
 ## 0.4.30 - 2026-12-22
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.31 - unreleased
+## 0.4.31 - 2027-01-01
 
 ### Added
 
@@ -45,6 +45,16 @@
   match 2026-12-14, and `rmmod` is clean. Only reads ran; the doc 75 matrix
   row for the lab on `032` moves to **VERIFIED** for the carrier, and doc 37
   and `STATE.md` record it.
+- [Doc 48](docs/research/48-ab-switch-failure-2026-11-22.md) adds an offline
+  `p9` comparison of the original board (slot 0 not bootable) and the
+  replacement board on `032` (slot 0 boots). Only 190 bytes differ. The
+  original board still holds a `UPFG` record, and its two slots carry the
+  same 64-byte value after each NVHC table. On the replacement board, the
+  first 32 bytes of that value differ per slot. The value is not a plain
+  digest of the table. The note reads it as the slot license and the
+  unfinished USB update as the cause of the brick (**INFERRED**), and gives
+  the verified `p9` offset for a same-board comparison. Doc 46 points to
+  it. `tools/boot_metadata.py` now finds `UPFG`, with one new test.
 - `tools/carrier_ctl.py poke` reads the target before writing and takes
   `--expect HEX`; it refuses the write if the live bytes differ. It also
   fixes a bug: a partial last word was padded with zeros, so a 5-byte poke
@@ -183,11 +193,13 @@
 
 ### Notes
 
-- Status is **VERIFIED (service manual)** for the extracted hardware facts and
-  **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. The
-  only hardware work was on the lab TV: read-only probes, the backup, the
-  persistence reinstall, and a RAM-only carrier load with reads. No boot-area, `p9` or NFSB write. Test coverage is
-  151 tests.
+- Hardware work in this release ran on the lab `55PUS8000/12` only:
+  read-only probes, the backup, the persistence reinstall, and a RAM-only
+  carrier load with reads. No boot-area, `p9` or NFSB write was made.
+- The service-manual facts are **VERIFIED (service manual)**. The eMMC
+  pinout, debug pins, and full schematic or boardview stay **OPEN**. The
+  slot-license reading in doc 48 is **INFERRED**.
+- Test coverage is 152 tests.
 
 ## 0.4.30 - 2026-12-22
 

@@ -1037,6 +1037,22 @@ Checks:
 - The carrier check on `032` publishes kernel symbol values that docs 37 and
   the 2026-12-14 baseline already list. Kernel addresses are omitted.
 - `persist_root.sh` keeps local blocks on a reinstall and writes no new
-  location. Test coverage is 151 tests.
+  location.
+- The doc 48 `p9` comparison publishes offsets, record names and a few
+  small field values (`DBFG`, `UPST`, the NVHC kernel length, the upgrade
+  history names). It omits the two 64-byte values after the NVHC tables,
+  since they may be per-device, and both `p9` images.
+- `tools/boot_metadata.py` gains the `UPFG` magic and stays local only.
+  Test coverage is 152 tests.
+
+Verdict: GO.
+
+## Addendum 2027-01-01 (0.4.31 release)
+
+- The changelog is cut to 0.4.31 (2027-01-01). `pyproject.toml`, the docs
+  home release label and `docs/project.md` say 0.4.31.
+- The unit suite (152 tests, 1 skipped), the compile step, the payload
+  `sh -n` checks, `git diff --check` and a strict MkDocs build pass.
+- The `v0.4.31` tag is annotated and points at the release commit.
 
 Verdict: GO.

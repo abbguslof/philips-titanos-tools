@@ -252,6 +252,16 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
 
+    rc, _out, err = run_ssh(args.host, args.ssh_port, args.user, "true", 15 * args.timeout_scale)
+    if rc != 0:
+        detail = redact(err.strip().splitlines()[-1]) if err.strip() else f"exit {rc}"
+        print(
+            f"deep_probe: cannot reach SSH on port {args.ssh_port}: {detail}\n"
+            "No commands were run. Check that root and Dropbear are up, or pass --ssh-port.",
+            file=sys.stderr,
+        )
+        return 2
+
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = Path(args.out) if args.out else Path("dist") / "deep-probe" / stamp
     raw_dir = out / "raw"

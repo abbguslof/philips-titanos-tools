@@ -97,6 +97,29 @@ class TestDeepProbe(unittest.TestCase):
         self.assertEqual(rows["Firmware"], "unknown")
         self.assertEqual(rows["Updater library"], "not found")
 
+    def test_unreachable_host_stops_after_one_attempt(self):
+        import io
+        import tempfile
+        from contextlib import redirect_stderr
+
+        calls = []
+
+        def runner(host, port, user, command, timeout):
+            calls.append(command)
+            return 255, b"", "ssh: connect to host 198.51.100.7 port 2222: Connection timed out\n"
+
+        original = deep_probe.run_ssh
+        deep_probe.run_ssh = runner
+        try:
+            with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()) as err:
+                rc = deep_probe.main(["--host", "198.51.100.7", "--out", tmp])
+        finally:
+            deep_probe.run_ssh = original
+        self.assertEqual(rc, 2)
+        self.assertEqual(calls, ["true"])
+        self.assertIn("cannot reach SSH on port 2222", err.getvalue())
+        self.assertNotIn("198.51.100.7", err.getvalue())
+
     def test_slug_is_safe(self):
         self.assertEqual(deep_probe.slug("a/b c"), "a-b-c")
         self.assertEqual(deep_probe.slug(""), "output")

@@ -108,6 +108,58 @@ such. On the original board, the switch was manual, after a USB update that
 left slot 1 active. Which step of the network update licenses the slot is
 still open. See [the update evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2027-01-01-lab-ota-032.md).
 
+## Follow-up: `p9` comparison (2027-01-01)
+
+Two `p9` images were compared offline. Nothing was read from or written to a
+TV for this step.
+
+- **Original board** after the VER40 USB update, 2026-11-22
+  (`dist/bootchain/20261122T121343Z/p9-misc.bin`): slot 0 written, slot 1
+  active, slot 0 fails `lnikauth`.
+- **Replacement board** after the network update to `032`, 2027-01-01
+  (the local `mmcblk0p9.img` backup, sha256 `fbf0956f…6c09ff`): slot 0 written and active, slot
+  0 passes.
+
+`tools/boot_metadata.py` decodes the same records in both, and the two `PPCH`
+tables are identical. Of 8 MiB, only 190 bytes differ, all in the first
+16 KiB:
+
+| Offset | Record | Original board | Replacement board |
+| :--- | :--- | :--- | :--- |
+| `0x04`–`0x0c` | `DBFG` words 1–3 | `1`, `1`, `1` | `0`, `0`, `0` |
+| `0x10` | `DBFG` boot pair | `2` (slot 1) | `1` (slot 0) |
+| `0x200` | `UPFG` | magic present, rest zero | all zero |
+| `0x1004`, `0x1023` | `FWVR` | `rev:191` | `rev:001` |
+| `0x120e`–`0x121f`, `0x240e`–`0x241f` | NVHC `xboot` 24-byte field (doc 46) | non-zero, the same in both slots | zero in both slots |
+| `0x1380`, `0x2580` | NVHC `kernel` length (sectors) | `0xb800` | `0xf000` |
+| `0x1bc0`–`0x1bff`, `0x2dc0`–`0x2dff` | 64 bytes after each NVHC table | **the same in both slots** | first 32 bytes **differ per slot**, last 32 bytes shared |
+| `0x3608`, `0x3610`–`0x3614` | `UPST` | `0`; `a5 cd ab e5 02` | `1`; `01 02 a7 0f 00` |
+| `0x3e31`–`0x3e37` | upgrade history name | `V056.002.127.021_upgrade` | `V056.002.236.143_upgrade` |
+
+The 64-byte value reads as two 32-byte halves. On the replacement board, the
+two NVHC tables differ only in the ten `0`/`1` partition-name bytes. Their
+first halves differ completely, and their second halves are equal. Neither
+half, nor the whole value, is an MD5, SHA-1, SHA-256, SHA-512, SHA3-512 or
+BLAKE2b digest of the table over any 4-byte-aligned range tested. That fits
+a keyed MAC or a signature, but this comparison does not prove it.
+
+Reading (**INFERRED**):
+
+- The USB update left two traces on the original board: a set `UPFG`
+  record, and a slot 0 table whose 64-byte value matches slot 1, as if it
+  was never refreshed. The network update left neither on the replacement board.
+  This points to an update that did not finish, and to the per-slot value as
+  what `lnikauth` checks.
+- If the value is keyed, a modified slot table cannot be given a valid
+  one. Level 4 then still needs the signing key or a verifier bug
+  ([doc 25](25-deep-jailbreak-roadmap.md)), and a `p9` edit alone does not
+  help. `p9` writes stay off the universal track either way.
+- The comparison spans two boards, so some differences may be per-board. A
+  same-board comparison needs the replacement board's 2026-12-14 backup:
+  `p9` starts at sector 120,832 (byte offset `0x3b00000`) of `/dev/mmcblk0`
+  and is 16,384 sectors (8 MiB) long. The offset was checked against the
+  2027-01-01 image.
+
 ## Limits
 
 - The recovery write is not done on the original board. It remains in the

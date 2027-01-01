@@ -62,6 +62,12 @@ sectors), `length` (sectors). The map is identical to the pre-update map.
 | `stbc_emmc` | `emmc_boot0/1` | 5 | `0xcb800` | `0x104` |
 | `bflag` | `misc` | 7 | 0 | 1 |
 
+Each NVHC block also holds 64 bytes at `+0x9c0` (`0x1bc0`, `0x2dc0`). It is
+not a plain digest of the table, and the
+[doc 48 `p9` comparison](48-ab-switch-failure-2026-11-22.md#follow-up-p9-comparison-2027-01-01)
+links it to the slot license (**INFERRED**). On the replacement board after
+the `032` update, the `xboot` field below is zero in both slots.
+
 The `xboot` 24-byte field is static (`8135df38…`) and is **not** the MD5/SHA-1/
 SHA-256 of the 384 KiB XBoot region. Treat it as a key/version field, not a
 component hash. The `vertbl` entry points at `0xe7ee00` in `p1`/`p2`

@@ -153,7 +153,7 @@ reports. **UNMEASURED** means no data yet.
 | Model | Firmware | Hook | `modules_disabled` | Carrier (U1) | Level 3.5 (U1b) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `55PUS8000/12` | `TPA256E_V056.002.236.191` | `customer_env.sh` | `0` | **VERIFIED** ([37](37-kernel-carrier-level-3-5.md)) | **VERIFIED** (partial; docs 38–45) |
-| `55PUS8000/12` | `TPN256E_V056.010.032.001` | `/swdl/telnet/telnetd` | `0` | INFERRED (same `ndp_logo.ko` bytes as `236.191`; not loaded) | UNMEASURED |
+| `55PUS8000/12` | `TPN256E_V056.010.032.001` | `/swdl/telnet/telnetd` | `0` | **VERIFIED** (reads only; [evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2027-01-01-lab-ota-032.md)) | UNMEASURED |
 | `50PUS7810/12` | `TPN256E_V056.010.026.001` | `customer_env.sh` | `0` ([50](50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md)) | UNMEASURED | UNMEASURED |
 | `55PUS8450/12` | `TPN256E_V056.010.032.001` | `/swdl/telnet/telnetd` | UNMEASURED | UNMEASURED | UNMEASURED |
 | `55PUS8500/62` | `TPN256E_V056.010.035.001` | `/swdl/telnet/telnetd` | UNMEASURED | UNMEASURED | UNMEASURED |

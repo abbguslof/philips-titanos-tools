@@ -188,6 +188,11 @@ Rollback and reboot:
 
 Evidence: [2026-11-20 kernel carrier](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2026-11-20-kernel-carrier.md).
 
+On 2027-01-01 the same build loaded on the replacement board after its
+update to `TPN256E_V056.010.032.001`: probe, selftest and the two safe-reads
+passed with the 2026-12-14 values, and `rmmod` was clean
+([evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2027-01-01-lab-ota-032.md)).
+
 ## Live runbook (owned lab only)
 
 Keep the USB autoroot stick and the 2026-11-14 eMMC backup available. One

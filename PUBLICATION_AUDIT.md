@@ -1034,6 +1034,8 @@ Checks:
   the SELinux policy, `ndp_logo.ko` and `libfwup.so.4.0`. It omits the IP
   address, MAC, serials, the `p9` contents, the backup images and raw probe
   captures, which stay in the gitignored `dist/`.
+- The carrier check on `032` publishes kernel symbol values that docs 37 and
+  the 2026-12-14 baseline already list. Kernel addresses are omitted.
 - `persist_root.sh` keeps local blocks on a reinstall and writes no new
   location. Test coverage is 151 tests.
 

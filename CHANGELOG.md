@@ -40,7 +40,11 @@
   `persist_root.sh` chose the `/swdl/telnet/telnetd` hook, kept the Dropbear
   block, and a USB-less cold boot brought back `:2323` and `:2222`. This
   verifies the `/swdl` hook on the lab; docs 12, 24, 25, 27, ADR 0003 and the
-  model tables now say so.
+  model tables now say so. The 2026-11-20 carrier build loaded unchanged on
+  `032`: probe, selftest and the `selinux_state` and `nfsb_verify` reads
+  match 2026-12-14, and `rmmod` is clean. Only reads ran; the doc 75 matrix
+  row for the lab on `032` moves to **VERIFIED** for the carrier, and doc 37
+  and `STATE.md` record it.
 - `tools/carrier_ctl.py poke` reads the target before writing and takes
   `--expect HEX`; it refuses the write if the live bytes differ. It also
   fixes a bug: a partial last word was padded with zeros, so a 5-byte poke
@@ -181,8 +185,8 @@
 
 - Status is **VERIFIED (service manual)** for the extracted hardware facts and
   **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. The
-  only hardware work was on the lab TV: read-only probes, the backup, and the
-  persistence reinstall. No boot-area, `p9` or NFSB write. Test coverage is
+  only hardware work was on the lab TV: read-only probes, the backup, the
+  persistence reinstall, and a RAM-only carrier load with reads. No boot-area, `p9` or NFSB write. Test coverage is
   151 tests.
 
 ## 0.4.30 - 2026-12-22

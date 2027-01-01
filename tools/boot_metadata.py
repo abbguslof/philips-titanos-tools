@@ -2,7 +2,8 @@
 """Inspect the local p9 and vendor-boot metadata structures.
 
 Reads the files from `tools/bootchain_dump.py` and prints the plaintext
-structures: `DBFG`, `PPCH`, `FWVR`, `NVHC`, `UPST`, `STBC`, `UMFG` and `VTBL`.
+structures: `DBFG`, `UPFG`, `PPCH`, `FWVR`, `NVHC`, `UPST`, `STBC`, `UMFG` and
+`VTBL`.
 The `PPCH` entry format is decoded; `NVHC` is summarized because its per-entry
 layout is not fully mapped yet.
 
@@ -17,7 +18,7 @@ import struct
 import sys
 from pathlib import Path
 
-MAGICS = [b"DBFG", b"PPCH", b"FWVR", b"NVHC", b"UPST", b"STBC", b"VTBL", b"UMFG", b"NFSB"]
+MAGICS = [b"DBFG", b"UPFG", b"PPCH", b"FWVR", b"NVHC", b"UPST", b"STBC", b"VTBL", b"UMFG", b"NFSB"]
 PPCH_ENTRY = 60
 
 

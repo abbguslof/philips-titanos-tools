@@ -47,6 +47,12 @@ class TestBootMetadata(unittest.TestCase):
         found = boot_metadata.scan_magics(data)
         self.assertEqual(found, [("DBFG", 16), ("PPCH", 36)])
 
+    def test_scan_finds_update_flag_record(self):
+        # p9 0x200 held a UPFG record on the board whose update did not finish
+        # (doc 48).
+        data = b"DBFG" + b"\0" * 0x1FC + b"UPFG" + b"\0" * 12
+        self.assertEqual(boot_metadata.scan_magics(data), [("DBFG", 0), ("UPFG", 0x200)])
+
     def test_wrong_magic(self):
         self.assertIsNone(boot_metadata.parse_ppch(b"NOPE", 0))
         self.assertIsNone(boot_metadata.parse_stbc(b"NOPE", 0))

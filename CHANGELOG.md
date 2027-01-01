@@ -62,6 +62,14 @@
 
 ### Changed
 
+- `tools/pihole/blocklist.txt`: the Philips & Titan OS section is regrouped
+  into telemetry, bidding, FAST/SSAI, and legacy NetTV/Vewd, with the
+  launcher domains (`app.titanos.tv`, `eu.app.titanos.tv`, `titanos.tv`) left
+  commented out. It adds `ads.titanos.tv`, `android-promo.titanos.tv` and
+  `philips-beacons.xumo.com` from the #40 report, which are **REPORTED** and
+  not verified by the maintainer. It also drops three broken entries: two
+  truncated names (`d179kwmlpc4o47.cloudfront.ne`, `infolink.pavv.co.k`) and an
+  SRV record name that is not a hostname. The list stays at 635 domains.
 - [doc 67](docs/research/67-tpn236e-43pus7608-nbrowser-cdp-2026-12-19.md)
   pitfall 1 moves from **INFERRED** to **VERIFIED (static)**: the #29 follow-up
   ran `sesearch` against the build's `policy.30` and showed `nvtopera_t` has no

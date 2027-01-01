@@ -10,36 +10,53 @@
 # =====================================================================
 
 # ---------------------------------------------------------------------
-# Philips & Titan OS (Ad Bidding, Telemetry, Cloud Shell)
-# --- DSP / Real-Time Bidding Ad Creatives ---
-bidtheatre.com
-creatives.bidtheatre.com
+# Philips & Titan OS (ad bidding, telemetry, legacy NetTV and Vewd)
 # ---------------------------------------------------------------------
-89b730ac922a41429ffca1e9dc2dbb68.mediatailor.us-east-1.amazonaws.com
-ad.nettvservices.com
-ads.wurl.tv
-# WARNING: the launcher and virtual keyboard are served from these domains.
-# Uncomment only after you have a local UI replacement.
-# app.titanos.tv
-certs-store.core.cloud.vewd.com
+# Home-screen autoplay video ads, reported on 2026 TPN256E firmware
+# (docs/research/74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md).
+# ads.titanos.tv is a CNAME to cloudfront.net, so block it by name.
+ads.titanos.tv
+android-promo.titanos.tv
+philips-beacons.xumo.com
+
+# Telemetry and analytics
 dac-api-prod.tpv-analytics.com
-deviceportal.nettvservices.com
-epg.corio.com
 events-prod01.eu.prod.titanos.tv
 events.prod.titanos.tv
+tpv-analytics.com
+
+# Real-time bidding and ad creatives
+bidtheatre.com
+creatives.bidtheatre.com
+springserve.com
+tiles.springserve.com
+tv.springserve.com
+video.springserve.com
+
+# FAST channels and server-side ad insertion
+89b730ac922a41429ffca1e9dc2dbb68.mediatailor.us-east-1.amazonaws.com
+ads.wurl.tv
+rightsboosterltd-scl-1-se.titan.wurl.tv
+titan.wurl.tv
+wurl.tv
+
+# Legacy NetTV portal and Vewd (Opera) services
+ad.nettvservices.com
+certs-store.core.cloud.vewd.com
+deviceportal.nettvservices.com
+epg.corio.com
 legacyportal.nettvservices.com
 metrics.core.cloud.vewd.com
 nettv.corio.com
-rightsboosterltd-scl-1-se.titan.wurl.tv
-springserve.com
 telemetry.vewd.com
-tiles.springserve.com
-titan.wurl.tv
+
+# WARNING: the launcher, home search and virtual keyboard load from these
+# domains, and titanos.tv also serves the app store and updates. Uncomment
+# only after you have a local UI replacement. Block the named hosts above
+# instead of the whole zone.
+# app.titanos.tv
+# eu.app.titanos.tv
 # titanos.tv
-tpv-analytics.com
-tv.springserve.com
-video.springserve.com
-wurl.tv
 
 # ---------------------------------------------------------------------
 # Samsung Smart TV (ACR, AdHub, CloudSolution, Telemetry) (100 domains)
@@ -586,12 +603,11 @@ stats.hbbtv.smartclip.net
 tcllauncher.com
 
 # ---------------------------------------------------------------------
-# General Connected TV (CTV) Ad Networks, Trackers & ACR (104 domains)
+# General Connected TV (CTV) Ad Networks, Trackers & ACR (101 domains)
 # ---------------------------------------------------------------------
 2mdn.net
 7345023508.fxm9485766783.com
 7345023508.fxmconnect.com
-_xmpp-client._tcp.managed.xmpp.foxtel.com.au
 a1.resources.foxtel.com.au
 ad.71i.de
 ads.aimitv.com
@@ -618,7 +634,6 @@ control.tvinteractive.tv
 control2.tvinteractive.tv
 coordinator-production-28516768.us-east-1.elb.amazonaws.com
 customerevents.netflix.com
-d179kwmlpc4o47.cloudfront.ne
 d179kwmlpc4o47.cloudfront.net
 d1jwpcr0q4pcq0.cloudfront.net
 d1oxlq5h9kq8q5.cloudfront.net
@@ -657,7 +672,6 @@ hse24.tvtelemetrie.de
 huan.tv
 i-stream.pl
 ichnaea.netflix.com
-infolink.pavv.co.k
 itv.ard.de
 lgad.cjpowercast.com
 lgad.cjpowercast.com.edgesuite.net

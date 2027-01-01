@@ -1019,6 +1019,9 @@ Checks:
   files.
 - The doc 49 edit adds `search` to the unconfined directory permission list,
   matching the `policy.30` rule quoted on issue #29.
+- `tools/pihole/blocklist.txt` gains three hostnames from issue #40 and loses
+  three malformed entries. It holds public hostnames only, and the section
+  counts in its headers match the entries.
 - Model tables, FAQ, `STATE.md`, the research index and the MkDocs nav include
   doc 74. `pyproject.toml` and tags stay at 0.4.30 until the full release.
 

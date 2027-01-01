@@ -86,8 +86,13 @@ network-level debloating. The blocklist is a compiled list of public smart-TV
 telemetry/ad domains; verify upstream licenses before redistributing it. The
 Titan OS cloud-shell domains (`app.titanos.tv`, `titanos.tv`) are commented out
 by default because blocking them breaks the launcher and the on-screen keyboard.
-Uncomment them only after you have a local UI replacement. The whitelist keeps
-connectivity checks and streaming apps working.
+Uncomment them only after you have a local UI replacement. Block the named
+hosts instead of the zone. The Philips section includes `ads.titanos.tv`,
+`android-promo.titanos.tv` and `philips-beacons.xumo.com`, reported on a
+`TPN256E` unit for the December 2026 home-screen autoplay ads
+([doc 74](74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md));
+the maintainer has not verified them. The whitelist keeps connectivity checks
+and streaming apps working.
 
 Blocking is not a substitute for the on-device root path. It is useful for
 reducing background load and telemetry while you plan deeper changes.

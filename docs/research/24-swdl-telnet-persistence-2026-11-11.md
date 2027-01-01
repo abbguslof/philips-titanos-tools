@@ -5,7 +5,10 @@ Status: **REPORTED on hardware** by an external contributor (Pedram) on
 `TPN256E_V056.010.032.001`. Not independently reproduced by this repo's
 maintainer. Subsequent USB autoroot logs confirm the unit and its USB root path,
 but they do not include the USB-less `root_boot.log`, so the persistence result
-stays REPORTED. The vendor seam itself is **VERIFIED statically** in the
+stays REPORTED. A second `TPN256E` unit, the `55PUS8500/62` on
+`V056.010.035.001`, reports a USB-less cold boot with a fresh-uptime
+`root_boot.log` ([doc 74](74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md));
+that report is also unreproduced. The vendor seam itself is **VERIFIED statically** in the
 extracted `ap0` (`run_custom_impl.sh`) and was already listed as a vendor update
 surface in [webview and IPC](13-webview-launcher-ipc.md#vendor-swdl-overlay) and
 [app framework](14-app-framework.md#vendor-customization-hooks).

@@ -1001,3 +1001,25 @@ Checks:
   coverage remains 130 tests.
 
 Verdict: GO.
+
+## Addendum 2026-12-29 (PR #39, issue #40, and the #29 follow-up)
+
+New material: `docs/research/74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md`,
+the PR #39 Wayland measurements in doc 41 and
+`evidence/tpn236e-55pus8108/README.md`, and the doc 49 permission-list fix.
+
+Checks:
+- Doc 74 carries the field report from issue #40 as **REPORTED**. It lists
+  no serial, MAC, SSID, IP address, PIN, pairing credential, or vendor
+  file. The reporter's `id`, version string, layout sizes and `iptables`
+  rule counts are the only device values. The FreeTitan netblock list and
+  the reporter's `root_boot.sh` changes are not copied.
+- PR #39 publishes selected protocol metadata and two source-capture
+  hashes. It omits process IDs, boot identifiers, raw captures and vendor
+  files.
+- The doc 49 edit adds `search` to the unconfined directory permission list,
+  matching the `policy.30` rule quoted on issue #29.
+- Model tables, FAQ, `STATE.md`, the research index and the MkDocs nav include
+  doc 74. `pyproject.toml` and tags stay at 0.4.30 until the full release.
+
+Verdict: GO.

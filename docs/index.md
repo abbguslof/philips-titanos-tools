@@ -41,6 +41,7 @@ different limits. The full table is in [Supported models](models.md).
 | :--- | :--- | :--- |
 | `55PUS8000/12` | `TPA256E_V056.002.236.191` | **VERIFIED (lab)** |
 | `55PUS8450/12` | `TPN256E_V056.010.032.001` | **REPORTED** |
+| `55PUS8500/62` | `TPN256E_V056.010.035.001` | **REPORTED** |
 | `50PUS7810/12` | `TPN256E_V056.010.026.001` | **REPORTED** |
 | `77OLED760/12` | `058.010.032.001` | **REPORTED** |
 | `55PUS9050/12` | `TPN258E_V058.010.032.001` | **REPORTED** |
@@ -55,6 +56,9 @@ If your model is missing, open a
 
 ## Latest research
 
+- [`55PUS8500/62` on `V056.010.035.001`](research/74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md):
+  USB autoroot, `/swdl` persistence with a USB-less `root_boot.log`, and a
+  boot-time `iptables -m string` ad block. **REPORTED**, not reproduced.
 - [`TPN25.6E LA` full service manual](research/72-tpn256e-service-manual-2026-12-22.md):
   `50PUS7810/12` uses `715GF061C` with `NT72690TBG-8C/W` and Samsung
   `KLM8G1GETF-B041` 8 GB eMMC. Includes `CN131` service-port, EJTAG

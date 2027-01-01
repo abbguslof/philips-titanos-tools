@@ -20,6 +20,11 @@ prove what is portable, not to test boot-chain writes or risky kernel payloads.
 The 8450 confirms that partition numbers and boot hooks are firmware-specific.
 Do not copy the 8000 bootchain assumptions to it.
 
+A second `TPN256E` unit, the `55PUS8500/62` on `V056.010.035.001`, reports
+the same `/swdl` hook after a USB-less cold boot, with `root_boot.log` showing
+a fresh uptime ([doc 74](74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md)).
+That is a second report, not a maintainer reproduction on the 8450.
+
 ## Read-only comparison
 
 Run only `tools/deep_probe.py` on the 8450, with the owner's agreement:

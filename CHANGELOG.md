@@ -13,6 +13,19 @@
   a CURRENT mode of 1920 × 1080 at 60 Hz with scale 1 and transform 0. Access
   from an ordinary app, the stock loader search path, rendering, visible
   output and physical panel mapping remain **OPEN**.
+- [doc 74](docs/research/74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md):
+  field report for the `55PUS8500/62` (`TPN256E`, `V056.010.035.001`, issue
+  #40). USB autoroot gave a root shell on the first try. `persist_root.sh`
+  chose the `/swdl` variant, and a USB-less cold boot opened `:2323` with a
+  fresh-uptime `root_boot.log`; `customer_env.sh` is not sourced on this
+  build. Also records the streaming-hash rule for an `nc` backup and a
+  boot-time `iptables -m string` ad block that needs `-w 5` to avoid an
+  `xtables` lock race. Status **REPORTED**; the maintainer has not
+  reproduced it. The `/swdl` result is a second `TPN256E` report, so docs
+  [12](docs/research/12-verified-findings-and-dead-ends.md),
+  [24](docs/research/24-swdl-telnet-persistence-2026-11-11.md) and
+  [27](docs/research/27-8450-portability.md) now point to it. Model tables,
+  FAQ, `STATE.md`, research index and MkDocs nav include the new unit.
 - Measured live process domains and ARM library metadata for the
   `55PUS8108/12` (`TPN236E`, `236.006.169.001`) from a 23 December capture
   (PR #38): [doc 41](docs/research/41-tpn236e-55pus8108-2026-11-21.md) records

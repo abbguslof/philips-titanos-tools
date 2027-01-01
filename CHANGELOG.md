@@ -4,6 +4,15 @@
 
 ### Added
 
+- Wayland connection and output metadata for the `55PUS8108/12`
+  (`TPN236E`, `236.006.169.001`) from a 28 December capture (PR #39). A
+  prepared UID-0 probe connected to `/tmp/wayland-0`, and the socket peer
+  matched the Weston process from the same boot. [Doc 41](docs/research/41-tpn236e-55pus8108-2026-11-21.md)
+  and the [evidence index](evidence/tpn236e-55pus8108/README.md) record
+  `wl_compositor` v4, `wl_shm` v1, `xdg_wm_base` v1, one `wl_output` v3, and
+  a CURRENT mode of 1920 × 1080 at 60 Hz with scale 1 and transform 0. Access
+  from an ordinary app, the stock loader search path, rendering, visible
+  output and physical panel mapping remain **OPEN**.
 - Measured live process domains and ARM library metadata for the
   `55PUS8108/12` (`TPN236E`, `236.006.169.001`) from a 23 December capture
   (PR #38): [doc 41](docs/research/41-tpn236e-55pus8108-2026-11-21.md) records

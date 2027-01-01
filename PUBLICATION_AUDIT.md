@@ -1002,7 +1002,7 @@ Checks:
 
 Verdict: GO.
 
-## Addendum 2026-12-29 (PR #39, issue #40, and the #29 follow-up)
+## Addendum 2026-12-29 (PR #39, issue #40, the #29 follow-up, and doc 75)
 
 New material: `docs/research/74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md`,
 the PR #39 Wayland measurements in doc 41 and
@@ -1024,5 +1024,8 @@ Checks:
   counts in its headers match the entries.
 - Model tables, FAQ, `STATE.md`, the research index and the MkDocs nav include
   doc 74. `pyproject.toml` and tags stay at 0.4.30 until the full release.
+- Doc 75 is a plan with no new device data. The `deep_probe.py` readiness
+  summary runs through the same redaction as the report body, and the new
+  commands are reads only; the read-only allowlist test covers them.
 
 Verdict: GO.

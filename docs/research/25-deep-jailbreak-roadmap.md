@@ -37,6 +37,9 @@ the certified media stack.
 Level 3.5 is the deepest **reversible** target. Level 4 is the deepest
 jailbreak, and it remains a research project until a recovery path exists.
 
+The software-only path for field units, with no programmer and no boot-chain
+write, is the [universal track](75-universal-track-plan-2027-01-01.md).
+
 ## Why Level 4 is blocked
 
 The 8000 boot chain is `XBoot -> ATF a64m -> Linux`. There is no interactive

@@ -65,7 +65,7 @@ COMMANDS = [
     ("iomem", "cat /proc/iomem", 20),
     ("module-files", "ls -l /mtd_apexe/board/modules 2>/dev/null", 20),
     ("module-hashes", "sha256sum /mtd_apexe/board/modules/*.ko 2>/dev/null", 120),
-    ("selinux", "getenforce; cat /sys/fs/selinux/enforce 2>/dev/null; cat /sys/fs/selinux/policyvers 2>/dev/null; sha256sum /sys/fs/selinux/policy 2>/dev/null", 30),
+    ("selinux", "getenforce; cat /sys/fs/selinux/enforce 2>/dev/null; echo; cat /sys/fs/selinux/policyvers 2>/dev/null; echo; sha256sum /sys/fs/selinux/policy 2>/dev/null", 30),
     ("hooks", "grep -nE 'customer_env|/swdl/telnet/telnetd' /mtd_apexe/board/run.sh /mtd_apexe/board/run_custom_impl.sh 2>/dev/null", 20),
     ("apdat", "ls -l /mtd_rwarea/apdat 2>/dev/null", 20),
     ("swdl", "ls -l /swdl 2>/dev/null", 20),
@@ -84,7 +84,7 @@ COMMANDS = [
     ("carrier-module", "f=/mtd_apexe/board/modules/ndp_logo.ko; ls -l \"$f\" 2>/dev/null && sha256sum \"$f\" && tr -c '[:print:]' '\\n' < \"$f\" | grep -m1 '^vermagic='", 30),
     ("kernel-config", "zcat /proc/config.gz 2>/dev/null | grep -E '^(# )?CONFIG_(CFI_CLANG|MODULE_SIG|MODULE_SIG_FORCE|MODVERSIONS|SECURITY_LOCKDOWN_LSM|STRICT_KERNEL_RWX)[ =]' || echo 'no /proc/config.gz'", 30),
     ("updater-library", "sha256sum /mtd_apexe/board/lib/libfwup.so* 2>/dev/null", 60),
-    ("persistence-state", "ls -l /mtd_rwarea/apdat/root_boot.log /mtd_rwarea/apdat/root_boot.ready /mtd_rwarea/apdat/root_boot.ready.failed /swdl/telnet/telnetd 2>/dev/null; tail -n 5 /mtd_rwarea/apdat/root_boot.log 2>/dev/null", 20),
+    ("persistence-state", "ls -l /mtd_rwarea/apdat/root_boot.log /mtd_rwarea/apdat/root_boot.ready /mtd_rwarea/apdat/root_boot.ready.failed /swdl/telnet/telnetd /mtd_apdat/customer_env.sh 2>/dev/null; tail -n 5 /mtd_rwarea/apdat/root_boot.log 2>/dev/null", 20),
     ("free-space", "df -k /mtd_rwarea /swdl /tmp 2>/dev/null", 20),
 ]
 
@@ -144,7 +144,7 @@ def summarize(outputs: dict) -> list:
     rows = []
 
     version = get("firmware-version")
-    model = _first(version, r"#model:([^,\s]+)")
+    model = _first(version, r"(?:^|[#\s])model:([^,\s]+)")
     if model:
         rev = _first(version, r"\brev:([^,\s]+)")
         chip = _first(version, r"\bChipID:([^,\s]+)")
@@ -189,7 +189,7 @@ def summarize(outputs: dict) -> list:
 
     selinux = get("selinux")
     mode = _first(selinux, r"^(Enforcing|Permissive|Disabled)")
-    policy = _first(selinux, r"^([0-9a-f]{64})\s")
+    policy = _first(selinux, r"([0-9a-f]{64})\s+\S*/sys/fs/selinux/policy")
     rows.append(("SELinux", (mode or "unknown") + (f", policy {policy[:12]}" if policy else "")))
 
     updater = get("updater-library")
@@ -197,14 +197,23 @@ def summarize(outputs: dict) -> list:
     rows.append(("Updater library", "; ".join(f"{name} {digest[:12]}" for digest, name in libs) or "not found"))
 
     state = get("persistence-state")
-    if "root_boot.ready.failed" in state:
-        persist = "failed marker present"
-    elif "root_boot.ready" in state:
-        persist = "ready marker present"
-    elif "root_boot.log" in state:
-        persist = "log only"
+    listed = lambda path: re.search(rf"\s{re.escape(path)}$", state, re.M) is not None
+    hook_files = []
+    if "customer_env.sh" in found:
+        hook_files.append("/mtd_apdat/customer_env.sh")
+    if "/swdl/telnet/telnetd" in found:
+        hook_files.append("/swdl/telnet/telnetd")
+    installed = [path for path in hook_files if listed(path)]
+    if not hook_files:
+        persist = "no hook in this firmware"
+    elif installed:
+        persist = "hook installed (" + ", ".join(installed) + ")"
     else:
-        persist = "not installed"
+        persist = "hook not installed (" + ", ".join(hook_files) + " missing)"
+    marker = re.search(r"(\w{3}\s+\d+\s+[\d:]+)\s+\S*/root_boot\.ready(\.failed)?$", state, re.M)
+    if marker:
+        kind = "failed" if marker.group(2) else "ready"
+        persist += f"; last {kind} marker {' '.join(marker.group(1).split())}"
     rows.append(("Persistence state", persist))
 
     space = get("free-space")

@@ -22,7 +22,10 @@
   hash, persistence markers, free space) and opens the report with a
   **Readiness summary** table; the manifest carries the same fields. It now
   checks the SSH connection once and stops with a clear error, instead of
-  timing out on every command when Dropbear is down. Three new tests cover
+  timing out on every command when Dropbear is down. The parser handles the
+  `FWVR` header and the unterminated `policyvers` output seen on a `TPN256E`
+  `032` build, and it reports whether this firmware's hook file exists
+  instead of trusting an old `root_boot.ready` marker. Four new tests cover
   the summary parser and the early stop.
 - `tools/carrier_ctl.py poke` reads the target before writing and takes
   `--expect HEX`; it refuses the write if the live bytes differ. It also
@@ -136,7 +139,7 @@
 
 - Status is **VERIFIED (service manual)** for the extracted hardware facts and
   **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. No new
-  hardware test was run. Test coverage is 140 tests.
+  hardware test was run. Test coverage is 141 tests.
 
 ## 0.4.30 - 2026-12-22
 

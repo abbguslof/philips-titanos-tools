@@ -59,7 +59,10 @@ class TestDeepProbe(unittest.TestCase):
             "kernel-config": "CONFIG_CFI_CLANG=y\n# CONFIG_MODULE_SIG is not set\nCONFIG_MODVERSIONS=y\n",
             "selinux": "Enforcing\n1\n33\n" + "b" * 64 + "  /sys/fs/selinux/policy\n",
             "updater-library": "c" * 64 + "  /mtd_apexe/board/lib/libfwup.so.4.0\n",
-            "persistence-state": "-rwxr-xr-x 224 /swdl/telnet/telnetd\n-rw-r--r-- 0 /mtd_rwarea/apdat/root_boot.ready\n",
+            "persistence-state": (
+                "-rwxr-xr-x 1 root root 224 Dec 29 18:30 /swdl/telnet/telnetd\n"
+                "-rw-r--r-- 1 root root 53 Dec 29 18:31 /mtd_rwarea/apdat/root_boot.ready\n"
+            ),
             "free-space": (
                 "Filesystem 1K-blocks Used Available Use% Mounted on\n"
                 "/dev/mmcblk0p27 1843200 102400 1740800 6% /mtd_rwarea\n"
@@ -78,7 +81,10 @@ class TestDeepProbe(unittest.TestCase):
         )
         self.assertEqual(rows["SELinux"], "Enforcing, policy bbbbbbbbbbbb")
         self.assertEqual(rows["Updater library"], "libfwup.so.4.0 cccccccccccc")
-        self.assertEqual(rows["Persistence state"], "ready marker present")
+        self.assertEqual(
+            rows["Persistence state"],
+            "hook installed (/swdl/telnet/telnetd); last ready marker Dec 29 18:31",
+        )
         self.assertEqual(rows["Free space"], "/mtd_rwarea 1700 MiB")
 
     def test_readiness_summary_customer_env_and_missing_data(self):
@@ -88,14 +94,47 @@ class TestDeepProbe(unittest.TestCase):
                 "/mtd_apexe/board/run_custom_impl.sh:133:/swdl/telnet/telnetd\n"
             ),
             "kernel-config": "no /proc/config.gz\n",
-            "persistence-state": "/mtd_rwarea/apdat/root_boot.ready.failed\n",
+            "persistence-state": "-rw-r--r-- 1 root root 0 Dec 1 10:00 /mtd_rwarea/apdat/root_boot.ready.failed\n",
         }))
         self.assertEqual(rows["Persistence hook"], "customer_env.sh, /swdl/telnet/telnetd")
         self.assertEqual(rows["Kernel config"], "not exposed")
-        self.assertEqual(rows["Persistence state"], "failed marker present")
+        self.assertEqual(
+            rows["Persistence state"],
+            "hook not installed (/mtd_apdat/customer_env.sh, /swdl/telnet/telnetd missing); "
+            "last failed marker Dec 1 10:00",
+        )
         self.assertEqual(rows["Carrier candidate"], "ndp_logo.ko not found")
         self.assertEqual(rows["Firmware"], "unknown")
         self.assertEqual(rows["Updater library"], "not found")
+
+    def test_readiness_summary_after_an_update(self):
+        # Output shapes from a TPN256E 032 build after an OTA update removed
+        # the customer_env.sh persistence: FWVR header, no trailing newline
+        # from policyvers, and stale markers from the last rooted boot.
+        rows = dict(deep_probe.summarize({
+            "firmware-version": (
+                "FWVR\n model:TPN256E_V056,rev:001,ChipID:690,SWType:secure,"
+                "upgrade_xboot:yes,PKG_KWORD:PH_2K25_ALL_EU_NT72690build-date:\n"
+                "2026-10-20 15:55:14\n"
+            ),
+            "hooks": (
+                "/mtd_apexe/board/run_custom_impl.sh:133:  if [ -x /swdl/telnet/telnetd ]; then\n"
+                "/mtd_apexe/board/run_custom_impl.sh:134:    /swdl/telnet/telnetd\n"
+            ),
+            "selinux": "Enforcing\n133" + "d" * 64 + "  /sys/fs/selinux/policy\n",
+            "persistence-state": (
+                "-rwxrwxrwx. 1 root root 25334 Dec 16 19:01 /mtd_rwarea/apdat/root_boot.log\n"
+                "-rwxrwxrwx. 1 root root    53 Dec 16 19:01 /mtd_rwarea/apdat/root_boot.ready\n"
+                "-rwxrwxrwx. 1 root root  6783 Dec 14 23:38 /mtd_apdat/customer_env.sh\n"
+            ),
+        }))
+        self.assertEqual(rows["Firmware"], "TPN256E_V056 rev 001, ChipID 690")
+        self.assertEqual(rows["Build date"], "2026-10-20 15:55:14")
+        self.assertEqual(rows["SELinux"], "Enforcing, policy dddddddddddd")
+        self.assertEqual(
+            rows["Persistence state"],
+            "hook not installed (/swdl/telnet/telnetd missing); last ready marker Dec 16 19:01",
+        )
 
     def test_unreachable_host_stops_after_one_attempt(self):
         import io

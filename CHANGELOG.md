@@ -25,8 +25,22 @@
   timing out on every command when Dropbear is down. The parser handles the
   `FWVR` header and the unterminated `policyvers` output seen on a `TPN256E`
   `032` build, and it reports whether this firmware's hook file exists
-  instead of trusting an old `root_boot.ready` marker. Four new tests cover
+  instead of trusting an old `root_boot.ready` marker. It reads the `FWVR`
+  model after the binary header, strips control bytes from the report text
+  (the raw files keep them), and adds a `boot-flag` command with `Root
+  device` and `Boot flag (p9 DBFG 0x10)` summary rows. Six new tests cover
   the summary parser and the early stop.
+- [Lab update evidence](evidence/deep/2027-01-01-lab-ota-032.md): an
+  automatic network update moved the lab `55PUS8000/12` from
+  `TPN256E_V056.002.236.191` to `TPN256E_V056.010.032.001`. The build boots
+  slot 0 (`DBFG` `1`), holds a new XBoot in both boot areas, loads a new
+  SELinux policy, and no longer reads `customer_env.sh`. The kernel and
+  `ndp_logo.ko` are byte-identical. USB autoroot restored root, and a fresh
+  backup was pulled over SSH with matching TV and local digests.
+  `persist_root.sh` chose the `/swdl/telnet/telnetd` hook, kept the Dropbear
+  block, and a USB-less cold boot brought back `:2323` and `:2222`. This
+  verifies the `/swdl` hook on the lab; docs 12, 24, 25, 27, ADR 0003 and the
+  model tables now say so.
 - `tools/carrier_ctl.py poke` reads the target before writing and takes
   `--expect HEX`; it refuses the write if the live bytes differ. It also
   fixes a bug: a partial last word was padded with zeros, so a 5-byte poke
@@ -91,6 +105,34 @@
 
 ### Changed
 
+- `payloads/persist_root.sh` keeps local blocks on a reinstall. The new
+  `root_boot.sh` marks a `# --- local blocks: begin/end ---` section; the
+  installer copies that section, or the lines after the `sleep 5` delay in an
+  older script, from the old script into the new one. It checks the merged
+  script with `sh -n`, its line count and its last line, and saves the old
+  one as `root_boot.sh.prev`. It refuses the merge, and leaves the old
+  script in place, when a begin marker has no end marker or a legacy script
+  has no BusyBox check after the delay. Before this, a reinstall after a
+  firmware update would have deleted the Dropbear block. Eight new tests run
+  the merge with the host `sh` and `awk`; the same function ran under the
+  TV's BusyBox.
+- [Recovery gate](docs/guides/recovery-gate.md): the SSH pull hashes the
+  user area on the TV while it streams, through a FIFO, because the running
+  system writes its data partitions and `/tmp` is only about 700 MiB. It
+  also says to take a new backup after every firmware update, and marks the
+  boot-selection section as original-board only. [Doc 74](docs/research/74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md)
+  adds the missing `mkfifo` to the reported `nc` pipeline.
+- [Persistent root](docs/guides/persistent-root.md) adds an "After a
+  firmware update" section and documents the local-blocks section and
+  `root_boot.sh.prev`. Doc 23 and `payloads/root_boot.opt-block.sh` point
+  to the markers.
+- [Doc 48](docs/research/48-ab-switch-failure-2026-11-22.md) adds a
+  follow-up: slot 0 boots on the replacement board after the network
+  update, so the `lnikauth` failure is not a fixed property of slot 0. Doc
+  46 points to it. The [doc 75](docs/research/75-universal-track-plan-2027-01-01.md)
+  support matrix adds the lab on `032`.
+- `STATE.md`, README, model support, site home and FAQ list the lab on
+  `TPN256E_V056.010.032.001`, with `236.191` as the earlier build.
 - `tools/pihole/blocklist.txt`: the Philips & Titan OS section is regrouped
   into telemetry, bidding, FAST/SSAI, and legacy NetTV/Vewd, with the
   launcher domains (`app.titanos.tv`, `eu.app.titanos.tv`, `titanos.tv`) left
@@ -138,8 +180,10 @@
 ### Notes
 
 - Status is **VERIFIED (service manual)** for the extracted hardware facts and
-  **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. No new
-  hardware test was run. Test coverage is 141 tests.
+  **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. The
+  only hardware work was on the lab TV: read-only probes, the backup, and the
+  persistence reinstall. No boot-area, `p9` or NFSB write. Test coverage is
+  151 tests.
 
 ## 0.4.30 - 2026-12-22
 

@@ -1,17 +1,23 @@
 # Current state
 
-Updated: 2026-12-22.
+Updated: 2027-01-01.
 
 Target: Philips `55PUS8000/12`, chassis `TPA256E` / `TPN256E` (service manual
 `SPN25.6E LA`), mainboard `715GD542` / `TPD.NT72690.PC762 (T)`, SoC
-`NT72690TBG-8C/S`, firmware `TPA256E_V056.002.236.191`.
+`NT72690TBG-8C/S`. The replacement board runs `TPN256E_V056.010.032.001`; the
+original board ran `TPA256E_V056.002.236.191`.
 
 The original lab mainboard is in the XBoot loop after the 2026-11-22 A/B test
 ([doc 48](docs/research/48-ab-switch-failure-2026-11-22.md)). A replacement
 mainboard is installed and set up on firmware `TPN256E_V056.002.236.191`. On
 2026-12-14 it was rooted from the USB autoroot stick, backed up read-only, and
 given the persistent `customer_env.sh` root hook; the root shell returned on
-`:2323` after a USB-less cold boot. The replacement board never received a
+`:2323` after a USB-less cold boot. In December 2026 an
+automatic network update moved it to `TPN256E_V056.010.032.001`. That build
+boots slot 0 and no longer reads `customer_env.sh`, so root came back through
+the USB stick and the hook moved to `/swdl/telnet/telnetd`
+([update evidence](evidence/deep/2027-01-01-lab-ota-032.md)). Automatic
+updates are now off. The replacement board never received a manual
 boot-area, p9, boot-part, or NFSB write. Do not write the original board's p9
 image, eMMC backup, or boot areas to the replacement board. The rows under the
 original-mainboard heading are historical results from the original board.
@@ -22,13 +28,16 @@ hold the evidence; this page records what is true now and what is blocked.
 Status labels: **VERIFIED**, **REPORTED**, **TESTED-NEGATIVE**, **INFERRED**,
 **OPEN**.
 
-## Replacement mainboard (2026-12-14)
+## Replacement mainboard (2026-12-14, updated 2027-01-01)
 
 | Area | State | Evidence |
 | :--- | :--- | :--- |
-| Setup | **VERIFIED.** Stock setup complete on `TPN256E_V056.002.236.191`; WiFi connected; stock UI runs | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
+| Firmware update | **VERIFIED.** Network update to `TPN256E_V056.010.032.001` (build 2026-10-20); kernel unchanged; boots slot 0 (`DBFG` `1`, `root=/dev/mmcblk0p19`); `boot0 == boot1` `15b25554…`; SELinux Enforcing, new policy `76ca3f00…`; `modules_disabled=0`; `ndp_logo.ko` byte-identical | [Update evidence](evidence/deep/2027-01-01-lab-ota-032.md) |
+| Backup on `032` | **VERIFIED read-only.** Boot areas, `p9`, and the full user area pulled over SSH; TV and local digests match; the 2026-12-14 backup no longer matches this install | [Update evidence](evidence/deep/2027-01-01-lab-ota-032.md) |
+| Persistent root on `032` | **VERIFIED.** `persist_root.sh` chose `/swdl/telnet/telnetd` (`run_custom_impl.sh:133-134`) and kept the Dropbear block; after a USB-less cold boot `root_boot.sh` started at uptime 2 s, `root_boot.ready` at 12 s, `uid=0` on `:2323` and key-only SSH on `:2222`; boot areas and `p9` unchanged | [Update evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2027-01-01-lab-ota-032.md) |
+| Setup | **VERIFIED.** Stock setup complete on `TPN256E_V056.002.236.191` (before the update); WiFi connected; stock UI runs | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
 | USB root | **VERIFIED.** Cold boot with the autoroot stick; `uid=0(root)` on `:2323`, `context=initrc_t` | [USB autoroot](docs/research/05-usb-autorun-hook.md), [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
-| Persistent root | **VERIFIED.** `run.sh:461` sources `customer_env.sh`; `customer_env.sh` sources `root_boot.sh`; `:2323` returned after a USB-less cold boot; `idtv_data_t` labels; `root_boot.ready` written | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
+| Persistent root on `236.191` | **VERIFIED.** `run.sh:461` sources `customer_env.sh`; `customer_env.sh` sources `root_boot.sh`; `:2323` returned after a USB-less cold boot; `idtv_data_t` labels; `root_boot.ready` written | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
 | Backup | **VERIFIED read-only.** Full `/dev/mmcblk0` + `mmcblk0boot0`/`boot1` + bootchain manifest; `sha256sum -c` passes; local copies only | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
 | SELinux / kernel | `Enforcing` (1), policy version 33; `6.1.124-gd063554eebf5-ab6`; `root=/dev/mmcblk0p19 ro` | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
 | Boot areas | `boot0 == boot1` `eee415…30bd`; no boot-area, p9, boot-part, or NFSB write; `/swdl/autorun.upg` untouched | [Replacement evidence](evidence/deep/2026-12-14-replacement-root.md) |
@@ -235,7 +244,7 @@ bootchain or kernel carrier to them.
 
 ## Stop conditions
 
-- No full backup of the replacement board.
+- No full backup of the replacement board's current firmware.
 - No verified restore of a deliberately corrupted boot area.
 - No way to select or recover the boot area.
 - Any attempt to write the original board's p9 image or backup to the
@@ -271,3 +280,4 @@ bootchain or kernel carrier to them.
 - [2026-11-14 backup evidence](evidence/deep/2026-11-14-emmc-backup.md)
 - [2026-11-14 NDAL evidence](evidence/deep/2026-11-14-ndal-v4l2-reset.md)
 - [2026-12-14 replacement board root](evidence/deep/2026-12-14-replacement-root.md)
+- [2027-01-01 lab update to `032`](evidence/deep/2027-01-01-lab-ota-032.md)

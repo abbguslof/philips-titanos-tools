@@ -53,17 +53,38 @@ workstation side.
 
 ```sh
 # workstation
-mkdir -p /path/to/backup
-ssh -p 2222 root@<TV_IP> 'dd if=/dev/mmcblk0 bs=1048576' > /path/to/backup/emmc-user.img
-ssh -p 2222 root@<TV_IP> 'dd if=/dev/mmcblk0boot0 bs=4096' > /path/to/backup/mmcblk0boot0.img
-ssh -p 2222 root@<TV_IP> 'dd if=/dev/mmcblk0boot1 bs=4096' > /path/to/backup/mmcblk0boot1.img
-cd /path/to/backup && sha256sum emmc-user.img mmcblk0boot0.img mmcblk0boot1.img > SHA256SUMS
-sha256sum -c SHA256SUMS
+mkdir -p /path/to/backup && cd /path/to/backup
+ssh -p 2222 root@<TV_IP> 'dd if=/dev/mmcblk0boot0 bs=4096' > mmcblk0boot0.img
+ssh -p 2222 root@<TV_IP> 'dd if=/dev/mmcblk0boot1 bs=4096' > mmcblk0boot1.img
+ssh -p 2222 root@<TV_IP> 'sha256sum /dev/mmcblk0boot0 /dev/mmcblk0boot1'
+sha256sum mmcblk0boot0.img mmcblk0boot1.img
 ```
+
+The boot areas do not change while the TV runs, so a hash on the TV after the
+pull must match the local one. The user area does change: the running system
+writes its data partitions. Hash it on the TV while it streams. `/tmp` is a
+tmpfs of about 700 MiB, so the copy for the hash goes through a FIFO:
+
+```sh
+# workstation; BB is the busybox that root_boot.sh or autoroot copied to /tmp
+ssh -p 2222 root@<TV_IP> 'BB=/tmp/persist/busybox; rm -f /tmp/bk.fifo; $BB mkfifo /tmp/bk.fifo
+  $BB sha256sum < /tmp/bk.fifo > /tmp/bk.sha & dd if=/dev/mmcblk0 bs=1048576 2>/dev/null | $BB tee /tmp/bk.fifo; wait' > emmc-user.img
+ssh -p 2222 root@<TV_IP> 'cat /tmp/bk.sha; rm -f /tmp/bk.fifo /tmp/bk.sha'
+sha256sum emmc-user.img
+```
+
+The two user-area digests must match. Then write `SHA256SUMS` and check it on
+a second machine.
 
 The 2026-11-14 backup used this path because the available media drive is
 exFAT and the TV has no exFAT driver. See
 [the backup evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2026-11-14-emmc-backup.md).
+The 2027-01-01 backup of the replacement board after its firmware update used
+the FIFO pull above; see
+[the update evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2027-01-01-lab-ota-032.md).
+
+Take a new backup after every firmware update. An update rewrites a slot and
+can rewrite both boot areas, so an older backup no longer matches the TV.
 
 For the boot and metadata partitions, use the repo tool:
 
@@ -76,7 +97,9 @@ python3 tools/bootchain_inspect.py --dir dist/bootchain/<date>
 
 - `emmc-user.img` is 7,818,182,656 bytes.
 - Each boot area image is 4,194,304 bytes.
-- `sha256sum -c SHA256SUMS` passes on the TV and on a second machine.
+- The boot-area and `p9` digests match on the TV and on the workstation.
+- The user-area digest from the stream matches the local file.
+- `sha256sum -c SHA256SUMS` passes on a second machine.
 - The bootchain manifest records a `sha256` and `complete: true` for each item.
 - Keep a second copy on a different device.
 
@@ -100,7 +123,7 @@ boot-area selection or ISP/JTAG path.
 
 ## If the boot selection is wrong
 
-A failed A/B selection leaves the XBoot loop: `boot_area:0`, `lnikauth fail`,
+This section is for the original board. A failed A/B selection leaves the XBoot loop: `boot_area:0`, `lnikauth fail`,
 `BC over limit`. The eMMC data is intact; the p9 and boot-part values are
 wrong. This is not a data restore.
 

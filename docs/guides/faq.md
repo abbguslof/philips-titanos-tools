@@ -34,7 +34,7 @@ firmware mirror. "Hacking" is a search term, not a target.
 
 ## Which firmware is tested?
 
-- `55PUS8000/12`: `TPA256E_V056.002.236.191`
+- `55PUS8000/12`: `TPN256E_V056.010.032.001` (lab, since December 2026), earlier `TPA256E_V056.002.236.191`
 - `55PUS8450/12`: `TPN256E_V056.010.032.001`
 - `55PUS8500/62`: `TPN256E_V056.010.035.001`
 - `50PUS7810/12`: `TPN256E_V056.010.026.001`

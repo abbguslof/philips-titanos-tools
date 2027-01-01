@@ -98,12 +98,24 @@ shop; the p9 image and the two values are the whole brief.
 The live p9 image, the full backup, and the board photos stay local. The board
 photos contain serials and QR codes; they are not committed.
 
+## Follow-up: slot 0 boots after a network update (2027-01-01)
+
+The replacement board took a network update to `TPN256E_V056.010.032.001` in
+December 2026. That update wrote slot 0, set `DBFG` `0x10` to `1`, and the
+board boots slot 0 (`root=/dev/mmcblk0p19`, UMFG `p1` `0`, `p2` `1`). Both
+boot areas hold the same new XBoot. So `lnikauth` does not reject slot 0 as
+such. On the original board, the switch was manual, after a USB update that
+left slot 1 active. Which step of the network update licenses the slot is
+still open. See [the update evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2027-01-01-lab-ota-032.md).
+
 ## Limits
 
 - The recovery write is not done on the original board. It remains in the
   XBoot loop; the replacement board is set up, rooted, and backed up.
 - The eMMC BGA and heatsink access are unproven; the board may go to a shop.
-- The slot 0 license and the vendor update activation remain unresolved.
+- The slot 0 license and the vendor update activation remain unresolved. A
+  network update does activate slot 0 on the replacement board (follow-up
+  above); the step that licenses it is unknown.
 - No modified boot-area write.
 
 ## Evidence

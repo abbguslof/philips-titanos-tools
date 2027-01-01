@@ -76,12 +76,21 @@ and Boot sets, an `apdat` slice, and the `mmcblk0` user area
 
 Hash the stream while it is in flight. Hashing `/dev/mmcblk0` on the TV after
 the transfer gives a different digest, because the running system keeps
-writing the data partitions. A concurrent hash matched the local file:
+writing the data partitions. A concurrent hash matched the local file.
+
+`/tmp` is a tmpfs of about 700 MiB, so `/tmp/f` has to be a FIFO, not a
+file. Start the hash reader first:
 
 ```sh
-dd if=/dev/mmcblk0 | busybox tee /tmp/f | nc <host> <port>
-sha256sum < /tmp/f
+busybox mkfifo /tmp/f
+busybox sha256sum < /tmp/f > /tmp/f.sha256 &
+dd if=/dev/mmcblk0 bs=1048576 | busybox tee /tmp/f | busybox nc <host> <port>
+wait; cat /tmp/f.sha256; rm -f /tmp/f /tmp/f.sha256
 ```
+
+The report wrote the pipeline without `mkfifo`; this note adds it. The
+[recovery gate](../guides/recovery-gate.md#path-b-network-pull-to-the-workstation)
+uses the same FIFO over SSH.
 
 Two verified copies exist (workstation and stick). No boot-chain write was
 made.

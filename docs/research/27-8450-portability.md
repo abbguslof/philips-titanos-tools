@@ -13,7 +13,7 @@ prove what is portable, not to test boot-chain writes or risky kernel payloads.
 | Firmware | `TPA256E_V056.002.236.191` | `TPN256E_V056.010.032.001` |
 | Root partition | `mmcblk0p20` | `mmcblk0p19` (reported) |
 | `customer_env.sh` sourced by `run.sh` | Yes | No |
-| Persistence hook | `customer_env.sh` | `/swdl/telnet/telnetd` (REPORTED) |
+| Persistence hook | `customer_env.sh` on `236.191`, `/swdl/telnet/telnetd` on `032` (VERIFIED) | `/swdl/telnet/telnetd` (REPORTED) |
 | USB autoroot | VERIFIED | VERIFIED (external logs) |
 | USB-less persistence | VERIFIED | REPORTED; missing `root_boot.log` |
 

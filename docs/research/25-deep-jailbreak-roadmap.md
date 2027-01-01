@@ -27,7 +27,7 @@ the certified media stack.
 | Level | Capability | 8000 lab | Field units |
 | :--- | :--- | :--- | :--- |
 | 0 | Ephemeral `uid=0` via USB + cold boot | VERIFIED | 8450 VERIFIED (external) |
-| 1 | Persistent root after USB removal | VERIFIED (`customer_env.sh`) | 8450 REPORTED (`/swdl`) |
+| 1 | Persistent root after USB removal | VERIFIED (`customer_env.sh` on `236.191`, `/swdl` on `032`) | 8450 REPORTED (`/swdl`) |
 | 2 | Permissive SELinux, SSH, custom chroot userspace | VERIFIED | UNMEASURED |
 | 3 | Unsigned vendor-module carrier, kernel code execution, arbitrary R/W | VERIFIED (`ndp_logo`) | UNMEASURED |
 | 3.5 | Runtime kernel primitives: kallsyms, verifier patching, hardware control | VERIFIED (partial) | Lab first, then release ([doc 75](75-universal-track-plan-2027-01-01.md)) |
@@ -283,7 +283,8 @@ writes until Phase R.
 - [ ] `kerupm` update-mode verification and boot selection.
 - [ ] `p1/p2` U-Boot/FIT metadata and secure-chain verifier.
 - [ ] 8450 read-only inventory and `/swdl` persistence proof. The read-only
-  comparison is still PLAN; `/swdl` persistence is REPORTED.
+  comparison is still PLAN; `/swdl` persistence is REPORTED on the 8450 and
+  VERIFIED on the lab on the same `032` firmware.
 - [ ] Recovery engineering (Phase R). Backup and same-byte restore are done;
   corrupted-image restore, ISP/JTAG, and UART RX remain open.
 - [ ] Boot-chain verifier and key map (Phase B). Partial maps exist in docs

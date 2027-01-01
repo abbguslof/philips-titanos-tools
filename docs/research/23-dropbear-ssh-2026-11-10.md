@@ -64,7 +64,10 @@ Evidence: `evidence/install/ssh-boot.txt`.
 
 ## Persistence
 
-`root_boot.sh` runs after the driver marker and a 5 s delay:
+`root_boot.sh` runs the block after the driver marker and a 5 s delay. Scripts
+that `persist_root.sh` writes now mark that spot with
+`# --- local blocks: begin/end ---`; paste the block between the markers, and
+a reinstall keeps it. The block:
 
 - `payloads/root_boot.opt-block.sh` mounts the 700 tmpfs on `/root`, copies
   `authorized_keys`, and sets 700/700/600;

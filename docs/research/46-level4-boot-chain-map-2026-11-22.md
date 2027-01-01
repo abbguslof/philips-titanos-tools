@@ -6,6 +6,9 @@ the app-layer A/B boot-part switch are mapped. This note carries a correction:
 the live boot was slot 1/boot1, not slot 0. The update wrote slot 0 but did not
 license it. The A/B switch to slot 0 is **TESTED-NEGATIVE** in
 [48](48-ab-switch-failure-2026-11-22.md). No modified boot-area write.
+The map is for the original board on `236.191`. The replacement board on
+`TPN256E_V056.010.032.001` boots slot 0 after a network update, with
+`boot0 == boot1`; see the follow-up in 48.
 
 Target: Philips `55PUS8000/12`, firmware `TPA256E_V056.002.236.191`, kernel
 `6.1.124-gd063554eebf5-ab6`.

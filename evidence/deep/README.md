@@ -24,6 +24,7 @@ kept under the gitignored `dist/` tree and are not published.
 | [2026-12-14 replacement board root](2026-12-14-replacement-root.md) | The replacement board booted the USB autoroot stick, the full user area and boot areas were backed up read-only, and the `customer_env.sh` hook returned `uid=0` after a USB-less cold boot. Boot chain stock. |
 | [2026-12-14 replacement board baseline](2026-12-14-replacement-baseline.md) | Read-only inventory, Dropbear SSH, kernel carrier, backlight control, runtime NFSB raw mount, NAM `generic` shortcut launch, and browser VP9 playback on the replacement board. |
 | [2026-12-14 native video runtime](2026-12-14-native-video-runtime.md) | VP9 OMX decode through `omx_nvt_video_dec`, `HDR0` caps metadata forwarded as SDP colour events, and `rect-clip` geometry readback on the replacement board. |
+| [2027-01-01 lab update to 032](2027-01-01-lab-ota-032.md) | A network update moved the replacement board to `TPN256E_V056.010.032.001`: slot 0 boots, `customer_env.sh` is no longer read, USB autoroot restored root, and a fresh backup was pulled over SSH. |
 
 Method and limits: [boot image map](../../docs/research/28-boot-image-map.md),
 [deep roadmap](../../docs/research/25-deep-jailbreak-roadmap.md), and

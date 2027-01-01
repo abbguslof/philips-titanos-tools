@@ -64,7 +64,23 @@ Both variants always get the payload on `apdat`:
 ```text
 /mtd_rwarea/apdat/busybox              static armhf BusyBox
 /mtd_rwarea/apdat/root_boot.sh         boot script
+/mtd_rwarea/apdat/root_boot.sh.prev    previous boot script, on a reinstall
 ```
+
+`root_boot.sh` has a marked section for local additions such as the Dropbear
+block from `payloads/root_boot.opt-block.sh`:
+
+```sh
+# --- local blocks: begin ---
+...
+# --- local blocks: end ---
+```
+
+On a reinstall, the installer copies that section from the old script into
+the new one. A script from before the markers existed keeps the lines between
+the `sleep 5` firewall delay and the BusyBox check, which is where docs 23 and
+55 insert their blocks. The installer checks the merged script with `sh -n`
+before it replaces the old one.
 
 If `run.sh` sources `customer_env.sh`, it also writes:
 
@@ -133,6 +149,22 @@ Expected: `uid=0(root) ... initrc_t` without the stick.
 The hook waits for `/tmp/ntkdriver_completed`, then 5 seconds, then applies the
 firewall rule. The 20-second wait is conservative.
 
+## After a firmware update
+
+A vendor update can switch the boot hook. On the lab `55PUS8000/12`, a
+December 2026 network update to `TPN256E_V056.010.032.001` stopped reading
+`customer_env.sh`, so the TV came up without root. The `apdat` payload,
+Dropbear and its key survived.
+
+1. Regain root with the USB autoroot stick.
+2. Check which hook the new build reads (the two `grep` lines in the next
+   section).
+3. Take a new backup ([recovery gate](recovery-gate.md)) before any other
+   change.
+4. Run the installer again. It selects the hook for the new build and keeps
+   your local blocks.
+5. Prove persistence with a cold boot, as above.
+
 ## Diagnose a failed boot
 
 If the port does not come up, reinsert the USB autoroot stick, regain root, and
@@ -170,9 +202,9 @@ rmdir /swdl/telnet 2>/dev/null || true
 Then remove the shared `apdat` payload:
 
 ```sh
-rm -f /mtd_rwarea/apdat/root_boot.sh /mtd_rwarea/apdat/busybox \
-      /mtd_rwarea/apdat/root_boot.log /mtd_rwarea/apdat/root_boot.ready \
-      /mtd_rwarea/apdat/root_boot.ready.failed
+rm -f /mtd_rwarea/apdat/root_boot.sh /mtd_rwarea/apdat/root_boot.sh.prev \
+      /mtd_rwarea/apdat/busybox /mtd_rwarea/apdat/root_boot.log \
+      /mtd_rwarea/apdat/root_boot.ready /mtd_rwarea/apdat/root_boot.ready.failed
 ```
 
 If `/swdl/telnet/telnetd.bak` exists, the installer saved a pre-existing file

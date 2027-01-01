@@ -1028,6 +1028,13 @@ Checks:
   summary runs through the same redaction as the report body, and the new
   commands are reads only; the read-only allowlist test covers them.
 - `carrier_ctl.py poke` gains a read-before-write guard. It adds no device
-  data. Test coverage is 141 tests.
+  data.
+- The lab update evidence publishes firmware and build strings, the booted
+  slot, and SHA-256 digests of the boot areas, `p9`, the user-area backup,
+  the SELinux policy, `ndp_logo.ko` and `libfwup.so.4.0`. It omits the IP
+  address, MAC, serials, the `p9` contents, the backup images and raw probe
+  captures, which stay in the gitignored `dist/`.
+- `persist_root.sh` keeps local blocks on a reinstall and writes no new
+  location. Test coverage is 151 tests.
 
 Verdict: GO.

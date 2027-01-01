@@ -8,7 +8,7 @@ python3 -m pip install -r requirements.txt
 python3 -m unittest discover tests -v
 ```
 
-Current coverage (141 tests):
+Current coverage (151 tests):
 
 | Test file | Covers |
 | :--- | :--- |
@@ -19,13 +19,13 @@ Current coverage (141 tests):
 | `test_firmware_fetch.py` | Support-page link extraction and candidate filename generation. |
 | `test_firmware_parse.py` | Classic `TIMG` and `TIMGPKGVER40` parsing, component scanning, MD5 verification, and extraction. |
 | `test_jointspace_client.py` | HMAC signature, mocked network calls, key sequence, non-JSON 2xx bodies. |
-| `test_deep_probe.py` | Redaction, the read-only command allowlist, and the readiness summary parser. |
+| `test_deep_probe.py` | Redaction, the read-only command allowlist, and the readiness summary parser, including the `FWVR` header and the `p9` boot flag. |
 | `test_bootchain_dump.py` | Read-only item selection, alignment, and dry-run behavior. |
 | `test_bootchain_inspect.py` | uImage header/data CRC parsing, embedded images, entropy, markers. |
 | `test_boot_metadata.py` | `PPCH` entries, `STBC` slot, `VTBL` length, magic scanning. |
 | `test_emmc_backup.py` | Read-only full eMMC backup syntax and target-safety contract. |
 | `test_nfsb_raw_mount.py` | Raw NFSB mount helper syntax, usage, and contract. |
-| `test_persist_root.py` | Installer hook detection, embedded script syntax, `/swdl` wrapper, no USB dependency. |
+| `test_persist_root.py` | Installer hook detection, embedded script syntax, `/swdl` wrapper, no USB dependency, and the local-block merge run with the host `sh` and `awk`. |
 | `test_stage_usb.py` | SAM canary staging and CRC verification. |
 | `test_uboot_nvm_tool.py` | Dual CRC32, factory verification, bit-identical round-trip. |
 | `test_build_carrier.py` | ELF section/symbol parsing, relocation-safe entry patching, and a gated real-module carrier build. |

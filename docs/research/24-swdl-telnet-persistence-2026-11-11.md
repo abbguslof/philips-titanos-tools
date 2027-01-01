@@ -8,7 +8,12 @@ but they do not include the USB-less `root_boot.log`, so the persistence result
 stays REPORTED. A second `TPN256E` unit, the `55PUS8500/62` on
 `V056.010.035.001`, reports a USB-less cold boot with a fresh-uptime
 `root_boot.log` ([doc 74](74-tpn256e-55pus8500-62-root-swdl-persistence-2026-12-29.md));
-that report is also unreproduced. The vendor seam itself is **VERIFIED statically** in the
+that report is also unreproduced. On 2027-01-01 the maintainer **VERIFIED**
+the hook on the lab `55PUS8000/12` after it updated to the same
+`TPN256E_V056.010.032.001`: `persist_root.sh` chose this variant, and a
+USB-less cold boot wrote `root_boot.ready` at uptime 12 s with `:2323` and
+`:2222` up ([lab evidence](https://github.com/abbguslof/philips-titanos-tools/blob/main/evidence/deep/2027-01-01-lab-ota-032.md)). The wrapper kept the `unlabeled_t` label it
+got on `/swdl`. The 8450 result itself stays REPORTED. The vendor seam itself is **VERIFIED statically** in the
 extracted `ap0` (`run_custom_impl.sh`) and was already listed as a vendor update
 surface in [webview and IPC](13-webview-launcher-ipc.md#vendor-swdl-overlay) and
 [app framework](14-app-framework.md#vendor-customization-hooks).

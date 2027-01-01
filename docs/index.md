@@ -39,7 +39,7 @@ different limits. The full table is in [Supported models](models.md).
 
 | Model | Firmware | Status |
 | :--- | :--- | :--- |
-| `55PUS8000/12` | `TPA256E_V056.002.236.191` | **VERIFIED (lab)** |
+| `55PUS8000/12` | `TPN256E_V056.010.032.001` (earlier `236.191`) | **VERIFIED (lab)** |
 | `55PUS8450/12` | `TPN256E_V056.010.032.001` | **REPORTED** |
 | `55PUS8500/62` | `TPN256E_V056.010.035.001` | **REPORTED** |
 | `50PUS7810/12` | `TPN256E_V056.010.026.001` | **REPORTED** |

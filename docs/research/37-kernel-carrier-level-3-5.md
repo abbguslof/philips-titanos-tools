@@ -229,7 +229,7 @@ module.
 | Raw write | `carrier_ctl.py --yes write <name-or-0xaddr> <value>`. |
 | Kernel call | `carrier_ctl.py --yes call <name-or-0xaddr> [args...]`. |
 | Scratch | `carrier_ctl.py scratch` prints the 512-byte buffer address. |
-| Poke | `carrier_ctl.py --yes poke <name-or-0xaddr> --from-file PATH` writes local bytes to a kernel address. |
+| Poke | `carrier_ctl.py --yes poke <name-or-0xaddr> --from-file PATH [--expect HEX]` reads the target first, refuses if `--expect` does not match the live bytes, keeps the live bytes after a partial last word, and reads the result back. Inside the scratch buffer it uses raw reads, because `dump` stages each word in the first scratch word. |
 
 The first text-patch experiment is a runtime verifier bypass, not a boot write.
 `aarch64_insn_patch_text_nosync` is present on this unit and handles the page

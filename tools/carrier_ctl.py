@@ -45,6 +45,7 @@ SYMBOL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.$]*$")
 NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
 HEX_RE = re.compile(r"^0[xX][0-9a-fA-F]{1,16}$")
 WORD_RE = re.compile(r"0x[0-9a-fA-F]{16}")
+SCRATCH_BYTES = 512
 
 
 class CtlError(Exception):
@@ -220,6 +221,51 @@ def status_script(param: str) -> str:
     )
 
 
+def raw_read_script(param: str, addresses: list[int]) -> str:
+    lines = [f"p={shlex.quote(param)}"]
+    for address in addresses:
+        word = format_word(address)
+        lines.append(f"printf '%s' \"r {word}\" > \"$p\"; v=$(cat \"$p\"); echo \"{word} 0x0000000000000000 $v\"")
+    return "\n".join(lines)
+
+
+def read_words(
+    args: argparse.Namespace, param: str, base: int, length: int, raw: bool = False
+) -> bytes:
+    """Read `length` bytes from `base`.
+
+    The default path uses copy_from_kernel_nofault, which stages each word in
+    the carrier scratch buffer. Set `raw` for ranges inside that buffer, or
+    the staging copy overwrites the first word before it is read.
+    """
+    count = (length + 7) // 8
+    addresses = [base + 8 * i for i in range(count)]
+    script = raw_read_script(param, addresses) if raw else dump_script(param, addresses)
+    result = execute(args, script)
+    values = {}
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) != 3 or not WORD_RE.fullmatch(parts[0]):
+            continue
+        if parts[1] == "0x0000000000000000" and WORD_RE.fullmatch(parts[2]):
+            values[int(parts[0], 16)] = int(parts[2], 16)
+    raw = bytearray()
+    for address in addresses:
+        if address not in values:
+            raise CtlError(f"read failed at {format_word(address)}")
+        raw += values[address].to_bytes(8, "little")
+    return bytes(raw[:length])
+
+
+def parse_expect(text: str) -> bytes:
+    cleaned = text.lower().replace(" ", "")
+    if cleaned.startswith("0x"):
+        cleaned = cleaned[2:]
+    if not cleaned or len(cleaned) % 2 or not re.fullmatch(r"[0-9a-f]+", cleaned):
+        raise CtlError(f"invalid --expect bytes {text!r}")
+    return bytes.fromhex(cleaned)
+
+
 def run_ssh(host: str, port: int, user: str, script: str, timeout: float):
     cmd = ["ssh", "-p", str(port), *SSH_OPTS, f"{user}@{host}", script]
     try:
@@ -309,6 +355,10 @@ def main(argv: list[str] | None = None) -> int:
     poke.add_argument("--from-file", required=True)
     poke.add_argument("--offset", type=int, default=0)
     poke.add_argument("--length", type=int, default=0)
+    poke.add_argument(
+        "--expect",
+        help="hex bytes the target must hold before the write; refuse on mismatch",
+    )
 
     args = parser.parse_args(argv)
     try:
@@ -391,23 +441,7 @@ def main(argv: list[str] | None = None) -> int:
             base += args.offset
             if not is_kernel_address(base) and not args.any_address:
                 raise CtlError(f"refusing non-kernel address {format_word(base)}")
-            count = (args.length + 7) // 8
-            addresses = [base + 8 * i for i in range(count)]
-            result = execute(args, dump_script(param, addresses))
-            values = {}
-            for line in result.stdout.splitlines():
-                parts = line.split()
-                if len(parts) != 3 or not WORD_RE.fullmatch(parts[0]):
-                    continue
-                address = int(parts[0], 16)
-                if parts[1] == "0x0000000000000000" and WORD_RE.fullmatch(parts[2]):
-                    values[address] = int(parts[2], 16)
-            raw = bytearray()
-            for address in addresses:
-                if address not in values:
-                    raise CtlError(f"dump failed at {format_word(address)}")
-                raw += values[address].to_bytes(8, "little")
-            raw = bytes(raw[:args.length])
+            raw = read_words(args, param, base, args.length)
             if args.raw:
                 Path(args.raw).write_bytes(raw)
             for offset in range(0, len(raw), 16):
@@ -425,13 +459,34 @@ def main(argv: list[str] | None = None) -> int:
             data = data[args.offset:end]
             if not data:
                 raise CtlError("poke data is empty")
+            expect = parse_expect(args.expect) if args.expect else None
+            if expect is not None and len(expect) != len(data):
+                raise CtlError(
+                    f"--expect has {len(expect)} bytes but the poke writes {len(data)}"
+                )
             base = resolve_one(args, args.target)
             if not is_kernel_address(base) and not args.any_address:
                 raise CtlError(f"refusing non-kernel address {format_word(base)}")
-            result = execute(args, poke_script(param, base, data))
+            span = (len(data) + 7) // 8 * 8
+            scratch = parse_word_output(execute(args, scratch_script(param)).stdout)
+            in_scratch = scratch <= base and base + span <= scratch + SCRATCH_BYTES
+            if not in_scratch and base < scratch + SCRATCH_BYTES and scratch < base + span:
+                raise CtlError("refusing poke that straddles the carrier scratch buffer")
+            current = read_words(args, param, base, span, raw=in_scratch)
+            if expect is not None and current[:len(data)] != expect:
+                raise CtlError(
+                    f"refusing poke: live bytes {current[:len(data)].hex()} "
+                    f"do not match --expect {expect.hex()}"
+                )
+            # Keep the live bytes after the data in the last word.
+            merged = data + current[len(data):]
+            result = execute(args, poke_script(param, base, merged))
             if "POKE_OK" not in result.stdout:
                 raise CtlError("poke failed")
-            print(f"poked {len(data)} bytes to {format_word(base)}")
+            after = read_words(args, param, base, span, raw=in_scratch)
+            if after != merged:
+                raise CtlError(f"poke read-back mismatch at {format_word(base)}: {after.hex()}")
+            print(f"poked {len(data)} bytes to {format_word(base)} (was {current[:len(data)].hex()})")
             return 0
         if args.command == "safe-read":
             result = execute(args, safe_read_script(param, args.target, args.any_address))

@@ -1027,5 +1027,7 @@ Checks:
 - Doc 75 is a plan with no new device data. The `deep_probe.py` readiness
   summary runs through the same redaction as the report body, and the new
   commands are reads only; the read-only allowlist test covers them.
+- `carrier_ctl.py poke` gains a read-before-write guard. It adds no device
+  data. Test coverage is 139 tests.
 
 Verdict: GO.

@@ -8,7 +8,7 @@ python3 -m pip install -r requirements.txt
 python3 -m unittest discover tests -v
 ```
 
-Current coverage (130 tests):
+Current coverage (139 tests):
 
 | Test file | Covers |
 | :--- | :--- |
@@ -29,7 +29,7 @@ Current coverage (130 tests):
 | `test_stage_usb.py` | SAM canary staging and CRC verification. |
 | `test_uboot_nvm_tool.py` | Dual CRC32, factory verification, bit-identical round-trip. |
 | `test_build_carrier.py` | ELF section/symbol parsing, relocation-safe entry patching, and a gated real-module carrier build. |
-| `test_carrier_ctl.py` | Symbol/address validation, command scripts, safety gates, and mocked carrier flows. |
+| `test_carrier_ctl.py` | Symbol/address validation, command scripts, safety gates, `poke --expect` and read-back, and mocked carrier flows. |
 | `test_nfsb_verity.py` | NFSB header parsing, SHA-256 hash-tree rebuild, root/tree verification, modified-block detection, and CLI overwrite safety. |
 | `test_evp_hook.py` | Host compile and trace-surface checks for the EVP/TEE interposer. |
 | `test_gst_harness.py` | Host compile and runtime-probe markers for the GStreamer harness. |

@@ -15,9 +15,14 @@
 - `tools/deep_probe.py` adds read-only readiness commands (firmware string,
   `ndp_logo.ko` vermagic, kernel CFI and module-signing config, `libfwup`
   hash, persistence markers, free space) and opens the report with a
-  **Readiness summary** table; the manifest carries the same fields. The
-  field-report form asks for the table. Two new tests cover the summary
-  parser.
+  **Readiness summary** table; the manifest carries the same fields. Two new
+  tests cover the summary parser.
+- `tools/carrier_ctl.py poke` reads the target before writing and takes
+  `--expect HEX`; it refuses the write if the live bytes differ. It also
+  fixes a bug: a partial last word was padded with zeros, so a 5-byte poke
+  cleared the 3 kernel bytes after it. The tool now keeps those bytes, reads
+  the result back, uses raw reads inside the carrier scratch buffer, and
+  refuses a range that straddles the buffer. Seven tests cover the new paths.
 - Wayland connection and output metadata for the `55PUS8108/12`
   (`TPN236E`, `236.006.169.001`) from a 28 December capture (PR #39). A
   prepared UID-0 probe connected to `/tmp/wayland-0`, and the socket peer
@@ -124,7 +129,7 @@
 
 - Status is **VERIFIED (service manual)** for the extracted hardware facts and
   **OPEN** for eMMC pinout, debug pins, and full schematic/boardview. No new
-  hardware test was run. Test coverage is 130 tests.
+  hardware test was run. Test coverage is 139 tests.
 
 ## 0.4.30 - 2026-12-22
 

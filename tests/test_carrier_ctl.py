@@ -190,24 +190,129 @@ class TestFlows(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertIn("--yes", stderr.getvalue())
 
-    def test_poke_flow(self):
+    def memory_runner(self, memory, base=0xFFFFFFC000000000, corrupt_after_write=False,
+                      scratch=0xFFFFFFC0FF000000):
+        """Fake the carrier: symbol lookup, nofault reads, and word writes."""
+        import re as _re
+
         def runner(host, port, user, script, timeout):
             self.calls.append(script)
-            if "POKE_OK" not in script:
-                return FakeResult(stdout="carrier_buf 0xffffffc000000000\n")
-            return FakeResult(stdout="POKE_OK\n")
+            if "POKE_OK" in script:
+                for addr, word in _re.findall(r'"w (0x[0-9a-f]{16}) (0x[0-9a-f]{16})"', script):
+                    offset = int(addr, 16) - base
+                    value = int(word, 16)
+                    if corrupt_after_write:
+                        value ^= 0xFF
+                    memory[offset:offset + 8] = value.to_bytes(8, "little")
+                return FakeResult(stdout="POKE_OK\n")
+            if script.endswith("printf '%s' a > \"$p\" && cat \"$p\""):
+                return FakeResult(stdout=f"0x{scratch:016x}\n")
+            raw_reads = _re.findall(r'"r (0x[0-9a-f]{16})"', script)
+            if raw_reads:
+                lines = []
+                for addr in raw_reads:
+                    offset = int(addr, 16) - base
+                    word = int.from_bytes(bytes(memory[offset:offset + 8]), "little")
+                    lines.append(f"{addr} 0x0000000000000000 0x{word:016x}")
+                return FakeResult(stdout="\n".join(lines) + "\n")
+            if "copy_from_kernel_nofault" in script and "printf '%s' \"c $fn" in script:
+                lines = []
+                for addr in _re.findall(r'echo "(0x[0-9a-f]{16}) \$r \$v"', script):
+                    offset = int(addr, 16) - base
+                    word = int.from_bytes(bytes(memory[offset:offset + 8]), "little")
+                    lines.append(f"{addr} 0x0000000000000000 0x{word:016x}")
+                return FakeResult(stdout="\n".join(lines) + "\n")
+            return FakeResult(stdout=f"target_fn 0x{base:016x}\n")
 
         carrier_ctl.run_ssh = runner
-        out = io.StringIO()
-        with redirect_stdout(out):
+
+    def poke(self, data, *extra):
+        path = Path(self.tmp.name) / "data.bin"
+        path.write_bytes(data)
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
             rc = carrier_ctl.main(
-                [
-                    "--host", "x", "--yes", "poke", "carrier_buf",
-                    "--from-file", __file__, "--length", "16",
-                ]
+                ["--host", "x", "--yes", "poke", "target_fn", "--from-file", str(path), *extra]
             )
+        return rc, out.getvalue(), err.getvalue()
+
+    def setUp_tmp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_poke_flow(self):
+        self.setUp_tmp()
+        memory = bytearray(range(16))
+        self.memory_runner(memory)
+        rc, out, _err = self.poke(bytes(16))
         self.assertEqual(rc, 0)
-        self.assertIn("poked 16 bytes", out.getvalue())
+        self.assertIn("poked 16 bytes", out)
+        self.assertEqual(memory, bytearray(16))
+
+    def test_poke_keeps_bytes_after_a_partial_word(self):
+        self.setUp_tmp()
+        memory = bytearray(range(1, 17))
+        self.memory_runner(memory)
+        rc, _out, _err = self.poke(b"\xaa\xbb\xcc")
+        self.assertEqual(rc, 0)
+        self.assertEqual(memory[:8], bytearray(b"\xaa\xbb\xcc\x04\x05\x06\x07\x08"))
+        self.assertEqual(memory[8:], bytearray(range(9, 17)))
+
+    def test_poke_expect_match_writes(self):
+        self.setUp_tmp()
+        memory = bytearray.fromhex("5e8600f8ff4303d1") + bytearray(8)
+        self.memory_runner(memory)
+        rc, out, _err = self.poke(
+            bytes.fromhex("00008052c0035fd6"), "--expect", "5e8600f8ff4303d1"
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("was 5e8600f8ff4303d1", out)
+        self.assertEqual(memory[:8], bytearray.fromhex("00008052c0035fd6"))
+
+    def test_poke_expect_mismatch_refuses_without_writing(self):
+        self.setUp_tmp()
+        memory = bytearray.fromhex("1122334455667788") + bytearray(8)
+        self.memory_runner(memory)
+        rc, _out, err = self.poke(
+            bytes.fromhex("00008052c0035fd6"), "--expect", "5e8600f8ff4303d1"
+        )
+        self.assertEqual(rc, 2)
+        self.assertIn("do not match --expect", err)
+        self.assertFalse(any("POKE_OK" in call for call in self.calls))
+        self.assertEqual(memory[:8], bytearray.fromhex("1122334455667788"))
+
+    def test_poke_expect_length_must_match(self):
+        self.setUp_tmp()
+        self.memory_runner(bytearray(16))
+        rc, _out, err = self.poke(bytes(8), "--expect", "0011")
+        self.assertEqual(rc, 2)
+        self.assertIn("--expect has 2 bytes", err)
+        self.assertEqual(self.calls, [])
+
+    def test_poke_into_scratch_uses_raw_reads(self):
+        self.setUp_tmp()
+        memory = bytearray(range(16))
+        self.memory_runner(memory, scratch=0xFFFFFFC000000000)
+        rc, _out, _err = self.poke(b"\x11" * 16)
+        self.assertEqual(rc, 0)
+        self.assertEqual(memory, bytearray(b"\x11" * 16))
+        self.assertFalse(any("copy_from_kernel_nofault" in call for call in self.calls))
+
+    def test_poke_refuses_to_straddle_scratch(self):
+        self.setUp_tmp()
+        self.memory_runner(bytearray(16), scratch=0xFFFFFFC000000008)
+        rc, _out, err = self.poke(bytes(16))
+        self.assertEqual(rc, 2)
+        self.assertIn("straddles", err)
+        self.assertFalse(any("POKE_OK" in call for call in self.calls))
+
+    def test_poke_reports_read_back_mismatch(self):
+        self.setUp_tmp()
+        self.memory_runner(bytearray(16), corrupt_after_write=True)
+        rc, _out, err = self.poke(bytes(8))
+        self.assertEqual(rc, 2)
+        self.assertIn("read-back mismatch", err)
 
     def test_read_flow(self):
         self.fake("0x0000000000000001\n")

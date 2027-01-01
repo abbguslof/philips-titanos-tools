@@ -86,6 +86,7 @@ COMMANDS = [
     ("updater-library", "sha256sum /mtd_apexe/board/lib/libfwup.so* 2>/dev/null", 60),
     ("persistence-state", "ls -l /mtd_rwarea/apdat/root_boot.log /mtd_rwarea/apdat/root_boot.ready /mtd_rwarea/apdat/root_boot.ready.failed /swdl/telnet/telnetd /mtd_apdat/customer_env.sh 2>/dev/null; tail -n 5 /mtd_rwarea/apdat/root_boot.log 2>/dev/null", 20),
     ("free-space", "df -k /mtd_rwarea /swdl /tmp 2>/dev/null", 20),
+    ("boot-flag", "head -c 32 /dev/mmcblk0p9 2>/dev/null | hexdump -C", 20),
 ]
 
 LARGE_HASHES = [
@@ -93,6 +94,8 @@ LARGE_HASHES = [
     ("nfsb-root-hashes", "sha256sum /dev/mmcblk0p19 /dev/mmcblk0p20 2>/dev/null", 180),
 ]
 
+# C0 controls except tab and newline; the raw files keep the original bytes.
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
 MAC = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b")
 IPV6 = re.compile(
@@ -144,7 +147,8 @@ def summarize(outputs: dict) -> list:
     rows = []
 
     version = get("firmware-version")
-    model = _first(version, r"(?:^|[#\s])model:([^,\s]+)")
+    # The file starts with a binary FWVR header, so match the key anywhere.
+    model = _first(version, r"(?<![A-Za-z0-9_])model:([^,\s\x00]+)")
     if model:
         rev = _first(version, r"\brev:([^,\s]+)")
         chip = _first(version, r"\bChipID:([^,\s]+)")
@@ -154,6 +158,18 @@ def summarize(outputs: dict) -> list:
     rows.append(("Firmware", model or "unknown"))
     rows.append(("Build date", _first(version, r"(\d{4}-\d{2}-\d{2}[ T][\d:]+)") or "unknown"))
     rows.append(("Kernel", _first(get("uname"), r"Linux \S+ (\S+)") or "unknown"))
+
+    root = _first(get("cmdline"), r"\broot=(\S+)")
+    rows.append(("Root device", root or "unknown"))
+    # p9 starts with the DBFG block; the 32-bit word at 0x10 selects the boot
+    # pair (1 = slot 0, 2 = slot 1; docs 46 and 48).
+    flag = re.search(r"^00000000\s+44 42 46 47(?:\s+[0-9a-f]{2}){12}\s+\|[^\n]*\n00000010\s+([0-9a-f]{2})", get("boot-flag"), re.M)
+    if flag:
+        value = int(flag.group(1), 16)
+        slot = {1: "slot 0", 2: "slot 1"}.get(value, "unknown slot")
+        rows.append(("Boot flag (p9 DBFG 0x10)", f"{value} ({slot})"))
+    else:
+        rows.append(("Boot flag (p9 DBFG 0x10)", "not read"))
 
     hooks = get("hooks")
     found = []
@@ -316,7 +332,9 @@ def main(argv=None) -> int:
                 "sha256": digest,
             }
         )
-        sections.append((name, command, rc, redact(raw.decode("utf-8", "replace"))))
+        # Replace rather than delete, so header bytes do not join the text.
+        text = CONTROL.sub(" ", raw.decode("utf-8", "replace"))
+        sections.append((name, command, rc, redact(text)))
 
     summary = [(field, redact(value)) for field, value in summarize({name: body for name, _c, _r, body in sections})]
     manifest["readiness"] = {field: value for field, value in summary}

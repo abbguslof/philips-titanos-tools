@@ -106,6 +106,8 @@ class TestDeepProbe(unittest.TestCase):
         self.assertEqual(rows["Carrier candidate"], "ndp_logo.ko not found")
         self.assertEqual(rows["Firmware"], "unknown")
         self.assertEqual(rows["Updater library"], "not found")
+        self.assertEqual(rows["Root device"], "unknown")
+        self.assertEqual(rows["Boot flag (p9 DBFG 0x10)"], "not read")
 
     def test_readiness_summary_after_an_update(self):
         # Output shapes from a TPN256E 032 build after an OTA update removed
@@ -122,6 +124,12 @@ class TestDeepProbe(unittest.TestCase):
                 "/mtd_apexe/board/run_custom_impl.sh:134:    /swdl/telnet/telnetd\n"
             ),
             "selinux": "Enforcing\n133" + "d" * 64 + "  /sys/fs/selinux/policy\n",
+            "cmdline": "console=ttynull,115200 rootfstype=squashfs quiet root=/dev/mmcblk0p19 ro\n",
+            "boot-flag": (
+                "00000000  44 42 46 47 00 00 00 00  00 00 00 00 00 00 00 00  |DBFG............|\n"
+                "00000010  01 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|\n"
+                "00000020\n"
+            ),
             "persistence-state": (
                 "-rwxrwxrwx. 1 root root 25334 Dec 16 19:01 /mtd_rwarea/apdat/root_boot.log\n"
                 "-rwxrwxrwx. 1 root root    53 Dec 16 19:01 /mtd_rwarea/apdat/root_boot.ready\n"
@@ -130,11 +138,26 @@ class TestDeepProbe(unittest.TestCase):
         }))
         self.assertEqual(rows["Firmware"], "TPN256E_V056 rev 001, ChipID 690")
         self.assertEqual(rows["Build date"], "2026-10-20 15:55:14")
+        self.assertEqual(rows["Root device"], "/dev/mmcblk0p19")
+        self.assertEqual(rows["Boot flag (p9 DBFG 0x10)"], "1 (slot 0)")
         self.assertEqual(rows["SELinux"], "Enforcing, policy dddddddddddd")
         self.assertEqual(
             rows["Persistence state"],
             "hook not installed (/swdl/telnet/telnetd missing); last ready marker Dec 16 19:01",
         )
+
+    def test_firmware_model_after_control_bytes_in_the_report_path(self):
+        # main() cleans the text before summarize(); letters in the header
+        # must not join the key.
+        raw = "FWVR\x00\x00A\x00model:TPN256E_V056,rev:001,ChipID:690\n"
+        text = deep_probe.CONTROL.sub(" ", raw)
+        rows = dict(deep_probe.summarize({"firmware-version": text}))
+        self.assertEqual(rows["Firmware"], "TPN256E_V056 rev 001, ChipID 690")
+
+    def test_firmware_model_after_binary_header(self):
+        raw = b"FWVR\n\x00\x00\x00 \x00\x00\x00model:TPN256E_V056,rev:001,ChipID:690,SWType:secure\n"
+        rows = dict(deep_probe.summarize({"firmware-version": raw.decode("utf-8", "replace")}))
+        self.assertEqual(rows["Firmware"], "TPN256E_V056 rev 001, ChipID 690")
 
     def test_unreachable_host_stops_after_one_attempt(self):
         import io

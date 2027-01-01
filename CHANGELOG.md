@@ -4,6 +4,12 @@
 
 ### Added
 
+- `tools/deep_probe.py` adds read-only readiness commands (firmware string,
+  `ndp_logo.ko` vermagic, kernel CFI and module-signing config, `libfwup`
+  hash, persistence markers, free space) and opens the report with a
+  **Readiness summary** table; the manifest carries the same fields. The
+  field-report form asks for the table. Two new tests cover the summary
+  parser.
 - Wayland connection and output metadata for the `55PUS8108/12`
   (`TPN236E`, `236.006.169.001`) from a 28 December capture (PR #39). A
   prepared UID-0 probe connected to `/tmp/wayland-0`, and the socket peer

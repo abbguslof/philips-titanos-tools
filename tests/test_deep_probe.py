@@ -45,6 +45,58 @@ class TestDeepProbe(unittest.TestCase):
         names = [item[0] for item in deep_probe.COMMANDS + deep_probe.LARGE_HASHES]
         self.assertEqual(len(names), len(set(names)))
 
+    def test_readiness_summary_swdl_unit(self):
+        outputs = {
+            "firmware-version": "#model:TPN256E_V056,rev:001,ChipID:690,SWType:secure\n2026-11-27 12:07:30\n",
+            "uname": "Linux tv 6.1.124-gd063554eebf5-ab6 #4 SMP PREEMPT aarch64 GNU/Linux\n",
+            "hooks": "/mtd_apexe/board/run_custom_impl.sh:133:if [ -x /swdl/telnet/telnetd ]; then\n",
+            "modules-disabled": "0\n",
+            "carrier-module": (
+                "-rw-r--r-- 1 root root 24576 ndp_logo.ko\n"
+                + "a" * 64 + "  /mtd_apexe/board/modules/ndp_logo.ko\n"
+                "vermagic=6.1.124-gd063554eebf5-ab6 SMP preempt mod_unload aarch64\n"
+            ),
+            "kernel-config": "CONFIG_CFI_CLANG=y\n# CONFIG_MODULE_SIG is not set\nCONFIG_MODVERSIONS=y\n",
+            "selinux": "Enforcing\n1\n33\n" + "b" * 64 + "  /sys/fs/selinux/policy\n",
+            "updater-library": "c" * 64 + "  /mtd_apexe/board/lib/libfwup.so.4.0\n",
+            "persistence-state": "-rwxr-xr-x 224 /swdl/telnet/telnetd\n-rw-r--r-- 0 /mtd_rwarea/apdat/root_boot.ready\n",
+            "free-space": (
+                "Filesystem 1K-blocks Used Available Use% Mounted on\n"
+                "/dev/mmcblk0p27 1843200 102400 1740800 6% /mtd_rwarea\n"
+            ),
+        }
+        rows = dict(deep_probe.summarize(outputs))
+        self.assertEqual(rows["Firmware"], "TPN256E_V056 rev 001, ChipID 690")
+        self.assertEqual(rows["Build date"], "2026-11-27 12:07:30")
+        self.assertEqual(rows["Kernel"], "6.1.124-gd063554eebf5-ab6")
+        self.assertEqual(rows["Persistence hook"], "/swdl/telnet/telnetd")
+        self.assertEqual(rows["modules_disabled"], "0")
+        self.assertIn("6.1.124-gd063554eebf5-ab6", rows["Carrier candidate"])
+        self.assertEqual(
+            rows["Kernel config"],
+            "CFI_CLANG=y, MODULE_SIG=n, MODULE_SIG_FORCE=?, MODVERSIONS=y",
+        )
+        self.assertEqual(rows["SELinux"], "Enforcing, policy bbbbbbbbbbbb")
+        self.assertEqual(rows["Updater library"], "libfwup.so.4.0 cccccccccccc")
+        self.assertEqual(rows["Persistence state"], "ready marker present")
+        self.assertEqual(rows["Free space"], "/mtd_rwarea 1700 MiB")
+
+    def test_readiness_summary_customer_env_and_missing_data(self):
+        rows = dict(deep_probe.summarize({
+            "hooks": (
+                "/mtd_apexe/board/run.sh:461:. /mtd_apdat/customer_env.sh\n"
+                "/mtd_apexe/board/run_custom_impl.sh:133:/swdl/telnet/telnetd\n"
+            ),
+            "kernel-config": "no /proc/config.gz\n",
+            "persistence-state": "/mtd_rwarea/apdat/root_boot.ready.failed\n",
+        }))
+        self.assertEqual(rows["Persistence hook"], "customer_env.sh, /swdl/telnet/telnetd")
+        self.assertEqual(rows["Kernel config"], "not exposed")
+        self.assertEqual(rows["Persistence state"], "failed marker present")
+        self.assertEqual(rows["Carrier candidate"], "ndp_logo.ko not found")
+        self.assertEqual(rows["Firmware"], "unknown")
+        self.assertEqual(rows["Updater library"], "not found")
+
     def test_slug_is_safe(self):
         self.assertEqual(deep_probe.slug("a/b c"), "a-b-c")
         self.assertEqual(deep_probe.slug(""), "output")

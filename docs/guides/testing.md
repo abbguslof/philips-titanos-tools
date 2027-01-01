@@ -19,7 +19,7 @@ Current coverage (130 tests):
 | `test_firmware_fetch.py` | Support-page link extraction and candidate filename generation. |
 | `test_firmware_parse.py` | Classic `TIMG` and `TIMGPKGVER40` parsing, component scanning, MD5 verification, and extraction. |
 | `test_jointspace_client.py` | HMAC signature, mocked network calls, key sequence, non-JSON 2xx bodies. |
-| `test_deep_probe.py` | Redaction and the read-only command allowlist. |
+| `test_deep_probe.py` | Redaction, the read-only command allowlist, and the readiness summary parser. |
 | `test_bootchain_dump.py` | Read-only item selection, alignment, and dry-run behavior. |
 | `test_bootchain_inspect.py` | uImage header/data CRC parsing, embedded images, entropy, markers. |
 | `test_boot_metadata.py` | `PPCH` entries, `STBC` slot, `VTBL` length, magic scanning. |

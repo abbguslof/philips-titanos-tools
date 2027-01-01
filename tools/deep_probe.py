@@ -9,6 +9,12 @@ Use the 55PUS8000/12 as the lab unit. For the 55PUS8450/12 or another owner's
 TV, run only this read-only probe (and only with the owner's agreement). Do not
 use the bootchain dumper or any write path on a unit you do not own.
 
+The report opens with a readiness summary for the universal track
+(docs/research/75-universal-track-plan-2027-01-01.md): firmware identity,
+persistence hook, module policy, carrier candidate, CFI and module-signing
+config, SELinux mode, updater library hash, persistence state, and free space.
+Paste that table into a field report.
+
 Examples:
   python3 tools/deep_probe.py --host <TV_IP>
   python3 tools/deep_probe.py --host <TV_IP> --out dist/deep-probe/8000
@@ -73,6 +79,13 @@ COMMANDS = [
     ("dmesg", "dmesg 2>/dev/null | tail -200", 30),
     ("boot0-hash", "sha256sum /dev/mmcblk0boot0 /dev/mmcblk0boot1 2>/dev/null", 120),
     ("small-partition-hashes", "sha256sum /dev/mmcblk0p9 /dev/mmcblk0p11 /dev/mmcblk0p36 2>/dev/null", 120),
+    # Universal-track readiness (doc 75). All reads.
+    ("firmware-version", "cat /mtd_apexe/board/sw_version.txt /mtd_apexe/board/build_date.txt 2>/dev/null", 20),
+    ("carrier-module", "f=/mtd_apexe/board/modules/ndp_logo.ko; ls -l \"$f\" 2>/dev/null && sha256sum \"$f\" && tr -c '[:print:]' '\\n' < \"$f\" | grep -m1 '^vermagic='", 30),
+    ("kernel-config", "zcat /proc/config.gz 2>/dev/null | grep -E '^(# )?CONFIG_(CFI_CLANG|MODULE_SIG|MODULE_SIG_FORCE|MODVERSIONS|SECURITY_LOCKDOWN_LSM|STRICT_KERNEL_RWX)[ =]' || echo 'no /proc/config.gz'", 30),
+    ("updater-library", "sha256sum /mtd_apexe/board/lib/libfwup.so* 2>/dev/null", 60),
+    ("persistence-state", "ls -l /mtd_rwarea/apdat/root_boot.log /mtd_rwarea/apdat/root_boot.ready /mtd_rwarea/apdat/root_boot.ready.failed /swdl/telnet/telnetd 2>/dev/null; tail -n 5 /mtd_rwarea/apdat/root_boot.log 2>/dev/null", 20),
+    ("free-space", "df -k /mtd_rwarea /swdl /tmp 2>/dev/null", 20),
 ]
 
 LARGE_HASHES = [
@@ -114,6 +127,94 @@ def redact(text: str) -> str:
     text = IPV6.sub(ipv6, text)
     text = text.replace(placeholder, "02:00:00:00:00:00")
     return SECRET.sub(r"\1\2<REDACTED>", text)
+
+
+def _first(text: str, pattern: str) -> str:
+    match = re.search(pattern, text, re.M)
+    return match.group(1).strip() if match else ""
+
+
+def summarize(outputs: dict) -> list:
+    """Return (field, value) rows for the universal-track readiness table.
+
+    `outputs` maps command names to their decoded output. Missing commands
+    read as empty. The values are facts from the probe, not a verdict.
+    """
+    get = lambda name: outputs.get(name, "") or ""
+    rows = []
+
+    version = get("firmware-version")
+    model = _first(version, r"#model:([^,\s]+)")
+    if model:
+        rev = _first(version, r"\brev:([^,\s]+)")
+        chip = _first(version, r"\bChipID:([^,\s]+)")
+        model += (f" rev {rev}" if rev else "") + (f", ChipID {chip}" if chip else "")
+    else:
+        model = _first(version, r"^(\S+)")
+    rows.append(("Firmware", model or "unknown"))
+    rows.append(("Build date", _first(version, r"(\d{4}-\d{2}-\d{2}[ T][\d:]+)") or "unknown"))
+    rows.append(("Kernel", _first(get("uname"), r"Linux \S+ (\S+)") or "unknown"))
+
+    hooks = get("hooks")
+    found = []
+    if re.search(r"run\.sh:\d+:.*customer_env", hooks):
+        found.append("customer_env.sh")
+    if "/swdl/telnet/telnetd" in hooks:
+        found.append("/swdl/telnet/telnetd")
+    rows.append(("Persistence hook", ", ".join(found) or "none found"))
+
+    disabled = get("modules-disabled").strip()
+    rows.append(("modules_disabled", disabled or "unknown"))
+
+    carrier = get("carrier-module")
+    if "ndp_logo.ko" in carrier:
+        vermagic = _first(carrier, r"^vermagic=(.*)$")
+        rows.append(("Carrier candidate", "ndp_logo.ko" + (f" ({vermagic})" if vermagic else "")))
+    else:
+        rows.append(("Carrier candidate", "ndp_logo.ko not found"))
+
+    config = get("kernel-config")
+    if "CONFIG_" in config:
+        def flag(name: str) -> str:
+            if re.search(rf"^CONFIG_{name}=y", config, re.M):
+                return "y"
+            if re.search(rf"^# CONFIG_{name} is not set", config, re.M):
+                return "n"
+            return "?"
+        rows.append(("Kernel config", ", ".join(
+            f"{name}={flag(name)}" for name in ("CFI_CLANG", "MODULE_SIG", "MODULE_SIG_FORCE", "MODVERSIONS")
+        )))
+    else:
+        rows.append(("Kernel config", "not exposed"))
+
+    selinux = get("selinux")
+    mode = _first(selinux, r"^(Enforcing|Permissive|Disabled)")
+    policy = _first(selinux, r"^([0-9a-f]{64})\s")
+    rows.append(("SELinux", (mode or "unknown") + (f", policy {policy[:12]}" if policy else "")))
+
+    updater = get("updater-library")
+    libs = re.findall(r"^([0-9a-f]{64})\s+\S*/(libfwup\.so[.\d]*)$", updater, re.M)
+    rows.append(("Updater library", "; ".join(f"{name} {digest[:12]}" for digest, name in libs) or "not found"))
+
+    state = get("persistence-state")
+    if "root_boot.ready.failed" in state:
+        persist = "failed marker present"
+    elif "root_boot.ready" in state:
+        persist = "ready marker present"
+    elif "root_boot.log" in state:
+        persist = "log only"
+    else:
+        persist = "not installed"
+    rows.append(("Persistence state", persist))
+
+    space = get("free-space")
+    free = []
+    for line in space.splitlines():
+        parts = line.split()
+        if len(parts) >= 6 and parts[3].isdigit():
+            free.append(f"{parts[5]} {int(parts[3]) // 1024} MiB")
+    rows.append(("Free space", ", ".join(free) or "unknown"))
+    return rows
 
 
 def slug(name: str) -> str:
@@ -198,6 +299,9 @@ def main(argv=None) -> int:
         )
         sections.append((name, command, rc, redact(raw.decode("utf-8", "replace"))))
 
+    summary = [(field, redact(value)) for field, value in summarize({name: body for name, _c, _r, body in sections})]
+    manifest["readiness"] = {field: value for field, value in summary}
+
     report = [
         "# Deep probe report",
         "",
@@ -207,6 +311,12 @@ def main(argv=None) -> int:
         "- Raw output: `raw/` beside this report (not for publication)",
         f"- Commands: {len(manifest['commands'])}",
         f"- Failures: {len(failures)}",
+        "",
+        "## Readiness summary",
+        "",
+        "| Field | Value |",
+        "| :--- | :--- |",
+        *[f"| {field} | `{value}` |" for field, value in summary],
         "",
     ]
     if failures:

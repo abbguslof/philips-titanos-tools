@@ -226,7 +226,7 @@ Once you have `uid=0`, you can inspect the live system, back up and verify NVM/E
 | `tools/firmware/fetch.py` | Find firmware links for your own model. |
 | `tools/firmware/parse_timg.py` | List, verify, and extract `TIMG`/`TIMGPKGVER40`/`PIMG` components. |
 | `tools/probe/` | Static control-surface probes for `ntkmem`, GPIO, and input. |
-| `tools/deep_probe.py` | Read-only deep inventory with redaction; safe for the 8000 lab and field units. |
+| `tools/deep_probe.py` | Read-only deep inventory with redaction and a readiness summary for field reports; safe for the 8000 lab and field units. |
 | `tools/bootchain_dump.py` | Read-only local pull of the 8000 boot areas and metadata partitions. |
 | `tools/bootchain_inspect.py` | Local uImage/CRC/entropy inspection of the boot dumps. |
 | `tools/boot_metadata.py` | Parses `PPCH`/`STBC`/`VTBL` and scans the `p9` boot metadata. |

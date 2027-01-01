@@ -30,7 +30,7 @@ the certified media stack.
 | 1 | Persistent root after USB removal | VERIFIED (`customer_env.sh`) | 8450 REPORTED (`/swdl`) |
 | 2 | Permissive SELinux, SSH, custom chroot userspace | VERIFIED | UNMEASURED |
 | 3 | Unsigned vendor-module carrier, kernel code execution, arbitrary R/W | VERIFIED (`ndp_logo`) | UNMEASURED |
-| 3.5 | Runtime kernel primitives: kallsyms, verifier patching, hardware control | VERIFIED (partial) | NOT APPROPRIATE |
+| 3.5 | Runtime kernel primitives: kallsyms, verifier patching, hardware control | VERIFIED (partial) | Owner-run only ([doc 75](75-universal-track-plan-2027-01-01.md)) |
 | 4 | Boot-time control: custom XBoot/ATF/kernel/FDT/initramfs or bootable modified NFSB | BLOCKED | NOT APPROPRIATE |
 | 5 | Secure world / DRM keys | OUT OF SCOPE | OUT OF SCOPE |
 

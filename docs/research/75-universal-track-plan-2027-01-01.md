@@ -12,8 +12,10 @@ own kernel modules on their own TV, and keep them across a cold boot. The
 track needs no eMMC programmer, no opened chassis, and no write to a boot
 area, `p9`, or an NFSB partition.
 
-The ceiling is Level 3 of the [roadmap ladder](25-deep-jailbreak-roadmap.md#the-ladder)
-on field units: persistent root, custom userspace, and a module carrier. Level
+The ceiling is Level 3.5 of the [roadmap ladder](25-deep-jailbreak-roadmap.md#the-ladder)
+on field units: persistent root, custom userspace, a module carrier, and
+runtime kernel primitives. Level 3.5 fits because it lives in RAM: a cold boot
+returns the stock kernel. Level
 4 (a modified boot stage or a bootable modified NFSB) stays on the lab bench
 track in doc 25 Phases R and D. It needs a proven restore, and today that
 means a programmer.
@@ -48,12 +50,14 @@ The track starts from root. Root depends on the firmware.
 ## 4. Steps
 
 Each step has a gate. Do not start a step until the one before it passes on
-the same firmware.
+the same firmware. The maintainer runs each step on their own TV. Field
+reports that arrive fill other rows of the matrix; this track does not ask
+other owners to run steps.
 
 ### U0: readiness report (T1, read-only)
 
-Run `tools/deep_probe.py` and paste its **Readiness summary** table into the
-field report. The table carries the firmware string, kernel, persistence hook,
+Run `tools/deep_probe.py` and keep its **Readiness summary** table with the
+run notes. The table carries the firmware string, kernel, persistence hook,
 `modules_disabled`, the `ndp_logo.ko` vermagic, CFI and module-signing config
 when `/proc/config.gz` exists, SELinux mode and policy hash, the `libfwup`
 hash, the persistence markers, and free space.
@@ -64,8 +68,8 @@ Gate: the report exists for the firmware and the redaction review passed.
 
 Build the carrier from the TV's own `ndp_logo.ko` with
 `tools/build_carrier.py` and follow the rollback in
-[doc 37](37-kernel-carrier-level-3-5.md). Only the owner runs this, on their
-own TV. The maintainer does not load modules on a field unit.
+[doc 37](37-kernel-carrier-level-3-5.md). Only a TV's owner loads a module on
+it.
 
 - Gate: the module loads, the parameter reads and writes, `rmmod` works, and a
   cold boot returns the stock state.
@@ -74,6 +78,30 @@ own TV. The maintainer does not load modules on a field unit.
 - Tooling gap: `build_carrier.py` always requires a KCFI hash match. The
   `TPN236E` units run kernel `4.19.261` ([doc 41](41-tpn236e-55pus8108-2026-11-21.md)),
   which needs a non-KCFI build mode. **OPEN**.
+
+### U1b: Level 3.5 primitives (T2)
+
+Port the lab primitives in this order, one build at a time. Each one resolves
+its target through `/proc/kallsyms`, so no offset is hardcoded.
+
+1. Reads only: `carrier_ctl.py dump` of `nfsb_verify`, `nvt_dm_check_nfsb`,
+   and `selinux_state`. Compare the function bytes with the lab build.
+2. SELinux control from the carrier instead of a policy reload.
+3. The `nfsb_verify` patch and a custom NFSB loop mount
+   ([38](38-runtime-verifier-patch-2026-11-20.md),
+   [40](40-nfsb-mount-check-2026-11-20.md),
+   [43](43-nfsb-dm-mapping-2026-11-22.md)–[45](45-custom-nfsb-mount-2026-11-22.md)).
+4. Hardware control such as the `ndp_led` backlight
+   ([39](39-ndp-led-pwm-backlight-2026-11-20.md)). This comes last because
+   the drivers differ by board.
+
+Rules:
+
+- Every kernel patch uses `carrier_ctl.py poke --expect` with the bytes read
+  in step 1. The tool refuses the write if the live bytes differ.
+- A build whose function bytes differ from every known build gets a dump and
+  an offline review first, never a patch guessed from another build.
+- Gate: each primitive works, and a cold boot returns the stock bytes.
 
 ### U2: `libfwup` verify-only harness (T2)
 
@@ -102,8 +130,8 @@ One guide from stick to root, persistence, carrier, and overlay, with the
 rollback for each step. Model-specific differences point to the support
 matrix in section 5.
 
-Gate: an owner other than the maintainer follows it on their own TV and
-reports the result.
+Gate: the maintainer follows it from a clean state (persistence removed, USB
+stick only) and needs no step the guide leaves out.
 
 ### U5: update survival (**OPEN**)
 
@@ -119,17 +147,17 @@ vendor update can remove a hook without notice.
 
 ## 5. Support matrix
 
-Fill one row per firmware from U0 and U1 reports. **UNMEASURED** means no
-report yet.
+One row per firmware, filled from the maintainer's runs and from field
+reports. **UNMEASURED** means no data yet.
 
-| Model | Firmware | Hook | `modules_disabled` | Carrier (U1) |
-| :--- | :--- | :--- | :--- | :--- |
-| `55PUS8000/12` | `TPA256E_V056.002.236.191` | `customer_env.sh` | `0` | **VERIFIED** ([37](37-kernel-carrier-level-3-5.md)) |
-| `50PUS7810/12` | `TPN256E_V056.010.026.001` | `customer_env.sh` | `0` ([50](50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md)) | UNMEASURED |
-| `55PUS8450/12` | `TPN256E_V056.010.032.001` | `/swdl/telnet/telnetd` | UNMEASURED | UNMEASURED |
-| `55PUS8500/62` | `TPN256E_V056.010.035.001` | `/swdl/telnet/telnetd` | UNMEASURED | UNMEASURED |
-| `55PQS8501/12` | `066.002.126.131` | `/swdl/telnet/telnetd` | UNMEASURED | UNMEASURED |
-| `43PUS7608/12` | `236.006.169.001` | `customer_env.sh` | UNMEASURED | UNMEASURED (needs non-KCFI mode) |
+| Model | Firmware | Hook | `modules_disabled` | Carrier (U1) | Level 3.5 (U1b) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `55PUS8000/12` | `TPA256E_V056.002.236.191` | `customer_env.sh` | `0` | **VERIFIED** ([37](37-kernel-carrier-level-3-5.md)) | **VERIFIED** (partial; docs 38–45) |
+| `50PUS7810/12` | `TPN256E_V056.010.026.001` | `customer_env.sh` | `0` ([50](50-tpn256e-50pus7810-v010026-cdp-2026-12-11.md)) | UNMEASURED | UNMEASURED |
+| `55PUS8450/12` | `TPN256E_V056.010.032.001` | `/swdl/telnet/telnetd` | UNMEASURED | UNMEASURED | UNMEASURED |
+| `55PUS8500/62` | `TPN256E_V056.010.035.001` | `/swdl/telnet/telnetd` | UNMEASURED | UNMEASURED | UNMEASURED |
+| `55PQS8501/12` | `066.002.126.131` | `/swdl/telnet/telnetd` | UNMEASURED | UNMEASURED | UNMEASURED |
+| `43PUS7608/12` | `236.006.169.001` | `customer_env.sh` | UNMEASURED | UNMEASURED (needs non-KCFI mode) | UNMEASURED |
 
 ## 6. Outside this track
 

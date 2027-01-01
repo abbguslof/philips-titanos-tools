@@ -6,12 +6,15 @@
 
 - [doc 75](docs/research/75-universal-track-plan-2027-01-01.md): plan for
   the universal track, the software-only path from root to a module carrier,
-  a persistent overlay, and an end-to-end guide on field units. It needs no
+  Level 3.5 runtime primitives (each kernel patch guarded by
+  `poke --expect`), a persistent overlay, and an end-to-end guide on field
+  units. The maintainer runs each step on their own TV. It needs no
   programmer and no boot-area, `p9` or NFSB write. Each step has a gate. The
   note also records roadmap claims the repo does not support (an ATF
   signature-bypass bit, a CAN-bus factory write, RPC control of the boot
   flow), notes that docs 43–44 already answer the NFSB per-block question on
-  the lab, and starts a per-firmware support matrix. Status **PLAN**.
+  the lab, and starts a per-firmware support matrix. Doc 25's ladder now
+  marks Level 3.5 on field units as owner-run. Status **PLAN**.
 - `tools/deep_probe.py` adds read-only readiness commands (firmware string,
   `ndp_logo.ko` vermagic, kernel CFI and module-signing config, `libfwup`
   hash, persistence markers, free space) and opens the report with a

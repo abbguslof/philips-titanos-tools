@@ -1,7 +1,9 @@
 # Block for /mtd_rwarea/apdat/root_boot.sh: install prefix and SSH.
-# Insert after the driver-marker wait and the 5 s firewall delay, before the
-# busybox copy. Verified on 2026-11-10 with the USB removed:
-# docs/research/23-dropbear-ssh-2026-11-10.md
+# Paste it between the "# --- local blocks: begin/end ---" markers that
+# persist_root.sh writes; a reinstall keeps it there. In an older script
+# without the markers, insert it after the driver-marker wait and the 5 s
+# firewall delay, before the busybox copy. Verified on 2026-11-10 with the
+# USB removed: docs/research/23-dropbear-ssh-2026-11-10.md
 #
 # --- /mtd_rwarea/apdat/opt: tools + ssh ---
 OPT="$BASE/opt"

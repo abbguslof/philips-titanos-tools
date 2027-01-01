@@ -15,6 +15,10 @@
 #     executable. Write a one-line wrapper there instead. Reported by Pedram
 #     on TPN256E_V056.010.032.001; see docs/research/24.
 #
+# Reinstalling is safe after a firmware update: local blocks in an existing
+# root_boot.sh (such as the Dropbear opt block) are carried into the new
+# script, and the old script is kept as root_boot.sh.prev.
+#
 # Nothing in the read-only rootfs, boot chain, or raw flash images is modified.
 # The only writes are to the writable apdat filesystem and, on the /swdl
 # variant, the writable /swdl filesystem.
@@ -22,9 +26,9 @@
 # Restore (run the lines for the variant the installer selected):
 #   sed -i '/root_boot.sh/d' /mtd_rwarea/apdat/customer_env.sh
 #   rm -f /swdl/telnet/telnetd
-#   rm -f /mtd_rwarea/apdat/root_boot.sh /mtd_rwarea/apdat/busybox \
-#         /mtd_rwarea/apdat/root_boot.log /mtd_rwarea/apdat/root_boot.ready \
-#         /mtd_rwarea/apdat/root_boot.ready.failed
+#   rm -f /mtd_rwarea/apdat/root_boot.sh /mtd_rwarea/apdat/root_boot.sh.prev \
+#         /mtd_rwarea/apdat/busybox /mtd_rwarea/apdat/root_boot.log \
+#         /mtd_rwarea/apdat/root_boot.ready /mtd_rwarea/apdat/root_boot.ready.failed
 #   cold boot
 #
 # The USB autoroot stick remains the recovery path if this hook is removed or
@@ -67,7 +71,7 @@ echo "Installing persistent root hook in $BASE ($HOOK variant)"
 cp "$BUSYBOX_SRC" "$BASE/busybox" || exit 1
 chmod 0755 "$BASE/busybox" || exit 1
 
-cat > "$BASE/root_boot.sh" <<'ROOTBOOT'
+cat > "$BASE/root_boot.sh.new" <<'ROOTBOOT'
 #!/bin/sh
 # Titan OS persistent root hook.
 #
@@ -114,6 +118,12 @@ while [ ! -f /tmp/ntkdriver_completed ] && [ "$n" -lt 60 ]; do
 done
 [ -f /tmp/ntkdriver_completed ] || sleep 15
 sleep 5
+
+# --- local blocks: begin ---
+# persist_root.sh keeps the lines between these two markers when it
+# reinstalls this script. Put the opt/SSH block
+# (payloads/root_boot.opt-block.sh) and other local blocks here.
+# --- local blocks: end ---
 
 [ -f "$BASE/busybox" ] || die "missing $BASE/busybox"
 /bin/mkdir -p /tmp/persist
@@ -169,7 +179,99 @@ else
     exit 1
 fi
 ROOTBOOT
+
+# BEGIN merge_local_blocks
+# Carry local blocks (for example the Dropbear opt block) from an existing
+# root_boot.sh into the new one. A script written by this installer marks
+# them with "# --- local blocks: begin/end ---". An older script has them
+# after the "sleep 5" firewall delay and before the busybox check, which is
+# where doc 23 and doc 55 insert them.
+merge_local_blocks() {
+    old=$1
+    new=$2
+    out=$3
+    blocks=$out.blocks
+    : > "$blocks"
+    if [ -f "$old" ]; then
+        if grep -q '^# --- local blocks: begin ---$' "$old"; then
+            # Both markers, begin before end; otherwise the range would
+            # swallow the old script body.
+            awk '/^# --- local blocks: begin ---$/ && !b { b = NR }
+                 /^# --- local blocks: end ---$/ && b && !e { e = NR }
+                 END { exit !(b && e) }' "$old" || {
+                echo "ERROR: $old has a local-blocks begin marker without an end marker after it" >&2
+                return 1
+            }
+            awk '/^# --- local blocks: end ---$/ { exit }
+                 on { print }
+                 /^# --- local blocks: begin ---$/ { on = 1 }' "$old" > "$blocks" || return 1
+        elif grep -q '^sleep 5$' "$old"; then
+            # Legacy script: the busybox check must follow the delay, or the
+            # range would run to the end of the file.
+            awk '/^sleep 5$/ && !s { s = NR }
+                 /^\[ -f "\$BASE\/busybox" \]/ && s && !c { c = NR }
+                 END { exit !(s && c) }' "$old" || {
+                echo "ERROR: $old has no busybox check after its sleep 5 delay; merge its local blocks by hand" >&2
+                return 1
+            }
+            awk '/^\[ -f "\$BASE\/busybox" \]/ { exit }
+                 on { print }
+                 /^sleep 5$/ && !seen { on = 1; seen = 1 }' "$old" > "$blocks" || return 1
+        fi
+    fi
+    # Drop the template's own comment lines and surrounding blank lines, so
+    # repeated reinstalls do not stack copies of the comment.
+    awk '/^# persist_root\.sh keeps the lines between these two markers/ { skip = 3 }
+         skip > 0 { skip--; next }
+         { lines[++n] = $0 }
+         END {
+             first = 1; while (first <= n && lines[first] ~ /^[[:space:]]*$/) first++
+             last = n; while (last >= first && lines[last] ~ /^[[:space:]]*$/) last--
+             for (i = first; i <= last; i++) print lines[i]
+         }' "$blocks" > "$blocks.trim" || return 1
+    awk -v blocks="$blocks.trim" '
+         { print }
+         /^# --- local blocks: begin ---$/ && !done {
+             getline
+             print; getline; print; getline; print
+             while ((getline line < blocks) > 0) print line
+             done = 1
+         }' "$new" > "$out" || return 1
+    kept=$(awk 'END { print NR }' "$blocks.trim") || return 1
+    rm -f "$blocks" "$blocks.trim"
+    # A short write (for example a full apdat) can still pass sh -n, so
+    # check the line count and the template's last line.
+    want=$(( $(awk 'END { print NR }' "$new") + kept ))
+    have=$(awk 'END { print NR }' "$out")
+    [ "$have" -eq "$want" ] || {
+        echo "ERROR: merged script has $have lines, expected $want" >&2
+        return 1
+    }
+    [ "$(awk 'END { print }' "$out")" = "$(awk 'END { print }' "$new")" ] || {
+        echo "ERROR: merged script does not end like the template" >&2
+        return 1
+    }
+    echo "$kept"
+}
+# END merge_local_blocks
+
+KEPT=$(merge_local_blocks "$BASE/root_boot.sh" "$BASE/root_boot.sh.new" "$BASE/root_boot.sh.merged") || {
+    echo "ERROR: could not merge local blocks; the existing root_boot.sh is unchanged"
+    rm -f "$BASE/root_boot.sh.new" "$BASE/root_boot.sh.merged"
+    exit 1
+}
+rm -f "$BASE/root_boot.sh.new"
+sh -n "$BASE/root_boot.sh.merged" || {
+    echo "ERROR: merged root_boot.sh fails a syntax check; left as $BASE/root_boot.sh.merged"
+    exit 1
+}
+if [ -f "$BASE/root_boot.sh" ]; then
+    cp -a "$BASE/root_boot.sh" "$BASE/root_boot.sh.prev" || exit 1
+    echo "Previous root_boot.sh saved as $BASE/root_boot.sh.prev"
+fi
+mv -f "$BASE/root_boot.sh.merged" "$BASE/root_boot.sh" || exit 1
 chmod 0755 "$BASE/root_boot.sh" || exit 1
+[ "$KEPT" -gt 0 ] && echo "Kept $KEPT lines of local blocks from the previous root_boot.sh"
 
 case "$HOOK" in
 customer_env)
